@@ -37,7 +37,7 @@ function deadline(formatter: Formatter, milliseconds: number): Deadline {
     });
   }, milliseconds);
   return {
-    cancel: () => {
+    cancel: (): void => {
       clearTimeout(timer);
     },
     expired,
