@@ -10,6 +10,11 @@ required. If `xcode-select --print-path` or `git --version` fails, run
 `xcode-select --install`, complete the macOS system dialog, and wait for the
 installation to finish before continuing.
 
+For a fresh macOS installation, follow the
+[complete reinstall procedure](docs/reinstallation-macos.md) to record the system,
+prerequisites, installation and first usable Fish shell. The prepared GitHub runner
+does not validate that path; a run on a fresh system is required.
+
 ```bash
 cd && \
   git clone --depth 1 https://github.com/SebastienElet/dotfiles.git .dotfiles && \
