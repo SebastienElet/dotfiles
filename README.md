@@ -29,6 +29,41 @@ is required on every bootstrap.
 Cloning fails if `~/.dotfiles` already exists and is not empty. For an existing
 checkout, use the manual install below.
 
+### Homebrew recovery
+
+The first installation requires the selected exact versions to remain available in the local
+Homebrew catalog. The lock detects drift; it does not archive old bottles, sources or installers.
+Catalog checks follow the requested Brewfile or autonomous task's packages. An unrelated optional
+version does not belong to the minimal profile's checks.
+
+When a required version has moved, use the selection printed by the failed check. For a failure
+in the minimal Brewfile, run from the canonical checkout:
+
+```bash
+cd ~/.dotfiles
+moon exec repository:dependencies
+brew update
+bun --config=/dev/null --no-env-file --no-install tooling/homebrew-lock.ts refresh homebrew.lock.json Brewfile
+bun --config=/dev/null --no-env-file --no-install tooling/homebrew-lock.ts verify-catalog homebrew.lock.json Brewfile
+git diff -- homebrew.lock.json
+```
+
+For an autonomous task, replace `Brewfile` in both commands with the reported `--formula=name` or
+`--cask=name` selection. Use `Brewfile.optional` for that profile. A targeted refresh preserves every
+unselected version and refuses unavailable selected packages before writing. Without a selection,
+refresh updates the whole lock and retains unreachable tap entries; it is a maintenance operation,
+not evidence that installation will succeed.
+
+If a selected third-party tap is unavailable, prepare only its already declared tap with
+`brew tap owner/tap`, then repeat the checks. A removed package without a catalog replacement
+requires reviewing its declaration; do not remove its pin merely to make installation pass.
+
+After the verification succeeds, review and commit the version changes, then retry
+`moon exec --quiet repository:install`. Repeat with any other failing task's reported selection.
+For an existing workstation that also needs installed packages upgraded, `tooling/upgrade` performs
+the full update. The macOS CI smoke refreshes its runner's lock before installation and replay;
+its success does not establish that an older committed lock can still be restored.
+
 ## Manual install
 
 From an existing checkout, rerun the bootstrap to align Moon with the checkout,

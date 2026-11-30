@@ -28,6 +28,10 @@ artefacts possédés déjà observés par le smoke, puis capture un second passa
 Le second passage doit retourner zéro, garder stdout et stderr vides, satisfaire les
 postconditions et laisser les artefacts relevés identiques.
 
+Le smoke rafraîchit d'abord le verrou Homebrew depuis le catalogue du runner. Il exerce donc
+l'installation et le rejeu avec ce catalogue, sans démontrer qu'un ancien verrou committé reste
+restaurable. Le contrat de première installation et sa reprise relèvent de l'ADR-002.
+
 ## Conséquences
 
 - Le smoke exerce le profil minimal public sans sélection des installations à partir du diff.

@@ -6,7 +6,9 @@ tasks:
     script: |-
       export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
       brew install uv
-    deps: [homebrew-catalog]
+    deps:
+      - target: homebrew-catalog
+        args: [--formula=uv]
     checks:
       - check: condition
         script: |-
@@ -18,7 +20,9 @@ tasks:
     script: |-
       export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
       brew install gh
-    deps: [homebrew-catalog]
+    deps:
+      - target: homebrew-catalog
+        args: [--formula=gh]
     checks:
       - check: condition
         script: |-
@@ -28,7 +32,8 @@ tasks:
     options: { cache: false, mutex: homebrew, os: macos, runInCI: false }
   bat-setup:
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=bat]
     checks:
       - check: condition
         script: |-
@@ -47,7 +52,8 @@ tasks:
       brew install bat
   fisher-setup:
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=fisher]
     checks:
       - check: condition
         script: |-
@@ -66,7 +72,8 @@ tasks:
       brew install fisher
   fzf-setup:
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=fzf]
     checks:
       - check: condition
         script: |-
@@ -93,7 +100,8 @@ tasks:
         *) exit 1 ;;
       esac
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=fish]
     checks:
       - check: condition
         script: |-
@@ -120,7 +128,8 @@ tasks:
         *) exit 1 ;;
       esac
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=luacheck]
     checks:
       - check: condition
         script: |-
@@ -147,7 +156,8 @@ tasks:
         *) exit 1 ;;
       esac
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=shellcheck]
     checks:
       - check: condition
         script: |-
@@ -174,7 +184,8 @@ tasks:
         *) exit 1 ;;
       esac
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=jq]
     checks:
       - check: condition
         script: |-
@@ -201,7 +212,8 @@ tasks:
         *) exit 1 ;;
       esac
     deps:
-      - homebrew-catalog
+      - target: homebrew-catalog
+        args: [--formula=actionlint]
     checks:
       - check: condition
         script: |-

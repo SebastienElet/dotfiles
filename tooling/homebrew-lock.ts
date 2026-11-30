@@ -12,7 +12,7 @@ type Package = Readonly<{
 
 const kinds: readonly Kind[] = ["formulae", "casks"];
 const argumentOffset = 2;
-const brewfileOffset = 2;
+const selectionOffset = 2;
 const tapQualifiedSegments = 3;
 const jsonIndentation = 2;
 // ADR-013 mandates the WezTerm nightly cask, which Homebrew only publishes as version "latest".
@@ -46,10 +46,19 @@ const infoSchema = z.object({
   formulae: z.array(formulaSchema),
   casks: z.array(caskSchema),
 });
+const packageName = z
+  .string()
+  .regex(/^[a-z0-9][\w@.+-]*(?:\/[\w@.+-]+){0,2}$/u);
+const selectionSchema = z
+  .string()
+  .regex(
+    /^(?:--(?:formula|cask)=[a-z0-9][\w@.+/-]*|[^-].*)$/u,
+    "expected a Brewfile path, --formula=name or --cask=name",
+  );
 const invocationSchema = z.union([
-  z.tuple([z.literal("verify-catalog"), z.string()]).rest(z.string()),
-  z.tuple([z.literal("verify-installed"), z.string()]),
-  z.tuple([z.literal("refresh"), z.string()]),
+  z.tuple([z.literal("verify-catalog"), z.string()]).rest(selectionSchema),
+  z.tuple([z.literal("verify-installed"), z.string()]).rest(selectionSchema),
+  z.tuple([z.literal("refresh"), z.string()]).rest(selectionSchema),
 ]);
 
 function brew(
@@ -57,7 +66,11 @@ function brew(
   stderr: "inherit" | "ignore" = "inherit",
 ): string {
   const result = Bun.spawnSync(["brew", ...commandArguments], {
-    env: { ...process.env, HOMEBREW_NO_AUTO_UPDATE: "1" },
+    env: {
+      ...process.env,
+      PATH: `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin`,
+      HOMEBREW_NO_AUTO_UPDATE: "1",
+    },
     stderr,
   });
   if (result.exitCode !== 0) {
@@ -126,49 +139,79 @@ function queryCatalog(lock: Lock): Record<Kind, Package[]> {
   return { formulae: query("formulae"), casks: query("casks") };
 }
 
-function unlockedDeclarations(
-  lock: Lock,
-  brewfiles: readonly string[],
-): string[] {
-  const locked = (kind: Kind, name: string): boolean =>
-    Object.keys(lock[kind]).some(
-      (key) => key === name || key.endsWith(`/${name}`),
-    );
-  return brewfiles.flatMap((brewfile) =>
-    kinds.flatMap((kind) =>
-      brew([
-        "bundle",
-        "list",
-        kind === "formulae" ? "--formula" : "--cask",
-        `--file=${brewfile}`,
-      ])
-        .split("\n")
-        .filter((name) => name !== "")
-        .filter((name) => !(kind === "casks" && unlockedCasks.has(name)))
-        .filter((name) => !locked(kind, name))
-        .map((name) => `${brewfile}: ${name} has no locked version`),
-    ),
+function selectionNames(kind: Kind, selection: string): string[] {
+  if (selection.startsWith("--")) {
+    const prefix = kind === "formulae" ? "--formula=" : "--cask=";
+    return selection.startsWith(prefix)
+      ? [packageName.parse(selection.slice(prefix.length))]
+      : [];
+  }
+  return z.array(packageName).parse(
+    brew([
+      "bundle",
+      "list",
+      kind === "formulae" ? "--formula" : "--cask",
+      `--file=${selection}`,
+    ])
+      .split("\n")
+      .filter((name) => name !== ""),
   );
 }
 
-function verifyCatalog(lock: Lock, brewfiles: readonly string[]): string[] {
+function selectLock(lock: Lock, selections: readonly string[]): Lock {
+  if (selections.length === 0) {
+    return lock;
+  }
+  const entries = (kind: Kind): Entry[] =>
+    selections.flatMap((selection) =>
+      selectionNames(kind, selection).flatMap((name): Entry[] => {
+        if (kind === "casks" && unlockedCasks.has(name)) {
+          return [];
+        }
+        const matches = Object.entries(lock[kind]).filter(
+          ([key]: Entry) => key === name || key.endsWith(`/${name}`),
+        );
+        if (matches.length === 0) {
+          throw new Error(`${selection}: ${name} has no locked version`);
+        }
+        if (matches.length !== 1) {
+          throw new Error(
+            `${selection}: ${name} has ambiguous locked versions`,
+          );
+        }
+        return matches;
+      }),
+    );
+  return {
+    formulae: Object.fromEntries(entries("formulae")),
+    casks: Object.fromEntries(entries("casks")),
+  };
+}
+
+function verifyCatalog(lock: Lock): string[] {
   const catalog = queryCatalog(lock);
-  const mismatches = kinds.flatMap((kind) =>
+  return kinds.flatMap((kind) =>
     Object.entries(lock[kind]).flatMap(([name, version]: Entry) => {
       const available = find(catalog[kind], name)?.available;
-      if (available === undefined && isTapQualified(name)) {
-        return [];
-      }
       return available === version
         ? []
         : [`${name}: locked ${version}, catalog ${available ?? "missing"}`];
     }),
   );
-  return [...unlockedDeclarations(lock, brewfiles), ...mismatches];
 }
 
-function verifyInstalled(lock: Lock): string[] {
-  const installed = parsePackages(brew(["info", "--json=v2", "--installed"]));
+function verifyInstalled(
+  lock: Lock,
+  scope: "all-installed" | "selected",
+): string[] {
+  const query = (kind: Kind): Package[] => {
+    const names = Object.keys(lock[kind]);
+    return names.length === 0 ? [] : infoFor(kind, names);
+  };
+  const installed =
+    scope === "all-installed"
+      ? parsePackages(brew(["info", "--json=v2", "--installed"]))
+      : { formulae: query("formulae"), casks: query("casks") };
   return kinds.flatMap((kind) =>
     Object.entries(lock[kind]).flatMap(([name, version]: Entry) => {
       const current = find(installed[kind], name)?.installed;
@@ -179,15 +222,32 @@ function verifyInstalled(lock: Lock): string[] {
   );
 }
 
-async function refresh(path: string, lock: Lock): Promise<void> {
-  const catalog = queryCatalog(lock);
+async function refresh(
+  path: string,
+  lock: Lock,
+  selections: readonly string[],
+): Promise<void> {
+  const selected = selectLock(lock, selections);
+  const catalog = queryCatalog(selected);
+  const missing = kinds.flatMap((kind) =>
+    Object.keys(selected[kind]).filter(
+      (name) => find(catalog[kind], name) === undefined,
+    ),
+  );
+  if (selections.length > 0 && missing.length > 0) {
+    throw new Error(
+      missing.map((name) => `${name}: catalog missing`).join("; "),
+    );
+  }
   const refreshed = Object.fromEntries(
     kinds.map((kind) => [
       kind,
       Object.fromEntries(
         Object.entries(lock[kind]).map(([name, version]: Entry) => [
           name,
-          find(catalog[kind], name)?.available ?? version,
+          selected[kind][name] === undefined
+            ? version
+            : (find(catalog[kind], name)?.available ?? version),
         ]),
       ),
     ]),
@@ -202,22 +262,30 @@ async function main(): Promise<number> {
   const invocation = invocationSchema.parse(Bun.argv.slice(argumentOffset));
   const [command, path] = invocation;
   const lock = lockSchema.parse(await Bun.file(path).json());
+  const selections = invocation.slice(selectionOffset);
   if (command === "refresh") {
-    await refresh(path, lock);
+    await refresh(path, lock, selections);
     return 0;
   }
+  const selected = selectLock(lock, selections);
   const failures =
     command === "verify-catalog"
-      ? verifyCatalog(lock, invocation.slice(brewfileOffset))
-      : verifyInstalled(lock);
+      ? verifyCatalog(selected)
+      : verifyInstalled(
+          selected,
+          selections.length === 0 ? "all-installed" : "selected",
+        );
   if (failures.length === 0) {
     return 0;
   }
   for (const failure of failures) {
     process.stderr.write(`homebrew-lock: ${failure}\n`);
   }
+  const refreshArguments = [path, ...selections]
+    .map((argument) => `'${argument.replaceAll("'", String.raw`'\''`)}'`)
+    .join(" ");
   process.stderr.write(
-    `homebrew-lock: bump ${path} explicitly with \`tooling/upgrade\` or \`bun tooling/homebrew-lock.ts refresh ${path}\` after \`brew update\`\n`,
+    `homebrew-lock: exact versions remain required; after \`brew update\`, review and commit the lock change from \`bun tooling/homebrew-lock.ts refresh ${refreshArguments}\`, then retry installation (README: Homebrew recovery)\n`,
   );
   return 1;
 }
