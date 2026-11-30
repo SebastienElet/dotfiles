@@ -200,7 +200,7 @@ test("propagates a failure of the repeated installation", () => {
   expect(result.stderr.toString()).toContain("rejected");
 });
 
-test("refreshes the Homebrew lock from the runner catalog before installing", () => {
+test("installs and replays the public profile without refreshing its lock", () => {
   const context = fixture();
   executable(
     context.bin,
@@ -208,11 +208,29 @@ test("refreshes the Homebrew lock from the runner catalog before installing", ()
     String.raw`printf "bun %s\n" "$*" >> "$GATE_FIXTURE/moon-calls"`,
   );
   expect(runGate("smoke-minimal.ts", context).exitCode).toBe(0);
-  const calls = readFileSync(join(context.root, "moon-calls"), "utf8").split(
-    "\n",
+  const calls = readFileSync(join(context.root, "moon-calls"), "utf8")
+    .trimEnd()
+    .split("\n");
+  const install = "exec --quiet --ignore-ci-checks repository:install";
+  const runtimeCheck = `bun --config=/dev/null --no-env-file --no-install ${join(import.meta.dir, "node-version-contract.ts")} verify-runtime ${join(import.meta.dir, "..", "package.json")}`;
+  expect(calls).toEqual([install, runtimeCheck, install, runtimeCheck]);
+});
+
+test("exposes a catalog mismatch that refreshing the lock would conceal", () => {
+  const context = fixture();
+  executable(
+    context.bin,
+    "bun",
+    'if [ "$5" = refresh ]; then : > "$GATE_FIXTURE/refreshed"; fi',
   );
-  expect(calls[0]).toMatch(
-    /^bun .*tooling\/homebrew-lock\.ts refresh .*homebrew\.lock\.json$/u,
+  executable(
+    context.bin,
+    "moon",
+    String.raw`if [ ! -e "$GATE_FIXTURE/refreshed" ]; then printf "%s\n" "homebrew-lock: ripgrep: locked version differs from catalog" >&2; exit 31; fi`,
   );
-  expect(calls[1]).toBe("exec --quiet --ignore-ci-checks repository:install");
+  const result = runGate("smoke-minimal.ts", context);
+  expect(result.exitCode).toBe(failureStatus);
+  expect(result.stderr.toString()).toContain(
+    "homebrew-lock: ripgrep: locked version differs from catalog",
+  );
 });
