@@ -4,6 +4,9 @@ on:
     branches:
       - main
   pull_request: null
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch: null
 permissions:
   contents: read
 concurrency:
@@ -16,6 +19,7 @@ env:
 
 jobs:
   select:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -40,7 +44,9 @@ jobs:
   minimal:
     name: Minimal macOS profile
     needs: select
-    if: needs.select.outputs.macos == 'true'
+    if: >-
+      !cancelled() && (needs.select.outputs.macos == 'true' ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -52,8 +58,10 @@ jobs:
       - run: moon run tooling:moon-bootstrap-smoke
       - name: Install and replay the minimal profile
         run: moon run tooling:smoke-minimal
-      - run: moon action-graph --json tooling:upgrade-neovim-test > /dev/null
+      - if: needs.select.result == 'success'
+        run: moon action-graph --json tooling:upgrade-neovim-test > /dev/null
       - id: query
+        if: needs.select.result == 'success'
         run: |
           {
             printf 'result<<MOON_QUERY_RESULT\n'
@@ -61,7 +69,7 @@ jobs:
               --project '^tooling$' --id '^upgrade-neovim-test$'
             printf 'MOON_QUERY_RESULT\n'
           } >> "$GITHUB_OUTPUT"
-      - if: fromJSON(steps.query.outputs.result).tasks.tooling['upgrade-neovim-test'] != null
+      - if: needs.select.result == 'success' && fromJSON(steps.query.outputs.result).tasks.tooling['upgrade-neovim-test'] != null
         run: moon run tooling:upgrade-neovim-test
 
   required:
@@ -74,6 +82,8 @@ jobs:
       - run: test "$PASSED" = true
         env:
           PASSED: >-
-            ${{ needs.select.result == 'success' &&
+            ${{ (needs.select.result == 'success' &&
             ((needs.select.outputs.macos == 'true' && needs.minimal.result == 'success') ||
-            (needs.select.outputs.macos == 'false' && needs.minimal.result == 'skipped')) }}
+            (needs.select.outputs.macos == 'false' && needs.minimal.result == 'skipped'))) ||
+            ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+            needs.select.result == 'skipped' && needs.minimal.result == 'success') }}
