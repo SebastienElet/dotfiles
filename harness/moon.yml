@@ -219,14 +219,13 @@ tasks:
     deps:
       - repository:dependencies
   install:
-    description: Install migrated harness capabilities
+    description: Install the core coding harness
     command: noop
     deps:
       - claude
       - codex
       - arnes
       - agent-handoff
-      - assertledger
     toolchains: system
   arnes:
     description: Déployer le binaire Arnes publié

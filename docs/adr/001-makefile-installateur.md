@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-09-07
+- **Révision** : 2026-11-30
 - **Issue** : [#257](https://github.com/SebastienElet/dotfiles/issues/257)
 
 ## Contexte
@@ -34,6 +34,13 @@ migrée vers une tâche autonome quitte son Brewfile selon l'ADR-002. Installer 
 n'implique pas déployer sa configuration.
 
 ## Points d'entrée
+
+Le minimal restaure le poste de développement de référence : shell, terminal, éditeur,
+Git, outils CLI de navigation et de diagnostic, Node/pnpm, navigateur, conteneurs locaux
+et harnais Claude Code/Codex. Grok Bot et le CLI AssertLedger sont optionnels : leurs
+tâches d'installation ne sont pas des dépendances du minimal. La skill AssertLedger
+reste déployée avec les skills partagées ; utiliser son CLI demande une installation
+explicite ou le profil optionnel. Ce reclassement ne désinstalle aucun outil existant.
 
 Le `Makefile` est retiré. `moon exec repository:optional` porte le profil optionnel, qui
 converge d'abord le minimal Moon ; il ne réimplémente pas son installation.

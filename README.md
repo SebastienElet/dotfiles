@@ -42,6 +42,17 @@ cd ~/.dotfiles && \
 
 Install the separately maintained optional profile with `moon exec repository:optional`.
 
+The minimal profile restores the reference development workstation: a configured shell,
+terminal, editor and Git, Node and pnpm, a browser, local containers, and the Claude Code
+and Codex CLI harness with its shared skills and handoff tools. It includes the CLI
+navigation and diagnostic tools used by that environment. It requires network access
+but performs no service authentication.
+
+Grok Bot and the AssertLedger CLI belong to the optional profile. Their installation
+tasks are absent from `repository:install`; a failure in either installer therefore
+does not block that profile. Optional installation first converges the minimal profile,
+then installs its additions and reports their failures. Existing installations are retained.
+
 [Herdr](https://herdr.dev/docs/install/) is optional. Install the agent multiplexer
 with `moon exec repository:herdr` on macOS ARM64, using the official Homebrew formula.
 The task also deploys `~/.config/herdr/config.toml` with automatic Catppuccin
@@ -77,7 +88,7 @@ Remove the `herdr-issue-worktree` skill symlinks under `~/.claude/skills`, `~/.c
 `~/.agents/skills` only after verifying that they target the retired source. Existing worktrees,
 agent sessions and launcher state are retained; deployment does not perform this removal.
 
-[Grok Bot](https://x.ai/bot) belongs to the minimal profile. Install it independently with
+[Grok Bot](https://x.ai/bot) is optional. Install it independently with
 `moon exec repository:grokbot` (macOS 12 or newer, Apple Silicon
 or Intel), using the official Homebrew `grok-bot` cask.
 
@@ -94,7 +105,7 @@ its dependencies install Homebrew, Volta, and the exact Node version from `packa
 ## AssertLedger
 
 [AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
-declared fault and neutral control. The minimal profile installs its pinned CLI through
+declared fault and neutral control. The optional profile installs its pinned CLI through
 `harness:assertledger`, using Bun and the version supplied by the skills package. Install it independently
 with `moon exec harness:assertledger` on macOS. Its stable absolute entry is
 `$HOME/.local/bin/assertledger`. The generated launcher directly executes the exact Volta-managed
@@ -104,7 +115,8 @@ rerun the installation after updating the Node pin to refresh the launcher. Inst
 and reports a conflicting destination.
 
 The [skill](https://github.com/SebastienElet/agent-skills) is deployed to Claude Code
-and Codex with the minimal profile, and to Cursor with the optional profile. Start with
+and Codex with the minimal profile, and to Cursor with the optional profile. The skill
+requires the CLI to be installed separately. After installation, start with
 `"$HOME/.local/bin/assertledger" --version` and
 `"$HOME/.local/bin/assertledger" doctor /path/to/repository --json`.
 The Git `check` workflow accepts committed dependency-free JavaScript `node:test` regressions;

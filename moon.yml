@@ -9,7 +9,6 @@ tasks:
     command: noop
     deps:
       - applications-install
-      - grokbot
       - pnpm
       - home:install
       - harness:install
@@ -39,6 +38,8 @@ tasks:
     deps:
       - repository:dependencies
       - repository:node
+      - repository:grokbot
+      - harness:assertledger
       - harness:cursor
       - harness:pi
       - harness:agent-reach
