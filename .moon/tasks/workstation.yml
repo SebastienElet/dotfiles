@@ -64,9 +64,9 @@ tasks:
       runInCI: skip
     deps:
       - bootstrap
-  homebrew-catalog:
-    description: Verify exact catalog versions for the requested Homebrew packages
-    command: bun --config=/dev/null --no-env-file --no-install tooling/homebrew-lock.ts verify-catalog homebrew.lock.json
+  homebrew-lock:
+    description: Run Homebrew lock maintenance with the repository Bun toolchain
+    command: bun --config=/dev/null --no-env-file --no-install tooling/homebrew-lock.ts
     deps:
       - homebrew
       - dependencies
@@ -80,6 +80,10 @@ tasks:
       mutex: homebrew
       os: macos
       runInCI: skip
+  homebrew-catalog:
+    extends: homebrew-lock
+    description: Verify exact catalog versions for the requested Homebrew packages
+    args: [verify-catalog, homebrew.lock.json]
   applications-install:
     description: Install the minimal Brewfile
     deps:

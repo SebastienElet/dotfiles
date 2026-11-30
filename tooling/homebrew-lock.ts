@@ -285,7 +285,7 @@ async function main(): Promise<number> {
     .map((argument) => `'${argument.replaceAll("'", String.raw`'\''`)}'`)
     .join(" ");
   process.stderr.write(
-    `homebrew-lock: exact versions remain required; after \`brew update\`, review and commit the lock change from \`bun tooling/homebrew-lock.ts refresh ${refreshArguments}\`, then retry installation (README: Homebrew recovery)\n`,
+    `homebrew-lock: exact versions remain required; after \`brew update\`, review and commit the lock change from \`"$HOME/.moon/bin/moon" exec repository:homebrew-lock -- refresh ${refreshArguments}\`, then retry installation (README: Homebrew recovery)\n`,
   );
   return 1;
 }

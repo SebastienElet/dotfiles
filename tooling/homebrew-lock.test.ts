@@ -91,6 +91,9 @@ test("a scoped refresh restores checks without changing unrelated locked version
   expect(refused.exitCode).toBe(1);
   expect(refused.stderr).toContain("catalog 0.27.0");
   expect(refused.stderr).toContain("--formula=bat");
+  expect(refused.stderr).toContain(
+    '"$HOME/.moon/bin/moon" exec repository:homebrew-lock -- refresh',
+  );
   expect(run(root, "refresh", "LOCK", "--formula=bat").exitCode).toBe(0);
   expect(run(root, "verify-catalog", "LOCK", "--formula=bat")).toEqual({
     exitCode: 0,

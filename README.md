@@ -41,12 +41,15 @@ in the minimal Brewfile, run from the canonical checkout:
 
 ```bash
 cd ~/.dotfiles
-moon exec repository:dependencies
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 brew update
-bun --config=/dev/null --no-env-file --no-install tooling/homebrew-lock.ts refresh homebrew.lock.json Brewfile
-bun --config=/dev/null --no-env-file --no-install tooling/homebrew-lock.ts verify-catalog homebrew.lock.json Brewfile
+"$HOME/.moon/bin/moon" exec repository:homebrew-lock -- refresh homebrew.lock.json Brewfile
+"$HOME/.moon/bin/moon" exec repository:homebrew-lock -- verify-catalog homebrew.lock.json Brewfile
 git diff -- homebrew.lock.json
 ```
+
+The maintenance task prepares its Bun toolchain and dependencies; no global `bun` or `moon`
+command is required beyond the bootstrapped Moon binary used above.
 
 For an autonomous task, replace `Brewfile` in both commands with the reported `--formula=name` or
 `--cask=name` selection. Use `Brewfile.optional` for that profile. A targeted refresh preserves every
@@ -59,7 +62,7 @@ If a selected third-party tap is unavailable, prepare only its already declared 
 requires reviewing its declaration; do not remove its pin merely to make installation pass.
 
 After the verification succeeds, review and commit the version changes, then retry
-`moon exec --quiet repository:install`. Repeat with any other failing task's reported selection.
+`"$HOME/.moon/bin/moon" exec --quiet repository:install`. Repeat with any other failing task's reported selection.
 For an existing workstation that also needs installed packages upgraded, `tooling/upgrade` performs
 the full update. The macOS CI smoke refreshes its runner's lock before installation and replay;
 its success does not establish that an older committed lock can still be restored.
