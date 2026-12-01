@@ -188,10 +188,15 @@ function verifyCatalog(lock: Lock): string[] {
   const catalog = queryCatalog(lock);
   return kinds.flatMap((kind) =>
     Object.entries(lock[kind]).flatMap(([name, version]: Entry) => {
-      const available = find(catalog[kind], name)?.available;
-      return available === version
+      const current = find(catalog[kind], name);
+      if (current?.available !== version) {
+        return [
+          `${name}: locked ${version}, catalog ${current?.available ?? "missing"}`,
+        ];
+      }
+      return current.installed === undefined || current.installed === version
         ? []
-        : [`${name}: locked ${version}, catalog ${available ?? "missing"}`];
+        : [`${name}: locked ${version}, installed ${current.installed}`];
     }),
   );
 }
@@ -261,7 +266,7 @@ async function main(): Promise<number> {
     process.stderr.write(`homebrew-lock: ${failure}\n`);
   }
   process.stderr.write(
-    `homebrew-lock: update the reported entries in ${path}, review and commit the diff, then retry installation (README: Homebrew versions)\n`,
+    `homebrew-lock: resolve the reported version differences against ${path}, then retry installation (README: Homebrew versions)\n`,
   );
   return 1;
 }

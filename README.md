@@ -35,6 +35,7 @@ checkout, use the manual install below.
 It detects catalog drift but cannot restore a version Homebrew no longer provides.
 If a required version has moved, run `PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" brew update`,
 update the reported entries in `homebrew.lock.json`, then review and commit the diff.
+If an installed version differs, align the affected packages with the lock before retrying.
 Retry with `"$HOME/.moon/bin/moon" exec --quiet repository:install`.
 For a full update of an existing workstation, use `tooling/upgrade`.
 

@@ -195,7 +195,7 @@ test("refuses an installed version that drifted from the lock", () => {
   const root = createFixture(lock, {
     ...catalog,
     formulae: [
-      { name: "bat", full_name: "bat", stable: "0.27.0", installed: "0.27.0" },
+      { name: "bat", full_name: "bat", stable: "0.26.1", installed: "0.27.0" },
       {
         name: "mosh",
         full_name: "mosh",
@@ -214,6 +214,7 @@ test("refuses an installed version that drifted from the lock", () => {
   expect(run(root, "verify-installed", "LOCK", "--formula=bat").exitCode).toBe(
     1,
   );
+  expect(run(root, "verify-catalog", "LOCK", "--formula=bat").exitCode).toBe(1);
 });
 
 test("refresh records the catalog versions and keeps unreachable entries", () => {
