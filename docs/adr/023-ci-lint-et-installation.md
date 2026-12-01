@@ -2,7 +2,6 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-11-06
 - **Issue** : [#257](https://github.com/SebastienElet/dotfiles/issues/257)
 
 ## Contexte

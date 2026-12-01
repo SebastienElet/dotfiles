@@ -2,8 +2,6 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-10-27 (décision de Sébastien : rien de flottant sauf Codex et Claude)
-- **Révision** : 2026-11-30 (restauration conditionnelle, vérifications et reprise ciblées ; [#764](https://github.com/SebastienElet/dotfiles/issues/764))
 - **Issue** : [#257](https://github.com/SebastienElet/dotfiles/issues/257)
 
 ## Contexte
@@ -21,32 +19,14 @@ les applications Mac App Store. Homebrew Bundle installe et vérifie ces deux in
 Aucune source du dépôt ne flotte, sauf Codex et Claude, qui suivent leur dernière version. Homebrew
 n'installe que la version courante de son catalogue et Bundle n'offre plus de verrou : le fichier
 racine `homebrew.lock.json` porte la version exacte de chaque formule et cask installés par le dépôt.
-Les dépendances `repository:homebrew-catalog` reçoivent la sélection de leur tâche appelante : le
-Brewfile concerné pour Bundle, les formules ou casks demandés pour une tâche autonome. Bundle
-énumère ses paquets avec `brew bundle list` ; aucun inventaire de profil supplémentaire n'est
-maintenu. Les comparaisons du catalogue et des versions installées des tâches Bundle portent sur
-cette sélection. Une entrée sélectionnée sans verrou ou ambiguë, une version absente du catalogue
-ou divergente et une version installée divergente sont refusées ; un tap sélectionné inaccessible
-n'est pas dispensé du contrôle. Une dérive étrangère aux sélections
-du graphe minimal ne doit pas bloquer ce profil. L'auto-update Homebrew reste désactivé dans le projet.
-
-La première installation est conditionnée à la disponibilité des versions exactes demandées dans le
-catalogue local. Le dépôt ne conserve ni catalogue historique ni archives permettant de réinstaller
-une version retirée. Ce contrat conserve le refus d'une dérive nécessaire au profil ; il ne promet
-pas qu'un ancien clone restera installable sans modification du dépôt.
-
-La [procédure de reprise](../../README.md#homebrew-recovery) actualise explicitement le catalogue,
-rafraîchit la sélection en échec, vérifie les nouvelles versions et fait revoir puis committer le
-diff avant de rejouer l'installation. Un rafraîchissement ciblé refuse une entrée inaccessible avant
-d'écrire et conserve les versions hors sélection. Un tap tiers doit déjà être accessible ; seuls les
-taps déclarés par le profil concerné sont à préparer. Une version supprimée sans remplacement exige
-de revoir sa déclaration ; le verrou ne choisit aucun substitut automatiquement.
-
-Sans sélection, `refresh` et `verify-catalog` concernent le verrou entier ; `verify-installed` ne
-compare que les paquets déjà installés. Le rafraîchissement global conserve les entrées de taps
-inaccessibles : son succès ne remplace pas une vérification du catalogue. `tooling/upgrade` garde
-ce chemin global après `brew update` et la mise à jour des paquets installés. Une montée de version
-reste un changement explicite du dépôt.
+`repository:homebrew-catalog` compare uniquement les paquets demandés par la tâche appelante,
+énumérés par `brew bundle list` ou nommés dans la tâche Moon. L'auto-update Homebrew est désactivé
+dans le projet ; les tâches Bundle vérifient ensuite les versions installées sur le même périmètre.
+Le verrou ne permet pas de réinstaller une version retirée du catalogue. Une première installation
+reste donc conditionnée à la disponibilité des versions requises. En cas de dérive, les entrées
+signalées sont corrigées, revues et committées avant de rejouer l'installation selon la
+[procédure de reprise](../../README.md#homebrew-versions). `tooling/upgrade` rafraîchit l'ensemble
+du verrou après `brew update` : une montée de version reste un changement explicite du dépôt.
 
 Une installation migrée vers une tâche Moon autonome appelle directement Homebrew et déclare ses
 prérequis dans le graphe Moon. La formule quitte alors le Brewfile : une seule source déclare son

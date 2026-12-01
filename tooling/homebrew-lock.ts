@@ -49,16 +49,10 @@ const infoSchema = z.object({
 const packageName = z
   .string()
   .regex(/^[a-z0-9][\w@.+-]*(?:\/[\w@.+-]+){0,2}$/u);
-const selectionSchema = z
-  .string()
-  .regex(
-    /^(?:--(?:formula|cask)=[a-z0-9][\w@.+/-]*|[^-].*)$/u,
-    "expected a Brewfile path, --formula=name or --cask=name",
-  );
 const invocationSchema = z.union([
-  z.tuple([z.literal("verify-catalog"), z.string()]).rest(selectionSchema),
-  z.tuple([z.literal("verify-installed"), z.string()]).rest(selectionSchema),
-  z.tuple([z.literal("refresh"), z.string()]).rest(selectionSchema),
+  z.tuple([z.literal("verify-catalog"), z.string()]).rest(z.string()),
+  z.tuple([z.literal("verify-installed"), z.string()]).rest(z.string()),
+  z.tuple([z.literal("refresh"), z.string()]),
 ]);
 
 function brew(
@@ -141,9 +135,11 @@ function queryCatalog(lock: Lock): Record<Kind, Package[]> {
 
 function selectionNames(kind: Kind, selection: string): string[] {
   if (selection.startsWith("--")) {
-    const prefix = kind === "formulae" ? "--formula=" : "--cask=";
-    return selection.startsWith(prefix)
-      ? [packageName.parse(selection.slice(prefix.length))]
+    const [flag, name] = z
+      .tuple([z.enum(["--formula", "--cask"]), packageName])
+      .parse(selection.split("="));
+    return flag === (kind === "formulae" ? "--formula" : "--cask")
+      ? [name]
       : [];
   }
   return z.array(packageName).parse(
@@ -222,32 +218,15 @@ function verifyInstalled(
   );
 }
 
-async function refresh(
-  path: string,
-  lock: Lock,
-  selections: readonly string[],
-): Promise<void> {
-  const selected = selectLock(lock, selections);
-  const catalog = queryCatalog(selected);
-  const missing = kinds.flatMap((kind) =>
-    Object.keys(selected[kind]).filter(
-      (name) => find(catalog[kind], name) === undefined,
-    ),
-  );
-  if (selections.length > 0 && missing.length > 0) {
-    throw new Error(
-      missing.map((name) => `${name}: catalog missing`).join("; "),
-    );
-  }
+async function refresh(path: string, lock: Lock): Promise<void> {
+  const catalog = queryCatalog(lock);
   const refreshed = Object.fromEntries(
     kinds.map((kind) => [
       kind,
       Object.fromEntries(
         Object.entries(lock[kind]).map(([name, version]: Entry) => [
           name,
-          selected[kind][name] === undefined
-            ? version
-            : (find(catalog[kind], name)?.available ?? version),
+          find(catalog[kind], name)?.available ?? version,
         ]),
       ),
     ]),
@@ -262,11 +241,11 @@ async function main(): Promise<number> {
   const invocation = invocationSchema.parse(Bun.argv.slice(argumentOffset));
   const [command, path] = invocation;
   const lock = lockSchema.parse(await Bun.file(path).json());
-  const selections = invocation.slice(selectionOffset);
   if (command === "refresh") {
-    await refresh(path, lock, selections);
+    await refresh(path, lock);
     return 0;
   }
+  const selections = invocation.slice(selectionOffset);
   const selected = selectLock(lock, selections);
   const failures =
     command === "verify-catalog"
@@ -281,11 +260,8 @@ async function main(): Promise<number> {
   for (const failure of failures) {
     process.stderr.write(`homebrew-lock: ${failure}\n`);
   }
-  const refreshArguments = [path, ...selections]
-    .map((argument) => `'${argument.replaceAll("'", String.raw`'\''`)}'`)
-    .join(" ");
   process.stderr.write(
-    `homebrew-lock: exact versions remain required; after \`brew update\`, review and commit the lock change from \`"$HOME/.moon/bin/moon" exec repository:homebrew-lock -- refresh ${refreshArguments}\`, then retry installation (README: Homebrew recovery)\n`,
+    `homebrew-lock: update the reported entries in ${path}, review and commit the diff, then retry installation (README: Homebrew versions)\n`,
   );
   return 1;
 }
