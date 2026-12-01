@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 const pathSchema = z.string().min(1);
+const githubActionsSchema = z.literal("true", {
+  error: "Smoke preparation requires a GitHub Actions runner",
+});
 const snapshotExclusion = ".claude/plugins/cache/*/*/*/.in_use";
 const excludedSnapshotPath = new Bun.Glob(snapshotExclusion);
 const isExcludedSnapshotPath =
@@ -212,8 +215,11 @@ function emitResult(result: ProfileOutput): void {
   process.stderr.write(result.stderr);
 }
 
-function profileCommand(command: readonly string[]): ProfileOutput {
-  const result = checkSmokeCommand(command);
+function profileCommand(
+  command: readonly string[],
+  env: Readonly<NodeJS.ProcessEnv> = process.env,
+): ProfileOutput {
+  const result = checkSmokeCommand(command, { env });
   return { stdout: result.stdout.toString(), stderr: result.stderr.toString() };
 }
 
@@ -233,9 +239,27 @@ function verifyReplay(home: string, root: string): void {
 }
 
 function main(): void {
+  githubActionsSchema.parse(process.env.GITHUB_ACTIONS);
   const home = pathSchema.parse(process.env.HOME);
   const root = resolve(import.meta.dir, "..");
   emitResult(profileCommand(["brew", "update"]));
+  emitResult(
+    profileCommand(
+      [
+        "brew",
+        "uninstall",
+        "--force",
+        "--ignore-dependencies",
+        "gh",
+        "google-chrome",
+      ],
+      {
+        ...process.env,
+        HOMEBREW_NO_AUTO_UPDATE: "1",
+        HOMEBREW_NO_AUTOREMOVE: "1",
+      },
+    ),
+  );
   emitResult(profileCommand(installCommand));
   verifyInstallation(home, root);
   verifyReplay(home, root);

@@ -1,10 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import {
-  clearGateFixtures,
-  executable,
-  gateFixture,
-  runGate,
-} from "./gate-test-support.ts";
+import { clearGateFixtures, executable } from "./gate-test-support.ts";
 import {
   existsSync,
   mkdirSync,
@@ -13,36 +8,14 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import {
+  smokeFixture as fixture,
+  runSmoke,
+} from "./smoke-minimal-test-support.ts";
 import { join } from "node:path";
 
 afterEach(clearGateFixtures);
 const failureStatus = 31;
-
-function fixture(): ReturnType<typeof gateFixture> {
-  const result = gateFixture();
-  for (const location of [".local/bin", ".volta/bin"]) {
-    mkdirSync(join(result.home, location), { recursive: true });
-  }
-  for (const command of ["agent-handoff", "arnes", "claude"]) {
-    executable(join(result.home, ".local/bin"), command, "true");
-  }
-  for (const command of ["codex", "node", "pnpm"]) {
-    executable(join(result.home, ".volta/bin"), command, "true");
-  }
-  executable(
-    result.bin,
-    "brew",
-    String.raw`if [ "$1" = --prefix ]; then printf "%s\n" "$GATE_FIXTURE"; fi`,
-  );
-  executable(result.bin, "bun", "true");
-  executable(result.bin, "tar", 'printf "%s" snapshot');
-  executable(
-    result.bin,
-    "moon",
-    'if read -r answer; then exit 32; fi\nprintf "%s\\n" "$*" >> "$GATE_FIXTURE/moon-calls"',
-  );
-  return result;
-}
 
 test("closes stdin across the public profile lifecycle", () => {
   const context = fixture();
@@ -52,6 +25,7 @@ test("closes stdin across the public profile lifecycle", () => {
       cwd: context.root,
       env: {
         ...process.env,
+        GITHUB_ACTIONS: "true",
         HOME: context.home,
         PATH: context.bin,
         GATE_FIXTURE: context.root,
@@ -65,14 +39,16 @@ test("closes stdin across the public profile lifecycle", () => {
 test.each(["moon", "brew", "bun", "tar"])("refuses %s failure", (command) => {
   const context = fixture();
   const preparation =
-    command === "brew" ? 'if [ "$1" = update ]; then exit 0; fi\n' : "";
+    command === "brew"
+      ? 'if [ "$1" = update ] || [ "$1" = uninstall ]; then exit 0; fi\n'
+      : "";
   executable(
     context.bin,
     command,
     preparation +
       String.raw`printf "%s\n" command-stdout; printf "%s\n" rejected >&2; exit 31`,
   );
-  const result = runGate("smoke-minimal.ts", context);
+  const result = runSmoke(context);
   expect(result.exitCode).toBe(failureStatus);
   expect(result.stderr.toString()).toContain("rejected");
   expect(result.stderr.toString()).toContain("Command failed:");
@@ -127,7 +103,7 @@ test.each([
     } else if (kind !== "added") {
       writeFileSync(path, "original-content", { mode: 0o644 });
     }
-    const result = runGate("smoke-minimal.ts", context);
+    const result = runSmoke(context);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr.toString()).toContain(`${kind}: ".claude/observed"`);
     expect(result.stderr.toString()).toContain("Installed artifacts changed");
@@ -150,7 +126,7 @@ test.each([
     mkdirSync(join(context.home, path), { recursive: true });
     writeFileSync(join(context.home, path, "usage"), "original");
     writeFileSync(join(context.home, ".claude/observed"), "original");
-    const result = runGate("smoke-minimal.ts", context);
+    const result = runSmoke(context);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr.toString()).toContain('modified: ".claude/observed"');
     if (excluded) {
@@ -170,7 +146,7 @@ test.each(["stdout", "stderr"])(
       "moon",
       `if [ -e "$GATE_FIXTURE/ran" ]; then echo changed ${stream === "stderr" ? ">&2" : ""}; fi\n: > "$GATE_FIXTURE/ran"`,
     );
-    expect(runGate("smoke-minimal.ts", context).exitCode).not.toBe(0);
+    expect(runSmoke(context).exitCode).not.toBe(0);
   },
 );
 
@@ -181,7 +157,7 @@ test("refuses a changed artifact snapshot", () => {
     "tar",
     'if [ -e "$GATE_FIXTURE/snapshot" ]; then echo changed; else echo first; fi\n: > "$GATE_FIXTURE/snapshot"',
   );
-  const result = runGate("smoke-minimal.ts", context);
+  const result = runSmoke(context);
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr.toString()).toContain("artifacts changed");
 });
@@ -189,7 +165,7 @@ test("refuses a changed artifact snapshot", () => {
 test("refuses a missing installed executable", () => {
   const context = fixture();
   rmSync(join(context.home, ".local/bin/arnes"));
-  expect(runGate("smoke-minimal.ts", context).exitCode).not.toBe(0);
+  expect(runSmoke(context).exitCode).not.toBe(0);
 });
 
 test("propagates a failure of the repeated installation", () => {
@@ -199,7 +175,7 @@ test("propagates a failure of the repeated installation", () => {
     "moon",
     'if [ -e "$GATE_FIXTURE/ran" ]; then echo rejected >&2; exit 31; fi\n: > "$GATE_FIXTURE/ran"',
   );
-  const result = runGate("smoke-minimal.ts", context);
+  const result = runSmoke(context);
   expect(result.exitCode).toBe(failureStatus);
   expect(result.stderr.toString()).toContain("rejected");
 });
@@ -209,14 +185,14 @@ test("installs and replays the public profile without refreshing its lock", () =
   executable(
     context.bin,
     "brew",
-    String.raw`if [ "$1" = update ]; then printf "brew %s\n" "$*" >> "$GATE_FIXTURE/moon-calls"; fi`,
+    String.raw`if [ "$1" = update ] || [ "$1" = uninstall ]; then printf "brew %s\n" "$*" >> "$GATE_FIXTURE/moon-calls"; fi`,
   );
   executable(
     context.bin,
     "bun",
     String.raw`printf "bun %s\n" "$*" >> "$GATE_FIXTURE/moon-calls"`,
   );
-  expect(runGate("smoke-minimal.ts", context).exitCode).toBe(0);
+  expect(runSmoke(context).exitCode).toBe(0);
   const calls = readFileSync(join(context.root, "moon-calls"), "utf8")
     .trimEnd()
     .split("\n");
@@ -224,6 +200,7 @@ test("installs and replays the public profile without refreshing its lock", () =
   const runtimeCheck = `bun --config=/dev/null --no-env-file --no-install ${join(import.meta.dir, "node-version-contract.ts")} verify-runtime ${join(import.meta.dir, "..", "package.json")}`;
   expect(calls).toEqual([
     "brew update",
+    "brew uninstall --force --ignore-dependencies gh google-chrome",
     install,
     runtimeCheck,
     install,
@@ -243,7 +220,7 @@ test("updates a stale Homebrew catalog before installing the committed profile",
     "moon",
     String.raw`if [ ! -e "$GATE_FIXTURE/catalog-updated" ]; then printf "%s\n" "homebrew-lock: awscli: locked 2.42.7, catalog 2.42.1" >&2; exit 31; fi`,
   );
-  expect(runGate("smoke-minimal.ts", context).exitCode).toBe(0);
+  expect(runSmoke(context).exitCode).toBe(0);
 });
 
 test("stops before installation when updating the Homebrew catalog fails", () => {
@@ -253,7 +230,7 @@ test("stops before installation when updating the Homebrew catalog fails", () =>
     "brew",
     String.raw`if [ "$1" = update ]; then printf "%s\n" "catalog update failed" >&2; exit 31; fi`,
   );
-  const result = runGate("smoke-minimal.ts", context);
+  const result = runSmoke(context);
   expect(result.exitCode).toBe(failureStatus);
   expect(result.stderr.toString()).toContain("catalog update failed");
   expect(existsSync(join(context.root, "moon-calls"))).toBe(false);
@@ -271,7 +248,7 @@ test("exposes a catalog mismatch that refreshing the lock would conceal", () => 
     "moon",
     String.raw`if [ ! -e "$GATE_FIXTURE/refreshed" ]; then printf "%s\n" "homebrew-lock: ripgrep: locked version differs from catalog" >&2; exit 31; fi`,
   );
-  const result = runGate("smoke-minimal.ts", context);
+  const result = runSmoke(context);
   expect(result.exitCode).toBe(failureStatus);
   expect(result.stderr.toString()).toContain(
     "homebrew-lock: ripgrep: locked version differs from catalog",
