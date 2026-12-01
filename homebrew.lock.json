@@ -1,7 +1,7 @@
 {
   "formulae": {
     "actionlint": "1.7.12",
-    "awscli": "2.42.7",
+    "awscli": "2.43.0",
     "bat": "0.27.0",
     "bottom": "0.15.0",
     "broot": "1.62.0",
