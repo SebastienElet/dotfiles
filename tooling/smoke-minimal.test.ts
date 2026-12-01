@@ -6,6 +6,7 @@ import {
   runGate,
 } from "./gate-test-support.ts";
 import {
+  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -63,10 +64,13 @@ test("closes stdin across the public profile lifecycle", () => {
 
 test.each(["moon", "brew", "bun", "tar"])("refuses %s failure", (command) => {
   const context = fixture();
+  const preparation =
+    command === "brew" ? 'if [ "$1" = update ]; then exit 0; fi\n' : "";
   executable(
     context.bin,
     command,
-    String.raw`printf "%s\n" command-stdout; printf "%s\n" rejected >&2; exit 31`,
+    preparation +
+      String.raw`printf "%s\n" command-stdout; printf "%s\n" rejected >&2; exit 31`,
   );
   const result = runGate("smoke-minimal.ts", context);
   expect(result.exitCode).toBe(failureStatus);
@@ -204,6 +208,11 @@ test("installs and replays the public profile without refreshing its lock", () =
   const context = fixture();
   executable(
     context.bin,
+    "brew",
+    String.raw`if [ "$1" = update ]; then printf "brew %s\n" "$*" >> "$GATE_FIXTURE/moon-calls"; fi`,
+  );
+  executable(
+    context.bin,
     "bun",
     String.raw`printf "bun %s\n" "$*" >> "$GATE_FIXTURE/moon-calls"`,
   );
@@ -213,7 +222,41 @@ test("installs and replays the public profile without refreshing its lock", () =
     .split("\n");
   const install = "exec --quiet --ignore-ci-checks repository:install";
   const runtimeCheck = `bun --config=/dev/null --no-env-file --no-install ${join(import.meta.dir, "node-version-contract.ts")} verify-runtime ${join(import.meta.dir, "..", "package.json")}`;
-  expect(calls).toEqual([install, runtimeCheck, install, runtimeCheck]);
+  expect(calls).toEqual([
+    "brew update",
+    install,
+    runtimeCheck,
+    install,
+    runtimeCheck,
+  ]);
+});
+
+test("updates a stale Homebrew catalog before installing the committed profile", () => {
+  const context = fixture();
+  executable(
+    context.bin,
+    "brew",
+    'if [ "$1" = update ]; then : > "$GATE_FIXTURE/catalog-updated"; fi',
+  );
+  executable(
+    context.bin,
+    "moon",
+    String.raw`if [ ! -e "$GATE_FIXTURE/catalog-updated" ]; then printf "%s\n" "homebrew-lock: awscli: locked 2.42.7, catalog 2.42.1" >&2; exit 31; fi`,
+  );
+  expect(runGate("smoke-minimal.ts", context).exitCode).toBe(0);
+});
+
+test("stops before installation when updating the Homebrew catalog fails", () => {
+  const context = fixture();
+  executable(
+    context.bin,
+    "brew",
+    String.raw`if [ "$1" = update ]; then printf "%s\n" "catalog update failed" >&2; exit 31; fi`,
+  );
+  const result = runGate("smoke-minimal.ts", context);
+  expect(result.exitCode).toBe(failureStatus);
+  expect(result.stderr.toString()).toContain("catalog update failed");
+  expect(existsSync(join(context.root, "moon-calls"))).toBe(false);
 });
 
 test("exposes a catalog mismatch that refreshing the lock would conceal", () => {

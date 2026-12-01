@@ -235,6 +235,7 @@ function verifyReplay(home: string, root: string): void {
 function main(): void {
   const home = pathSchema.parse(process.env.HOME);
   const root = resolve(import.meta.dir, "..");
+  emitResult(profileCommand(["brew", "update"]));
   emitResult(profileCommand(installCommand));
   verifyInstallation(home, root);
   verifyReplay(home, root);
