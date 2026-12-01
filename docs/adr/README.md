@@ -45,7 +45,7 @@ ici sont les dates d'auteur.
 
 | #                                                      | Titre                                                            | Date    |
 | ------------------------------------------------------ | ---------------------------------------------------------------- | ------- |
-| [001](001-makefile-installateur.md)                    | Moon comme orchestrateur du poste                                | 2026-08 |
+| [001](001-makefile-installateur.md)                    | Make + Brewfile + Stow                                           | 2026-08 |
 | [002](002-homebrew-source-unique.md)                   | Homebrew comme gestionnaire des paquets                          | 2026-08 |
 | [003](003-deploiement-par-symlinks.md)                 | Déploiement des configurations et rejeu                          | 2026-08 |
 | [004](004-script-upgrade-unique.md)                    | Script `upgrade` unique pour toutes les mises à jour             | 2017-09 |
@@ -81,5 +81,5 @@ ici sont les dates d'auteur.
 | [037](037-commentaire-absent-par-defaut.md)            | Commentaire absent par défaut, comptabilisé dans le compte rendu | 2026-08 |
 | [038](038-frontieres-home-harness-tooling.md)          | Frontières `home/`, `harness/` et `tooling/`                     | 2026-08 |
 | [040](040-skills-user-dans-harness.md)                 | Sources et projections des skills user                           | 2026-08 |
-| [041](041-frontiere-automatisation-typescript-rust.md) | Frontière d'automatisation entre Shell, Moon, TypeScript et Rust | 2026-08 |
+| [041](041-frontiere-automatisation-typescript-rust.md) | Installation et configuration sans tests, outils externalisés    | 2026-08 |
 | [043](043-telemetrie-arnes-minimale-et-bornee.md)      | Télémétrie Arnes minimale et bornée                              | 2026-09 |
