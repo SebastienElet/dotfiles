@@ -164,9 +164,9 @@ async function main(): Promise<number> {
   const root = z.string().default(".").parse(Bun.argv[argumentOffset]);
   const contents = await readTextFiles(root, trackedFiles(root));
   const entries = Object.entries(contents);
-  const findings = [
-    ...entries.flatMap(([path, lines]: Entry) => ruleFindings(path, lines)),
-  ];
+  const findings = entries.flatMap(([path, lines]: Entry) =>
+    ruleFindings(path, lines),
+  );
   const failures = [
     ...findings.map(
       (finding) =>
