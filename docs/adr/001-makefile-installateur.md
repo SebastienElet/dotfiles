@@ -1,60 +1,33 @@
-# ADR-001 — Moon comme orchestrateur du poste
+# ADR-001 — Make + Brewfile + Stow
 
-- **Statut** : remplacé par [ADR-044](044-simplicite-make-brewfile.md)
+- **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-09-07
-- **Issue** : [#257](https://github.com/SebastienElet/dotfiles/issues/257)
+- **Révision** : 2026-12-01
+- **Issue** : [#776](https://github.com/SebastienElet/dotfiles/issues/776)
 
 ## Contexte
 
-Le profil minimal dépendait de deux graphes : Moon installait les premières dépendances,
-puis Make complétait les configurations et le harnais. Les workflows préparaient aussi
-certains outils et exécutaient leurs contrôles directement.
+Les couches d'orchestration et de vérification rendent les corrections simples trop coûteuses.
+Le cadre retenu est 4L : Low Tech, Low Complexity, Low Human, Low Cost.
 
 ## Décision
 
-Moon est l'orchestrateur unique pour l'installation et les tâches de développement.
-Le point d'entrée `moon exec --quiet repository:install` porte le profil minimal complet ; `check`
-et `test` agrègent les contrôles statiques et comportementaux.
-Une tâche appelle directement sa commande, jamais une cible Make.
+Le `Makefile` cible est seulement un point d'entrée à trois cibles : `install`, `optional`, `update`.
+Homebrew installe les paquets déclarés dans les Brewfiles selon l'[ADR-002](002-homebrew-source-unique.md).
+GNU Stow crée les liens depuis `home/` et refuse les conflits selon l'[ADR-003](003-deploiement-par-symlinks.md).
+Volta reste le gestionnaire de la version exacte de Node.
 
-Le fichier racine porte les agrégats publics. Les définitions sont regroupées dans
-`.moon/tasks/` avec un héritage ciblé ; `home`, `harness` et `tooling` portent les
-responsabilités existantes, et les outils Rust gardent leurs projets. Les contrôles transverses
-Lua, Fish et TypeScript restent accessibles depuis le projet racine par défaut.
-Aucun répertoire projet n'est créé uniquement pour donner un préfixe à une commande.
+Le dépôt cible ne contient que `Makefile`, `Brewfile` et `Brewfile.optional` sans versions,
+les configurations sous `home/`, un `install.sh` minimal, `README`, `package.json` et `bun.lock`
+pour les dépendances npm en versions exactes, `harness/`, `docs/adr/`, un seul workflow CI Ubuntu
+et Dependabot pour les Actions.
 
-Les installations utilisent des contrôles d'état et désactivent le cache d'artefacts pour
-les mutations du poste. Les builds conservant des sorties réutilisables gardent leur politique
-propre. Les dépendances de paquets JavaScript sont préparées par la toolchain Bun native ;
-les tâches d'un autre projet qui consomment le paquet racine en dépendent explicitement.
-
-`Brewfile` et `Brewfile.optional` restent les sources des paquets non migrés. Une formule
-migrée vers une tâche autonome quitte son Brewfile selon l'ADR-002. Installer un paquet
-n'implique pas déployer sa configuration.
-
-## Points d'entrée
-
-Le `Makefile` est retiré. `moon exec repository:optional` porte le profil optionnel, qui
-converge d'abord le minimal Moon ; il ne réimplémente pas son installation.
-
-`install.sh` vérifie les prérequis macOS et amorce Moon avant le profil minimal.
-L'installation de Moon lui-même reste hors de son graphe. `tooling/upgrade` appelle
-le même profil Moon après la mise à jour du dépôt.
-
-L'installation de Semctx reste explicite via `harness:semctx`. La préparation de son paquet
-ne suffit pas à intégrer automatiquement ses plugins et leurs prérequis hôtes au minimal.
+Toute autre couche (orchestrateur, langage, lock, workflow) demande l'accord de Sébastien.
+Le plafond cible est d'environ 1 500 lignes hors `home/`, fichiers de verrou générés exclus ;
+son contrôle CI sera mis en place plus tard.
 
 ## Conséquences
 
-- Le minimal possède un point d'entrée Moon, partagé avec le smoke macOS de l'ADR-023.
-- Les contrôles de développement déclarent leurs prérequis sans installer tout le poste.
-- Le profil optionnel possède son point d'entrée Moon.
-- L'état observé et le silence au rejeu sont évalués par les oracles exécutés, pas par la seule
-  présence des tâches ou des dépendances dans le graphe.
-
-## Alternatives écartées
-
-- Conserver Make derrière les tâches migrées : maintient deux graphes d'installation.
-- Créer un projet par commande : ajoute des répertoires sans responsabilité propre.
-- Un script shell installateur central : duplique le graphe Moon.
+Cette révision fixe l'architecture cible. La migration de Moon, des scripts, des tests et des
+workflows viendra dans des PR séparées ; cette PR reste documentaire. Le plafond de lignes
+n'est pas encore contrôlé. La validation visée est décrite dans l'[ADR-023](023-ci-lint-et-installation.md).
