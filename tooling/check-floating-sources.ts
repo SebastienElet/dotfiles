@@ -14,7 +14,6 @@ type Finding = Readonly<{
 }>;
 
 const argumentOffset = 2;
-const homebrewName = /^[a-z0-9][\w@.+-]*(?:\/[\w@.+-]+){0,2}$/u;
 const ignoredPaths = [
   /\.md$/u,
   /(?:^|\/)bun\.lock$/u,
@@ -90,11 +89,6 @@ const exceptions: readonly Exception[] = [
     reason: "bootstrap of this repository itself",
   },
 ];
-const homebrewLockSchema = z.object({
-  formulae: z.record(z.string(), z.string()),
-  casks: z.record(z.string(), z.string()),
-});
-
 function trackedFiles(root: string): string[] {
   const result = Bun.spawnSync(["git", "-C", root, "ls-files", "-z"], {
     stderr: "inherit",
@@ -134,32 +128,6 @@ function ruleFindings(path: string, lines: readonly string[]): Finding[] {
   });
 }
 
-function homebrewFindings(
-  path: string,
-  lines: readonly string[],
-  locked: readonly string[],
-): Finding[] {
-  return lines.flatMap((text, index) =>
-    (/\bbrew install\s+(?<names>[^;&|)\n]+)/u.exec(text)?.groups?.names ?? "")
-      .trim()
-      .split(/\s+/u)
-      .filter((name) => homebrewName.test(name) && !locked.includes(name))
-      .map((name) => ({
-        path,
-        number: index + 1,
-        text,
-        rule: `Homebrew package ${name} missing from homebrew.lock.json`,
-      })),
-  );
-}
-
-async function lockedHomebrewPackages(root: string): Promise<string[]> {
-  const lock = homebrewLockSchema.parse(
-    await Bun.file(join(root, "homebrew.lock.json")).json(),
-  );
-  return [...Object.keys(lock.formulae), ...Object.keys(lock.casks)];
-}
-
 function staleExceptions(contents: Contents): string[] {
   return exceptions
     .filter(
@@ -194,14 +162,10 @@ async function readTextFiles(
 
 async function main(): Promise<number> {
   const root = z.string().default(".").parse(Bun.argv[argumentOffset]);
-  const locked = await lockedHomebrewPackages(root);
   const contents = await readTextFiles(root, trackedFiles(root));
   const entries = Object.entries(contents);
   const findings = [
     ...entries.flatMap(([path, lines]: Entry) => ruleFindings(path, lines)),
-    ...entries.flatMap(([path, lines]: Entry) =>
-      homebrewFindings(path, lines, locked),
-    ),
   ];
   const failures = [
     ...findings.map(

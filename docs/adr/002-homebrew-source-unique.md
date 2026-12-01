@@ -20,5 +20,4 @@ aux Actions GitHub par SHA avec commentaire de version, et à Node géré par Vo
 
 ## Conséquences
 
-Le verrou Homebrew et ses contrôles seront retirés lors de la migration, dans une autre PR.
 La cible ne garantit pas de réinstaller une version Homebrew historique.

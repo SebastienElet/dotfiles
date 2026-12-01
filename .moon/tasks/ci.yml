@@ -8,7 +8,6 @@ tasks:
     toolchains: system
     inputs:
       - Brewfile*
-      - homebrew.lock.json
       - install.sh
       - moon.yml
       - home/moon.yml
@@ -30,7 +29,6 @@ tasks:
       - tooling/install-lumen*.ts
       - tooling/install-claude-codex*.ts
       - tooling/paid-apps-install*.ts
-      - tooling/homebrew-lock*.ts
       - tooling/node-version-*.ts
       - tooling/agent-reach*.ts
       - tooling/smoke-minimal*.ts

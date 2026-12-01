@@ -168,15 +168,4 @@ async function commitNeovimLockfile(
   });
 }
 
-async function commitHomebrewLockfile(
-  runner: UpgradeRunner,
-  repository: string,
-): Promise<void> {
-  await commitLockfile(runner, repository, {
-    lockfile: "homebrew.lock.json",
-    name: "Homebrew",
-    message: "chore(homebrew): update lockfile",
-  });
-}
-
-export { commitHomebrewLockfile, commitNeovimLockfile, upgradeRepository };
+export { commitNeovimLockfile, upgradeRepository };

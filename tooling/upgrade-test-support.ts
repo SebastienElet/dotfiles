@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 const repositoryRoot = join(import.meta.dir, "..");
 const temporaryRoots: string[] = [];
 const executableMode = 0o755;
-const jsonIndentation = 2;
 const realGit = Bun.which("git") ?? "git";
 
 interface CommandResult {
@@ -158,10 +157,6 @@ async function prepareFixtureFiles(
     join(repository, "home/.config/nvim/lazy-lock.json"),
     "base\n",
   );
-  await Bun.write(
-    join(repository, "homebrew.lock.json"),
-    `${JSON.stringify({ formulae: {}, casks: {} }, null, jsonIndentation)}\n`,
-  );
   await symlink(
     join(repositoryRoot, "node_modules"),
     join(repository, "node_modules"),
@@ -196,7 +191,6 @@ async function copyUpgradeFiles(repository: string): Promise<void> {
       name === "upgrade" ||
       name === "install-moon" ||
       name === "node-version-contract.ts" ||
-      name === "homebrew-lock.ts" ||
       name === "generate-herdr-skill.ts" ||
       (name.startsWith("upgrade-") && name.endsWith(".ts")),
   );

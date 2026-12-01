@@ -128,10 +128,6 @@ async function runUpgrade(scenario: UpgradeScenario): Promise<CommandResult> {
   if (scenario.includeDependencies === false) {
     await rm(join(fixture, "node_modules"));
   }
-  await Bun.write(
-    join(fixture, "homebrew.lock.json"),
-    '{"formulae":{},"casks":{}}\n',
-  );
   const pinnedPackagePath = join(root, "pinned-package.json");
   const voltaLog = join(root, "volta.log");
   await Bun.write(pinnedPackagePath, JSON.stringify(scenario.pinnedPackage));
