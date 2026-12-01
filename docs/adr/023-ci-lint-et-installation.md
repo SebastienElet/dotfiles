@@ -1,6 +1,6 @@
 # ADR-023 — CI de lint et smoke minimal macOS
 
-- **Statut** : accepté
+- **Statut** : remplacé par [ADR-044](044-simplicite-make-brewfile.md)
 - **Date** : 2026-08
 - **Révision** : 2026-11-06
 - **Issue** : [#257](https://github.com/SebastienElet/dotfiles/issues/257)

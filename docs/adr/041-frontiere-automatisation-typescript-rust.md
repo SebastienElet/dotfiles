@@ -1,6 +1,6 @@
 # ADR-041 — Frontière d'automatisation entre Shell, Moon, TypeScript et Rust
 
-- **Statut** : accepté
+- **Statut** : remplacé par [ADR-044](044-simplicite-make-brewfile.md)
 - **Date** : 2026-08
 - **Révision** : 2026-09-07
 

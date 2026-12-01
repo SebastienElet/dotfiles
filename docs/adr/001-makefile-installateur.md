@@ -1,6 +1,6 @@
 # ADR-001 — Moon comme orchestrateur du poste
 
-- **Statut** : accepté
+- **Statut** : remplacé par [ADR-044](044-simplicite-make-brewfile.md)
 - **Date** : 2026-08
 - **Révision** : 2026-09-07
 - **Issue** : [#257](https://github.com/SebastienElet/dotfiles/issues/257)
