@@ -24,6 +24,7 @@ import { runDeploymentMoon } from "./deployment-moon-runner.ts";
 afterEach(cleanupDeploymentFixtures);
 
 const deploymentTimeoutMilliseconds = 15_000;
+const oversizedInstructionBytes = 12_289;
 setDefaultTimeout(deploymentTimeoutMilliseconds);
 
 test("deploys the Cursor plugin selection through Moon and preserves its link on replay", () => {
@@ -248,6 +249,34 @@ test("preserves an occupied Claude rule", () => {
   );
   expect(readFileSync(claudeRule, "utf8")).toBe("keep\n");
 });
+
+test.each([
+  ["harness:codex-instructions", ".codex/AGENTS.md"],
+  ["harness:claude-instructions", ".claude/CLAUDE.md"],
+  [
+    "harness:cursor-instructions",
+    ".cursor/plugins/local/dotfiles-harness/rules/common-instructions.mdc",
+  ],
+  ["harness:cursor-rules", ".cursor/rules/visual-presentation.mdc"],
+])(
+  "%s refuses an oversized source before deployment",
+  (task, relativeDestination) => {
+    const fixture = createHarnessDeploymentFixture("instruction-size-refusal");
+    writeFileSync(
+      join(fixture.workspace, "harness", "USER.md"),
+      "x".repeat(oversizedInstructionBytes),
+    );
+    const destination = join(fixture.home, relativeDestination);
+    mkdirSync(join(destination, ".."), { recursive: true });
+    writeFileSync(destination, "preserve\n");
+    const before = fileIdentity(destination);
+    const result = runDeploymentMoon(fixture, [task]);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("Instruction size limit exceeded");
+    expect(fileIdentity(destination)).toEqual(before);
+    expect(readFileSync(destination, "utf8")).toBe("preserve\n");
+  },
+);
 
 function expectedCodexInstructions(): string {
   return (

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -14,6 +15,10 @@ import { tmpdir } from "node:os";
 
 const fixtures: string[] = [];
 const command = join(import.meta.dir, "assemble-agent-instructions.ts");
+const maximumBudgetBytes = 12_288;
+const cursorFrontmatterBytes = 90;
+const multibyteCharacterBytes = 2;
+const visualPreferenceBytes = 7;
 
 afterEach(() => {
   for (const root of fixtures.splice(0)) {
@@ -44,25 +49,136 @@ function fixture(): Readonly<{
 function run(
   paths: ReturnType<typeof fixture>,
   format?: string,
+  check = false,
 ): Bun.SyncSubprocess<"pipe", "pipe"> {
   return Bun.spawnSync(
     [
       process.execPath,
       command,
+      ...(check ? ["--check"] : []),
       paths.source,
-      paths.destination,
+      ...(check ? [] : [paths.destination]),
       ...(format === undefined ? [] : [format]),
     ],
     { stdout: "pipe", stderr: "pipe" },
   );
 }
 
+function sizedFixture(
+  bytes: number,
+  multibyte = false,
+): ReturnType<typeof fixture> {
+  const paths = fixture();
+  writeFileSync(join(paths.source, "AGENTS.md"), multibyte ? "é" : "a");
+  writeFileSync(join(paths.source, "SOUL.md"), "");
+  writeFileSync(
+    join(paths.source, "USER.md"),
+    "x".repeat(bytes - (multibyte ? multibyteCharacterBytes : 1)),
+  );
+  writeFileSync(join(paths.source, "visual-presentation.md"), "");
+  return paths;
+}
+
+test.each(["markdown", "cursor-rule"])(
+  "enforces the UTF-8 byte budget before writing %s output",
+  (format) => {
+    const overhead = format === "cursor-rule" ? cursorFrontmatterBytes : 0;
+    for (const bytes of [
+      maximumBudgetBytes - 1,
+      maximumBudgetBytes,
+      maximumBudgetBytes + 1,
+    ]) {
+      const paths = sizedFixture(bytes - overhead, true);
+      mkdirSync(join(paths.root, ".codex"));
+      writeFileSync(paths.destination, "preserve\n");
+      const before = statSync(paths.destination);
+      const result = run(paths, format);
+      if (bytes <= maximumBudgetBytes) {
+        expect(result.exitCode).toBe(0);
+        expect(statSync(paths.destination).size).toBe(bytes);
+      } else {
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr.toString()).toContain("12289");
+        expect(result.stderr.toString()).toContain("12288");
+        expect(result.stderr.toString()).toContain("USER.md");
+        expect(readFileSync(paths.destination, "utf8")).toBe("preserve\n");
+        expect(statSync(paths.destination)).toMatchObject({
+          ino: before.ino,
+          mtimeMs: before.mtimeMs,
+          ctimeMs: before.ctimeMs,
+        });
+      }
+    }
+  },
+);
+
+test("refuses oversized output even when it is already current", () => {
+  const paths = sizedFixture(maximumBudgetBytes + 1);
+  mkdirSync(join(paths.root, ".codex"));
+  const current = `a${"x".repeat(maximumBudgetBytes)}`;
+  writeFileSync(paths.destination, current);
+  expect(run(paths).exitCode).toBe(1);
+  expect(readFileSync(paths.destination, "utf8")).toBe(current);
+});
+
+test("counts the separate Cursor visual rule once in the complete budget", () => {
+  const paths = sizedFixture(
+    maximumBudgetBytes - cursorFrontmatterBytes - visualPreferenceBytes,
+  );
+  writeFileSync(
+    join(paths.source, "visual-presentation.md"),
+    "v".repeat(visualPreferenceBytes),
+  );
+  expect(run(paths, "cursor-rule").exitCode).toBe(0);
+  expect(statSync(paths.destination).size).toBe(
+    maximumBudgetBytes - visualPreferenceBytes,
+  );
+  writeFileSync(
+    join(paths.source, "visual-presentation.md"),
+    "v".repeat(visualPreferenceBytes + 1),
+  );
+  expect(run(paths, "cursor-rule").exitCode).toBe(1);
+  expect(statSync(paths.destination).size).toBe(
+    maximumBudgetBytes - visualPreferenceBytes,
+  );
+});
+
+test("counts Claude import directives in addition to the imported bytes", () => {
+  const paths = sizedFixture(maximumBudgetBytes);
+  writeFileSync(join(paths.source, "AGENTS.md"), "@SOUL.md\na");
+  expect(run(paths, "markdown", true).exitCode).toBe(0);
+  expect(run(paths, "claude", true).exitCode).toBe(1);
+});
+
+test.each(["markdown", "cursor-rule", "claude"])(
+  "measures %s without creating a destination",
+  (format) => {
+    const overhead = format === "cursor-rule" ? cursorFrontmatterBytes : 0;
+    for (const bytes of [
+      maximumBudgetBytes - 1,
+      maximumBudgetBytes,
+      maximumBudgetBytes + 1,
+    ]) {
+      const paths = sizedFixture(bytes - overhead, true);
+      const result = run(paths, format, true);
+      expect(result.exitCode).toBe(bytes <= maximumBudgetBytes ? 0 : 1);
+      expect(
+        (bytes <= maximumBudgetBytes
+          ? result.stdout
+          : result.stderr
+        ).toString(),
+      ).toContain(`${format}: ${bytes} / 12288 bytes`);
+      expect(existsSync(join(paths.root, ".codex"))).toBeFalse();
+    }
+  },
+);
+
 test("assembles an always-applied Cursor rule from the common sources", () => {
   const paths = fixture();
   const result = run(paths, "cursor-rule");
   expect(result.exitCode).toBe(0);
   expect(readFileSync(paths.destination, "utf8")).toBe(
-    "---\ndescription: Common agent instructions, persona and preferences\nalwaysApply: true\n---\nRules\nSoul\nUser\nVisual\n",
+    "---\ndescription: Common agent instructions, persona and preferences\nalwaysApply: true\n---\nRules\nSoul\nUser\n",
   );
   utimesSync(paths.destination, new Date(0), new Date(0));
   const before = statSync(paths.destination);
@@ -141,7 +257,9 @@ test.each(["markdown", "cursor-rule"])(
     expect(readFileSync(external, "utf8")).toBe("preserve\n");
     expect(
       readFileSync(paths.destination, "utf8").endsWith(
-        "Rules\nSoul\nUser\nVisual\n",
+        format === "cursor-rule"
+          ? "Rules\nSoul\nUser\n"
+          : "Rules\nSoul\nUser\nVisual\n",
       ),
     ).toBeTrue();
   },

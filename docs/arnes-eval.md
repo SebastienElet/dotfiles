@@ -6,10 +6,14 @@
 Les [cas](../harness/cases.json), fixtures et variantes sont des entrées
 exécutées par `@sebastienelet/agent-experiments`, pas des comptes rendus. `harness/`
 est le corpus passé par `--repository` ; [`selection.json`](../harness/selection.json)
-choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) reprend
-la section `Context Management` installée pour un essai live. Cette fixture figée
-est comparée à `harness/AGENTS.md` par `harness:validate-instructions`, inclus dans
-`harness:check` et exécuté par la CI. Les dépendances
+choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) fournit
+la fixture `Context Management` utilisée par les deux cas de recherche live.
+`harness:validate-instructions`, inclus dans `harness:check` et exécuté par la CI,
+vérifie uniquement le plafond de **12 288 octets UTF-8** par projection complète :
+Markdown Codex, imports Claude compris et règle visuelle séparée de Cursor comprise.
+La commande `bun tooling/assemble-agent-instructions.ts --check harness [markdown|claude|cursor-rule]`
+mesure sans écrire ; un dépassement refuse aussi la génération ou le déploiement Claude.
+Les dépendances
 Bun du dépôt sont requises ; appliquer les [précautions de worktree](../README.md#contributing-from-a-worktree).
 
 ## Procédure
@@ -20,7 +24,7 @@ moon run harness:check
 
 Ne pas substituer `moon check harness` : sa sélection peut inclure des tâches
 opérationnelles qui installent des plugins. La CI exécute les validations d'evals
-et d'evidence ainsi que la concordance des instructions ; les autres contrôles
+et d'evidence ainsi que le plafond des instructions ; les autres contrôles
 ont leurs workflows dédiés.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser

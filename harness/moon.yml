@@ -163,15 +163,20 @@ tasks:
     options:
       runInCI: true
   validate-instructions:
-    command: bun --config=/dev/null --no-env-file tooling/check-harness-instructions.ts harness
+    script: |-
+      set -e
+      bun --config=/dev/null --no-env-file tooling/assemble-agent-instructions.ts --check harness
+      bun --config=/dev/null --no-env-file tooling/assemble-agent-instructions.ts --check harness claude
+      bun --config=/dev/null --no-env-file tooling/assemble-agent-instructions.ts --check harness cursor-rule
     toolchains: bun
     deps:
       - repository:dependencies
     inputs:
       - AGENTS.md
-      - instructions.md
-      - /tooling/check-harness-instructions.ts
-      - /tooling/check-command.ts
+      - SOUL.md
+      - USER.md
+      - visual-presentation.md
+      - /tooling/assemble-agent-instructions.ts
       - /package.json
       - /bun.lock
       - /.moon/**/*
