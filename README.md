@@ -6,27 +6,9 @@ These dotfiles support macOS only. Linux, containers, and GitHub Codespaces are 
 
 The recommended path is to clone the repository, bootstrap Moon, and install
 the minimal profile with Moon. Apple's Command Line Tools and working Git are
-required. Check both before cloning:
-
-```bash
-xcode-select --print-path && git --version
-```
-
-If either command fails, run `xcode-select --install`, complete the macOS system
-dialog, and wait for installation to finish. If no dialog opens or installation
-fails, use Apple's [manual installation procedure](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools):
-
-1. Run `sw_vers -productVersion` to identify your macOS version.
-2. Open [Apple Developer Downloads](https://developer.apple.com/download/all/?q=command%20line%20tools)
-   and sign in with an Apple Account. Search for **Command Line Tools for Xcode**,
-   check the package's macOS requirements, and choose a compatible release.
-3. Open the downloaded `.dmg` and run its `.pkg` installer.
-4. Rerun `xcode-select --print-path && git --version`. Continue below only when
-   both commands succeed.
-
-If the package is installed but verification still fails, follow Apple's
-[developer directory selection instructions](https://developer.apple.com/documentation/xcode/configuring-command-line-tools-settings)
-to select the installed tools, then repeat the checks.
+required. If `xcode-select --print-path` or `git --version` fails, run
+`xcode-select --install`, complete the macOS system dialog, and wait for the
+installation to finish before continuing.
 
 ```bash
 cd && \

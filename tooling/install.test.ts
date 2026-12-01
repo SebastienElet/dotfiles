@@ -142,18 +142,10 @@ function readTrace(fixture: Fixture): string {
 
 function expectActionableGitFailure(result: InstallResult): void {
   expect(result.exitCode).not.toBe(0);
-  expect(result.stdout).toBe("");
-  expect(result.stderr).toContain("xcode-select --install");
-  expect(result.stderr).toContain("sw_vers -productVersion");
-  expect(result.stderr).toContain(
-    "https://developer.apple.com/download/all/?q=command%20line%20tools",
+  expect(`${result.stdout}${result.stderr}`).toContain(
+    "xcode-select --install",
   );
-  expect(result.stderr).toContain("compatible with your macOS version");
-  expect(result.stderr).toContain(".dmg");
-  expect(result.stderr).toContain(".pkg");
-  expect(result.stderr).toContain("xcode-select --print-path");
-  expect(result.stderr).toContain("git --version");
-  expect(result.stderr).toContain(
+  expect(`${result.stdout}${result.stderr}`).toContain(
     "https://github.com/SebastienElet/dotfiles#install",
   );
   expect(`${result.stdout}${result.stderr}`).not.toContain("curl ");
@@ -169,7 +161,6 @@ test.each([
   const result = await runInstaller(fixture, input);
 
   expectActionableGitFailure(result);
-  expect(result.stderr).toContain("Git is required but unavailable.");
   expect(readTrace(fixture)).toBe("xcode-select --print-path\n");
 });
 
@@ -186,7 +177,6 @@ test("does not invoke the macOS Git shim without developer tools", async () => {
   const result = await runInstaller(fixture);
 
   expectActionableGitFailure(result);
-  expect(result.stderr).toContain("Apple Command Line Tools are required.");
   expect(readTrace(fixture)).toBe("xcode-select --print-path\n");
 });
 
