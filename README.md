@@ -42,12 +42,6 @@ cd ~/.dotfiles && \
 
 Install the separately maintained optional profile with `moon exec repository:optional`.
 
-With Homebrew available, the parallel Make entry point provides `make install`
-(Brewfile, Stow links from `home/`, then frozen Bun dependencies), `make optional`
-(install plus the optional Brewfile), and `make update` (fast-forward pull, Homebrew
-update, then install). Stow refuses conflicting destinations. Moon remains the
-complete installer during migration.
-
 [Herdr](https://herdr.dev/docs/install/) is optional. Install the agent multiplexer
 with `moon exec repository:herdr` on macOS ARM64, using the official Homebrew formula.
 The task also deploys `~/.config/herdr/config.toml` with automatic Catppuccin
