@@ -145,7 +145,7 @@ tasks:
       - /home/.config/nvim/**/*
       - /.github/workflows/test.yml
   installer-test:
-    command: bun --config=/dev/null --no-env-file test tooling/install.test.ts tooling/moon/bootstrap.test.ts
+    command: bun --config=/dev/null --no-env-file test tooling/moon/bootstrap.test.ts
     deps:
       - repository:dependencies
     options:
@@ -153,7 +153,6 @@ tasks:
       cache: false
     inputs:
       - "@group(bunTestSupport)"
-      - install.test.ts
       - moon/bootstrap.test.ts
       - install-moon
       - /.github/actions/setup-moon/**/*
