@@ -27,20 +27,16 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
    source and destination of every affected deployment.
 2. Put a migrated installation directly in Moon, with its actual prerequisites. Use the existing
    task group or owning project; never call Make from a migrated Moon task.
-3. Keep a non-migrated Homebrew package in its profile Brewfile and its exact version in
-   `homebrew.lock.json`. When its installation becomes an autonomous Moon task, remove the formula
-   from the Brewfile, keep its lock entry, depend on `homebrew-catalog` and use a native Homebrew
-   probe.
-4. Keep sources under the existing home, harness or tooling boundary and add their deployment to
+3. Keep sources under the existing home, harness or tooling boundary and add their deployment to
    the owning Moon project. Preserve the source-to-destination symlink pattern and the explicit
    assembled or copied artifacts described by the ADRs.
-5. Preserve correct destinations silently and reject divergent links or files without overwriting
+4. Preserve correct destinations silently and reject divergent links or files without overwriting
    them. Keep behavior specific to Fisher, Git and assembled instructions within its existing
    tested utility; do not extend it into a general repair mechanism.
-6. Keep installation of the workstation macOS-only and preserve the existing portable checks.
+5. Keep installation of the workstation macOS-only and preserve the existing portable checks.
    Homebrew mutations share the homebrew mutex; tests must not assume a runtime exists merely
    because one CI runner currently provides it.
-7. In a worktree, inspect the task and its action graph before execution. Execute only deployment
+6. In a worktree, inspect the task and its action graph before execution. Execute only deployment
    tasks proven to mutate fixture-local links or configuration, without their global installation
    dependencies; the macOS CI smoke exercises the full minimal installation graph.
    Persistent deployments use the canonical checkout at `~/.dotfiles`. For exceptional validation,
@@ -51,9 +47,9 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
    redirect the affected links there, verify their resolved targets, then unlock it. Herdr cleanup
    does not discover or repair deployed links. The plugin protects ignored files outside disposable
    directories. Other Git cleanup can still remove ignored files.
-8. Validate declarative changes with Moon's native configuration and action graph, then run the
+7. Validate declarative changes with Moon's native configuration and action graph, then run the
    relevant behavioral oracle. Do not add tests that parse task declarations or copy inventories.
-9. Before adding or updating documentation, apply the repository's `docs/README.md` policy and
+8. Before adding or updating documentation, apply the repository's `docs/README.md` policy and
    shared guide template. Return one-off findings in the conversation or PR.
 
 ## Gotchas

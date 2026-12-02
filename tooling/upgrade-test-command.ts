@@ -18,7 +18,6 @@ const environment = z
       .string()
       .default('[{"id":"first@fixture"},{"id":"second@fixture"}]'),
     UPGRADE_LOCK: z.string().default("updated\n"),
-    UPGRADE_BREW_VERSION: z.string().default(""),
     UPGRADE_HERDR_SKILL: z
       .string()
       .default(
@@ -111,23 +110,6 @@ if (command === "bun") {
   const source = `#!${process.execPath}\nconst version = ${JSON.stringify(pin)};\nconst args = process.argv.slice(2).join(" ");\nawait Bun.write(process.env.UPGRADE_LOG, await Bun.file(process.env.UPGRADE_LOG).text() + "moon " + args + "\\n" + "moon " + version + " " + args + "\\n");\nif (args === "--version") { if (process.env.UPGRADE_FAILURE === "moon --version") { console.error("simulated failure: moon --version"); process.exit(42); } process.stdout.write("moon " + version + "\\n"); }\nif (args.startsWith("exec ") && process.env.UPGRADE_FAILURE === "moon exec") { console.error("simulated failure: moon exec"); process.exit(42); }\n`;
   await Bun.write(selected, source);
   await chmod(selected, executableMode);
-}
-if (command === "brew" && commandArguments[0] === "info") {
-  const version = environment.UPGRADE_BREW_VERSION;
-  const formulae =
-    version === ""
-      ? []
-      : [
-          {
-            name: "awscli",
-            full_name: "awscli",
-            versions: { stable: version },
-            revision: 0,
-            linked_keg: version,
-            installed: [{ version }],
-          },
-        ];
-  process.stdout.write(`${JSON.stringify({ formulae, casks: [] })}\n`);
 }
 if (command === "date") {
   process.stdout.write("2026-09-07T00:00:00Z\n");
