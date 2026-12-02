@@ -1,0 +1,5 @@
+^/moon\.yml$
+^/tmux-plugins\.lock$
+^/\.config/fish/tests$
+^/\.config/nvim/upgrade\.lua$
+^/\.local/share/herdr-worktree-cleanup$
