@@ -72,11 +72,6 @@ async function spellingFakes(): Promise<string> {
   const base = await temporaryDirectory(await realpath(tmpdir()));
   const bin = join(base, "bin");
   await mkdir(bin);
-  await executable(
-    bin,
-    "moon",
-    `printf '%s' '${JSON.stringify({ fileGroups: { cspellFiles: { files: ["notes.md"], globs: [] } } })}'`,
-  );
   await executable(bin, "bun", 'shift 4; exec cspell "$@"');
   await executable(
     bin,
@@ -188,12 +183,13 @@ test("reports unreadable hook input in one line without failing", async () => {
 
 test("checks the spelling of the reformatted content and reports both", async () => {
   const worktree = await emptyWorktree();
-  const path = join(worktree, "notes.md");
+  await mkdir(join(worktree, "harness"));
+  const path = join(worktree, "harness/AGENTS.md");
   await writeFile(path, "*  wrld\n");
   const home = await spellingFakes();
   await writeFile(
     join(home, "cspell-output"),
-    "notes.md:1:3 - Unknown word (wrld)\n",
+    "harness/AGENTS.md:1:3 - Unknown word (wrld)\n",
   );
 
   const { exitCode, stdout } = await run(claudeEdit(worktree, path), home);
@@ -205,8 +201,8 @@ test("checks the spelling of the reformatted content and reports both", async ()
       .additionalContext,
   ).toBe(
     [
-      "format-edited-file: notes.md was reformatted with prettier; read it again before editing it.",
-      "check-edited-file-spelling: cspell-check would reject notes.md; fix the spelling or add the term to home/.config/cspell/user.txt:",
+      "format-edited-file: harness/AGENTS.md was reformatted with prettier; read it again before editing it.",
+      "check-edited-file-spelling: cspell-check would reject harness/AGENTS.md; fix the spelling or add the term to home/.config/cspell/user.txt:",
       "- line 1: Unknown word (wrld)",
     ].join("\n"),
   );

@@ -1,7 +1,11 @@
 import { checkCommand, reportCheckFailure } from "./check-command.ts";
+import {
+  cspellFilePatterns,
+  requiredFiles,
+  skillMarkdownPaths,
+} from "./skill-markdown-paths.ts";
 import { join, resolve } from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { requiredFiles, skillMarkdownPaths } from "./skill-markdown-paths.ts";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 
@@ -48,8 +52,9 @@ function verifyDictionary(
 }
 
 function main(): void {
+  const patterns = process.argv.slice(argumentOffset);
   const files = requiredFiles(
-    filesSchema.parse(process.argv.slice(argumentOffset)),
+    filesSchema.parse(patterns.length === 0 ? cspellFilePatterns : patterns),
   );
   const skills = skillMarkdownPaths();
   const home = mkdtempSync(join(tmpdir(), "cspell-check-"));

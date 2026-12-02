@@ -1,10 +1,9 @@
-import { dirname, relative, resolve } from "node:path";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 
 const argumentOffset = 2;
 const gateSchema = z
-  .tuple([z.enum(["shell", "shell-ci", "fish-syntax", "fish-format"])])
+  .tuple([z.enum(["shell", "fish-syntax", "fish-format"])])
   .rest(z.string().min(1));
 const pathsSchema = z.array(z.string().min(1));
 
@@ -68,71 +67,6 @@ function discoverShell(): readonly string[] {
   return paths;
 }
 
-function selectShellCheck(arguments_: readonly string[]): number {
-  const separator = arguments_.indexOf("--");
-  if (separator < 1) {
-    throw new Error(
-      "Expected Shell support paths followed by -- and changed paths",
-    );
-  }
-  const support = new Set(
-    arguments_.slice(0, separator).map((path) => workspacePath(path)),
-  );
-  const changed = arguments_
-    .slice(separator + 1)
-    .map((path) => workspacePath(path));
-  const scripts = new Set(discoverShell());
-  const relevant = changed.filter(
-    (path) =>
-      support.has(path) ||
-      scripts.has(path) ||
-      path.endsWith(".sh") ||
-      path === ".",
-  );
-  if (changed.length > 0 && relevant.length === 0) {
-    process.stdout.write(
-      "Shell lint unaffected; no checker preparation required\n",
-    );
-    return 0;
-  }
-  const complete = changed.length === 0 || relevant.includes(".");
-  const command = complete
-    ? ["moon", "run", "repository:shell-lint"]
-    : [
-        "moon",
-        "ci",
-        "--stdin",
-        "--downstream",
-        "none",
-        "repository:shell-lint",
-      ];
-  return Bun.spawnSync(command, {
-    stdin: Buffer.from(JSON.stringify({ files: relevant })),
-    stdout: "inherit",
-    stderr: "inherit",
-  }).exitCode;
-}
-
-function workspacePath(path: string): string {
-  const root = process.cwd();
-  const absolute = resolve(path);
-  const local = relative(root, absolute);
-  if (local !== ".." && !local.startsWith("../")) {
-    return local || ".";
-  }
-  let ancestor = absolute;
-  while (true) {
-    if (existsSync(ancestor) && realpathSync(ancestor) === root) {
-      return relative(ancestor, absolute) || ".";
-    }
-    const parent = dirname(ancestor);
-    if (parent === ancestor) {
-      throw new Error(`Changed Shell path is outside the workspace: ${path}`);
-    }
-    ancestor = parent;
-  }
-}
-
 function checkFiles(
   command: readonly string[],
   paths: readonly string[],
@@ -153,9 +87,6 @@ function main(): number {
   const [gate, ...arguments_] = gateSchema.parse(
     process.argv.slice(argumentOffset),
   );
-  if (gate === "shell-ci") {
-    return selectShellCheck(arguments_);
-  }
   if (arguments_.length > 0) {
     throw new Error(`Unexpected arguments for ${gate}`);
   }

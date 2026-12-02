@@ -74,8 +74,8 @@ backend; installation does not initialize projects or register an MCP server.
 
 ### Contributing from a worktree
 
-- Add workstation configuration under `home/` and its deployment to the owning Moon project; validate with the tool's native check and `tooling:deployment-test`.
-- Add packages to their Brewfile or owning Moon task; Bun dependencies belong in `package.json` and `bun.lock`, validated by a frozen install.
+- Add workstation configuration under `home/` and validate with the tool's native check and `bun test tooling/deployment-*.test.ts`.
+- Add packages to their Brewfile; Bun dependencies belong in `package.json` and `bun.lock`, validated by a frozen install.
 - Change generic skills in [agent-skills](https://github.com/SebastienElet/agent-skills), run its checks, then update the locked Git revision with `bun update @sebastienelet/agent-skills`; repository skills stay in `.agents/skills/`.
 - Change extracted tools in their own repositories ([Arnes](https://github.com/SebastienElet/arnes), [agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.
 - Resume work with the published `handoff` skill from agent-handoff: it writes a resume prompt; the user or enclosing workflow starts the next session.
@@ -83,45 +83,7 @@ backend; installation does not initialize projects or register an MCP server.
 For explicitly enrolled non-interactive Codex tasks, the opt-in
 [task supervisor](docs/superviseur.md) persists the mandate and checkpoint outside the worktree,
 starts fresh sessions after a handoff, and bounds capacity waits. Install it from the canonical
-checkout with `moon run supervisor:build && bun tooling/deploy-link.ts "$PWD/tooling/agent-supervisor/target/release/agent-supervisor" "$HOME/.local/bin/agent-supervisor"`; it does not attach to existing interactive sessions.
-
-Use `bun install --cwd .github/actions/setup-moon --frozen-lockfile && export PATH="$PWD/.github/actions/setup-moon/node_modules/.bin:$PATH"` to install the locked Moon version and start with the
-smallest relevant task below. Workstation installation is macOS-only; portable
-checks also run on Ubuntu. Inspect the task definition and its native action graph before running
-it, especially before either repository aggregate:
-
-```bash
-moon action-graph repository:prettier-check --dot
-moon action-graph repository:check --dot
-moon action-graph repository:test --dot
-```
-
-The graph identifies setup actions and dependency tasks; read their commands to
-distinguish these effects:
-
-- Moon caches, checkout `node_modules`, Cargo `target` directories and downloaded
-  crates are development state. Bun/proto setup may also populate their user caches.
-- Deployment tests use temporary fixture destinations and installer substitutes;
-  invoking a workstation deployment task directly writes to its configured destination.
-- `repository:homebrew`, `fish-setup`, `luacheck-setup`, `shellcheck-setup`,
-  `actionlint-setup` and `rust` can install tools outside the checkout. An isolated
-  `HOME` does not sandbox Homebrew, `sudo apt-get`, Go or rustup.
-
-Do not run global installation dependencies from a worktree. Prepare the toolchain
-from the canonical checkout or use a dedicated runner. If a selected graph still
-contains such tasks, use a dedicated runner, or select a leaf check whose only
-task dependencies are preparation. After verifying its tools and versions, a
-prepared environment can run, for example:
-
-```bash
-moon run repository:shell-lint --upstream none --no-actions
-```
-
-These flags skip dependency tasks and toolchain setup. Never apply this shortcut
-to an aggregate such as `harness:check`, `repository:check` or `repository:test`:
-it would omit their checks. Also preserve required build/test dependencies; if
-they cannot safely run in the worktree, use the runner. This checks existing tools,
-not installation.
+checkout with `cargo build --locked --release --manifest-path tooling/agent-supervisor/Cargo.toml --bin agent-supervisor && bun tooling/deploy-link.ts "$PWD/tooling/agent-supervisor/target/release/agent-supervisor" "$HOME/.local/bin/agent-supervisor"`; it does not attach to existing interactive sessions.
 
 Before format, lint or typecheck, stage every new file in the intended change with
 explicit pathspecs (`git add -- path/to/new-file` after replacing the example path).
@@ -132,43 +94,21 @@ CSpell include indexed skill Markdown via
 therefore be absent from these checks; the commands inspect working-tree contents,
 so refresh the index after subsequent edits before committing.
 
-All task names below are existing Moon targets, invoked with `moon run TARGET`.
-Prerequisites include the pinned Bun toolchain and root package dependencies where
-the task uses Bun. Effects include Moon's caches in addition to those listed.
-
-| Changed zone                       | Existing Moon target(s)                                                                               | Additional prerequisites                         | Platforms                 | Effects / worktree constraint                                                            |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------- | ---------------------------------------------------------------------------------------- |
-| Markdown, JSON, YAML               | `repository:prettier-check`                                                                           | Root package dependencies                        | macOS, Ubuntu             | Reads files; no workstation deployment                                                   |
-| Skills and spelling configuration  | `repository:cspell-check`                                                                             | Root package CSpell                              | macOS, Ubuntu             | Reads indexed inputs; deploys temporary configuration/dictionary links, then cleans them |
-| TypeScript                         | `repository:typescript-lint`, `repository:typescript-typecheck`, `repository:typescript-format-check` | Root package dependencies                        | macOS, Ubuntu             | Reads sources; lint/format require new files in the index                                |
-| Validation déterministe du harnais | `harness:check`                                                                                       | Dépendances Bun du dépôt                         | macOS, Ubuntu             | Contrôles et fixtures temporaires                                                        |
-| Neovim / WezTerm Lua               | `repository:neovim-lint`, `repository:wezterm-lint`                                                   | Luacheck                                         | macOS, Ubuntu             | Reads configuration; `luacheck-setup` can install globally                               |
-| Fish                               | `repository:fish-syntax`, `repository:fish-format`, `repository:fish-test`                            | Fish                                             | macOS, Ubuntu             | Syntax/format checks and behavior fixtures; `fish-setup` can install globally            |
-| Shell helpers                      | `repository:shell-lint`                                                                               | Shellcheck                                       | macOS, Ubuntu             | Reads scripts; `shellcheck-setup` can install globally                                   |
-| GitHub workflows                   | `repository:workflows-lint`                                                                           | Actionlint, Shellcheck                           | macOS, Ubuntu             | Reads workflows; both setup tasks can install globally                                   |
-| Deployment helpers                 | `tooling:deployment-test`                                                                             | Root package dependencies                        | macOS, Ubuntu             | Temporary fixture links/configuration and installer substitutes                          |
-| Hunspell installer                 | `tooling:hunspell-test`                                                                               | Root package dependencies                        | macOS, Ubuntu             | Temporary fixture dictionaries and simulated downloads                                   |
-| Docker integration                 | `tooling:docker-smoke`                                                                                | Running Docker daemon and image/network access   | macOS, Ubuntu with Docker | Runs containers, creates volumes and downloads images; explicit opt-in                   |
-| Full minimal installation          | `make install`                                                                                        | Dedicated macOS runner, installer/network access | macOS                     | Global packages and deployed user artifacts; never run from a worktree                   |
-
-For a README-only change, inspect and run `repository:prettier-check`. For other
-zones, choose the relevant row and inspect its graph first. `moon run harness:check`
-is the explicit deterministic aggregate. **Do not substitute `moon check harness`**:
-Moon selects build/test tasks inferred across the project, including operational
-tasks that install plugins. See the
-[Harness evaluation guide](docs/arnes-eval.md).
-
-On a prepared environment, the broad local aggregates remain `moon run check` and
-`moon run test`; they are not the default worktree path. The full workstation smoke
-is `make install` on a dedicated macOS runner.
-The CI routing matrix is owned by [#407](https://github.com/SebastienElet/dotfiles/issues/407)
-and its sub-issues; this local task guide does not duplicate its path-to-workflow policy.
-
-Deployment families run through `tooling:deployment-test` and `tooling:hunspell-test`.
-Their CI workflows use `moon ci --downstream none` to select consumers of changed inputs
-on macOS and Linux. The general `repository:typescript-test` excludes tests owned by
-these families; `moon run test` still includes their local tests.
-Typechecking stays shared in Static gates.
+```bash
+bun install --frozen-lockfile
+bun tooling/check-prettier.ts --check "**/*.{yml,yaml,md,json}"
+bun tooling/check-cspell.ts
+bun run lint
+bun run typecheck
+bun run format:typescript:check
+bun run test
+bun tooling/check-scripts.ts shell
+bun tooling/check-scripts.ts fish-syntax
+bun tooling/check-scripts.ts fish-format
+luacheck home/.config/nvim --no-unused-args --no-max-line-length --globals vim
+luacheck home/.config/wezterm/wezterm.lua --no-max-line-length
+actionlint
+```
 
 ## Architecture decisions
 

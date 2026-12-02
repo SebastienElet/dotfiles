@@ -10,51 +10,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  MOON_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-  MOON_HEAD: ${{ github.sha }}
-
 jobs:
-  select:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      macos: ${{ fromJSON(steps.macos.outputs.result).tasks.repository['macos-ci'] != null }}
-      deployment: ${{ fromJSON(steps.query.outputs.result).tasks.tooling['deployment-test'] != null || fromJSON(steps.query.outputs.result).tasks.tooling['hunspell-test'] != null }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./.github/actions/setup-moon
-      - run: moon action-graph --json repository:macos-ci > /dev/null
-      - id: macos
-        run: |
-          {
-            printf 'result<<MOON_QUERY_RESULT\n'
-            moon query tasks --affected remote --upstream none --downstream none \
-              --project '^repository$' --id '^macos-ci$'
-            printf 'MOON_QUERY_RESULT\n'
-          } >> "$GITHUB_OUTPUT"
-      - run: >-
-          moon action-graph --json tooling:deployment-test tooling:hunspell-test > /dev/null
-      - id: query
-        run: |
-          {
-            printf 'result<<MOON_QUERY_RESULT\n'
-            moon query tasks --affected remote --upstream none --downstream none \
-              --project '^tooling$' --id '^(deployment-test|hunspell-test)$'
-            printf 'MOON_QUERY_RESULT\n'
-          } >> "$GITHUB_OUTPUT"
   deployment:
     name: Deployment (${{ matrix.os }})
-    needs: select
-    if: needs.select.outputs.deployment == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.select.outputs.macos == 'true' && '[{"os":"macos-26","install-stow":"brew install stow"},{"os":"ubuntu-24.04","install-stow":"sudo apt-get update && sudo apt-get install -y stow"}]' || '[{"os":"ubuntu-24.04","install-stow":"sudo apt-get update && sudo apt-get install -y stow"}]') }}
+        include:
+          - os: macos-26
+            install-stow: brew install stow
+          - os: ubuntu-24.04
+            install-stow: sudo apt-get update && sudo apt-get install -y stow
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -63,7 +29,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
-      - uses: ./.github/actions/setup-moon
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
       - name: Prepare Stow
         shell: bash
         run: ${{ matrix.install-stow }}
@@ -75,18 +44,16 @@ jobs:
           mkdir -p "$HOME"
           stow --dir=. --target="$HOME" --no-folding home
           stow --dir=. --target="$HOME" --no-folding home
-      - run: moon ci --concurrency 1 --downstream none tooling:deployment-test tooling:hunspell-test
+      - run: bun --config=/dev/null --no-env-file test --timeout 15000 tooling/deployment-fish.test.ts tooling/deployment-links.test.ts tooling/deployment-xdg.test.ts tooling/deploy-link.test.ts tooling/assemble-agent-instructions.test.ts tooling/install-agent-skills.test.ts
+      - run: bun --config=/dev/null --no-env-file test tooling/install-hunspell-dictionary.test.ts tooling/install-hunspell-dictionary-failures.test.ts
 
   required:
     name: Deployment required
-    needs: [select, deployment]
+    needs: [deployment]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - run: test "$PASSED" = true
         env:
-          PASSED: >-
-            ${{ needs.select.result == 'success' &&
-            ((needs.select.outputs.deployment == 'true' && needs.deployment.result == 'success') ||
-            (needs.select.outputs.deployment == 'false' && needs.deployment.result == 'skipped')) }}
+          PASSED: ${{ needs.deployment.result == 'success' }}

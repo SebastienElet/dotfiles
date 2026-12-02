@@ -2,18 +2,14 @@ import { afterEach, expect, test } from "bun:test";
 import { clearGateFixtures, gateFixture } from "./gate-test-support.ts";
 import { delimiter, dirname, join } from "node:path";
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { z } from "zod";
 
 const repository = join(import.meta.dir, "..");
-const taskSchema = z.object({ command: z.string(), args: z.array(z.string()) });
-const prettierTask = Bun.spawnSync(
-  ["moon", "task", "repository:prettier-check", "--json"],
-  { cwd: repository },
-);
-if (prettierTask.exitCode !== 0) {
-  throw new Error(prettierTask.stderr.toString());
-}
-const prettier = taskSchema.parse(JSON.parse(prettierTask.stdout.toString()));
+const prettier = [
+  process.execPath,
+  "tooling/check-prettier.ts",
+  "--check",
+  "**/*.{yml,yaml,md,json}",
+];
 
 afterEach(clearGateFixtures);
 
@@ -94,11 +90,7 @@ test.each([
   );
 
   writeFileSync(join(context.root, path), "# New document\n\n-   valid text\n");
-  const unformatted = run(context, [
-    "bash",
-    "-c",
-    [prettier.command, ...prettier.args].join(" "),
-  ]);
+  const unformatted = run(context, prettier);
   expect(unformatted.exitCode).not.toBe(0);
   expect(
     unformatted.stdout.toString() + unformatted.stderr.toString(),
@@ -106,10 +98,7 @@ test.each([
 
   writeFileSync(join(context.root, path), "# New document\n\n- valid text\n");
   expect(spelling(context).exitCode).toBe(0);
-  expect(
-    run(context, ["bash", "-c", [prettier.command, ...prettier.args].join(" ")])
-      .exitCode,
-  ).toBe(0);
+  expect(run(context, prettier).exitCode).toBe(0);
 });
 
 test.each(["deleted", "moved"])(
@@ -129,11 +118,7 @@ test.each(["deleted", "moved"])(
     const result = spelling(context);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout.toString() + result.stderr.toString()).toContain(path);
-    const formatted = run(context, [
-      "bash",
-      "-c",
-      [prettier.command, ...prettier.args].join(" "),
-    ]);
+    const formatted = run(context, prettier);
     expect(formatted.exitCode).not.toBe(0);
     expect(formatted.stdout.toString() + formatted.stderr.toString()).toContain(
       path,
@@ -169,11 +154,7 @@ test("reports indexed Markdown omitted by a native formatter exclusion", () => {
   const context = fixture();
   const path = "harness/skills/example/assets/node_modules/reference.md";
   add(context, path, "# Valid document\n\n-   valid text\n");
-  const result = run(context, [
-    "bash",
-    "-c",
-    [prettier.command, ...prettier.args].join(" "),
-  ]);
+  const result = run(context, prettier);
   expect(result.exitCode).not.toBe(0);
   expect(result.stdout.toString() + result.stderr.toString()).toContain(path);
 });
