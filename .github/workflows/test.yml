@@ -49,9 +49,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-moon
-      - run: moon run tooling:moon-bootstrap-smoke
       - name: Install and replay the minimal profile
-        run: moon run tooling:smoke-minimal
+        env:
+          HOME: ${{ runner.temp }}/dotfiles-smoke
+        run: |
+          mkdir -p "$HOME"
+          make install
+          make install
+          brew bundle check --file=Brewfile
       - run: moon action-graph --json tooling:upgrade-neovim-test > /dev/null
       - id: query
         run: |

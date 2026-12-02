@@ -25,25 +25,11 @@ cd ~/.dotfiles && make install
 Install the optional profile with `make optional`.
 
 [Herdr](https://herdr.dev/docs/install/) is optional. Install the agent multiplexer
-with `moon exec repository:herdr` on macOS ARM64, using the official Homebrew formula.
-The task also deploys `~/.config/herdr/config.toml` with automatic Catppuccin
-dark/Latte switching when the host terminal reports a light/dark appearance change.
-It installs `@sebastienelet/herdr-worktree-cleanup@1.0.4` with Bun in
-`~/.local/share/herdr-worktree-cleanup` and links `dotfiles.worktree-cleanup` from the
-native macOS ARM64 package. The plugin removes eligible linked worktree checkouts when
-their workspaces close.
-The plugin explicitly enables untracked-file visibility
-for Git's removal check, including when `status.showUntrackedFiles=no` is configured.
-Git refuses modified tracked files, non-ignored untracked files, and locked worktrees;
-the plugin also skips detached HEADs. Removal failures are reported with a nonzero exit,
-and a removed checkout's branch is retained. No removal uses `--force`.
-Ignored files prevent removal except inside the root-relative `node_modules/`, `target/`,
-and `.moon/cache/` directories. Keep valuable ignored artifacts outside disposable
-directories and lock worktrees that supply deployed links.
+with `brew install herdr` on macOS ARM64, using the official Homebrew formula.
 
 Persistent deployments must use the canonical checkout at `~/.dotfiles` as their source.
 For exceptional validation from a worktree, use isolated destinations and invoke only
-fixture-safe Moon tasks after inspecting their dependencies; an isolated `HOME` alone
+Stow with an explicit temporary target; an isolated `HOME` alone
 does not sandbox global installers. If a user link must temporarily target the worktree,
 record its destination and intended canonical source, then run
 `git worktree lock --reason 'temporary deployment source' /absolute/worktree/path`
@@ -60,17 +46,16 @@ Remove the `herdr-issue-worktree` skill symlinks under `~/.claude/skills`, `~/.c
 agent sessions and launcher state are retained; deployment does not perform this removal.
 
 Install [Grok Bot](https://x.ai/bot) independently with
-`moon exec repository:grokbot` (macOS 12 or newer, Apple Silicon
+`brew install --cask grok-bot` (macOS 12 or newer, Apple Silicon
 or Intel), using the official Homebrew `grok-bot` cask.
 
-Install the Node development toolchain independently with `moon exec repository:pnpm`;
-its dependencies install Homebrew, Volta, and the exact Node version from `package.json`.
+Install the Node development toolchain independently with `brew install volta && volta install node@$(bun -p "require('./package.json').volta.node") pnpm@12.15.0`.
 
 ## AssertLedger
 
 [AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
 declared fault and neutral control. Install it independently
-with `moon exec harness:assertledger` on macOS. Its stable absolute entry is
+with `. ./node_modules/@sebastienelet/agent-skills/skills/assertledger/version.env && bun install --global --exact --ignore-scripts "assertledger@$ASSERTLEDGER_VERSION" && bun tooling/install-assertledger.ts "$PWD" "$HOME"` on macOS. Its stable absolute entry is
 `$HOME/.local/bin/assertledger`. The generated launcher directly executes the exact Volta-managed
 Node from `package.json` on the installed `dist/cli.js`, without relying on Node in the caller's PATH
 or installing anything at launch. It requires that runtime and the pinned global Bun package;
@@ -98,9 +83,9 @@ backend; installation does not initialize projects or register an MCP server.
 For explicitly enrolled non-interactive Codex tasks, the opt-in
 [task supervisor](docs/superviseur.md) persists the mandate and checkpoint outside the worktree,
 starts fresh sessions after a handoff, and bounds capacity waits. Install it from the canonical
-checkout with `moon exec harness:agent-supervisor`; it does not attach to existing interactive sessions.
+checkout with `moon run supervisor:build && bun tooling/deploy-link.ts "$PWD/tooling/agent-supervisor/target/release/agent-supervisor" "$HOME/.local/bin/agent-supervisor"`; it does not attach to existing interactive sessions.
 
-Use `tooling/install-moon` to install the locked Moon version and start with the
+Use `bun install --cwd .github/actions/setup-moon --frozen-lockfile && export PATH="$PWD/.github/actions/setup-moon/node_modules/.bin:$PATH"` to install the locked Moon version and start with the
 smallest relevant task below. Workstation installation is macOS-only; portable
 checks also run on Ubuntu. Inspect the task definition and its native action graph before running
 it, especially before either repository aggregate:
@@ -164,7 +149,7 @@ the task uses Bun. Effects include Moon's caches in addition to those listed.
 | Deployment helpers                 | `tooling:deployment-test`                                                                             | Root package dependencies                        | macOS, Ubuntu             | Temporary fixture links/configuration and installer substitutes                          |
 | Hunspell installer                 | `tooling:hunspell-test`                                                                               | Root package dependencies                        | macOS, Ubuntu             | Temporary fixture dictionaries and simulated downloads                                   |
 | Docker integration                 | `tooling:docker-smoke`                                                                                | Running Docker daemon and image/network access   | macOS, Ubuntu with Docker | Runs containers, creates volumes and downloads images; explicit opt-in                   |
-| Full minimal installation          | `tooling:smoke-minimal`                                                                               | Dedicated macOS runner, installer/network access | macOS                     | Global packages and deployed user artifacts; never run from a worktree                   |
+| Full minimal installation          | `make install`                                                                                        | Dedicated macOS runner, installer/network access | macOS                     | Global packages and deployed user artifacts; never run from a worktree                   |
 
 For a README-only change, inspect and run `repository:prettier-check`. For other
 zones, choose the relevant row and inspect its graph first. `moon run harness:check`
@@ -175,7 +160,7 @@ tasks that install plugins. See the
 
 On a prepared environment, the broad local aggregates remain `moon run check` and
 `moon run test`; they are not the default worktree path. The full workstation smoke
-is `moon exec tooling:smoke-minimal` on a dedicated macOS runner.
+is `make install` on a dedicated macOS runner.
 The CI routing matrix is owned by [#407](https://github.com/SebastienElet/dotfiles/issues/407)
 and its sub-issues; this local task guide does not duplicate its path-to-workflow policy.
 
@@ -207,7 +192,7 @@ Placement follows [ADR-038](docs/adr/038-frontieres-home-harness-tooling.md).
 
 ## Arnes Doctor
 
-La tâche `harness:arnes` déploie le lanceur du paquet npm publié et le manifeste.
+`make install` déploie le manifeste Arnes ; le paquet npm publié fournit le lanceur.
 Les hooks sont installés manuellement ; Arnes vérifie leur configuration sans les modifier.
 Le [guide Arnes](docs/arnes.md) décrit les diagnostics et leurs limites.
 L’[index documentaire](docs/README.md) couvre aussi Agent-Reach et les évaluations du harnais.

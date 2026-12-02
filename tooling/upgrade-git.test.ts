@@ -46,7 +46,7 @@ test.each(["feature", "detached"])(
     expect(result.calls).not.toContain(" pull");
     expect(result.calls).not.toContain(" commit");
     expect(result.calls).not.toContain(" push");
-    expect(result.calls).not.toContain("moon exec");
+    expect(result.calls).not.toContain("make install");
     expect(result.output).toContain(
       "[not-attempted] Dotfiles repository update",
     );
@@ -105,7 +105,7 @@ test("failed pull leaves deployment unattempted and other domains run", async ()
   expect(result.status).toBe(1);
   expect(result.output).toContain("[failed] Dotfiles repository update");
   expect(result.output).toContain("[not-attempted] Dotfiles redeployment");
-  expect(result.calls).not.toContain("moon exec");
+  expect(result.calls).not.toContain("make install");
   expect(result.calls).toContain("brew update");
 });
 

@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.select.outputs.macos == 'true' && '["macos-26", "ubuntu-24.04"]' || '["ubuntu-24.04"]') }}
+        include: ${{ fromJSON(needs.select.outputs.macos == 'true' && '[{"os":"macos-26","install-stow":"brew install stow"},{"os":"ubuntu-24.04","install-stow":"sudo apt-get update && sudo apt-get install -y stow"}]' || '[{"os":"ubuntu-24.04","install-stow":"sudo apt-get update && sudo apt-get install -y stow"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -64,6 +64,17 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - uses: ./.github/actions/setup-moon
+      - name: Prepare Stow
+        shell: bash
+        run: ${{ matrix.install-stow }}
+      - name: Deploy and replay with Stow
+        shell: bash
+        env:
+          HOME: ${{ runner.temp }}/dotfiles-deployment
+        run: |
+          mkdir -p "$HOME"
+          stow --dir=. --target="$HOME" --no-folding home
+          stow --dir=. --target="$HOME" --no-folding home
       - run: moon ci --concurrency 1 --downstream none tooling:deployment-test tooling:hunspell-test
 
   required:

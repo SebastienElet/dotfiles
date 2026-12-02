@@ -113,10 +113,9 @@ async function upgradeAgents(runner: UpgradeRunner): Promise<void> {
 async function main(): Promise<number> {
   const { HOME: home } = environmentSchema.parse(process.env);
   const repository = join(home, ".dotfiles");
-  const moon = join(home, ".moon/bin/moon");
   const runner = createUpgradeRunner();
   process.stdout.write("ℹ️  Dotfiles\n");
-  await upgradeRepository(runner, repository, moon);
+  await upgradeRepository(runner, repository);
   await upgradePackages(runner, repository);
   process.stdout.write("ℹ️  Volta Node.js upgrade\n");
   await upgradeNode(runner, repository);

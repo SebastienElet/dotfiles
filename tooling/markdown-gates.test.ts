@@ -1,9 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import {
-  clearGateFixtures,
-  executable,
-  gateFixture,
-} from "./gate-test-support.ts";
+import { clearGateFixtures, gateFixture } from "./gate-test-support.ts";
 import { delimiter, dirname, join } from "node:path";
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { z } from "zod";
@@ -28,22 +24,19 @@ function fixture(): ReturnType<typeof gateFixture> {
     join(repository, "node_modules"),
     join(context.root, "node_modules"),
   );
-  executable(
-    context.bin,
-    "moon",
-    'mkdir -p "$HOME/.config/cspell"\ncp "$GATE_FIXTURE/config-fixture" "$HOME/cspell.json"\ncp "$GATE_FIXTURE/user.txt" "$HOME/.config/cspell/user.txt"',
-  );
+  mkdirSync(join(context.root, "home/.config/cspell"), { recursive: true });
   writeFileSync(
-    join(context.root, "config-fixture"),
-    JSON.stringify({
-      version: "0.2",
-      dictionaryDefinitions: [
-        { name: "user-dictionary", path: "~/.config/cspell/user.txt" },
-      ],
-      dictionaries: ["user-dictionary"],
-    }),
+    join(context.root, "home/cspell.json"),
+    String.raw`{
+  "version": "0.2",
+  "dictionaryDefinitions": [
+    { "name": "user-dictionary", "path": "~/.config/cspell/user.txt" }
+  ],
+  "dictionaries": ["user-dictionary"]
+}
+`,
   );
-  writeFileSync(join(context.root, "user.txt"), "rclone\n");
+  writeFileSync(join(context.root, "home/.config/cspell/user.txt"), "rclone\n");
   run(context, ["git", "init", "--quiet"]);
   add(context, "known.md", "# Valid document\n");
   add(context, "harness/skills/example/SKILL.md", "# Example skill\n");

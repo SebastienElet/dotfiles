@@ -22,13 +22,8 @@ function fixture(): ReturnType<typeof gateFixture> {
   executable(result.bin, "bun", 'shift 4; exec cspell "$@"');
   executable(
     result.bin,
-    "moon",
-    'printf "%s" "$HOME" > "$GATE_FIXTURE/deployed-home"',
-  );
-  executable(
-    result.bin,
     "cspell",
-    String.raw`if [ "$1" = trace ]; then printf "%s/.config/cspell/user.txt\n" "$HOME"; fi`,
+    String.raw`if [ "$1" = trace ]; then printf "%s" "$HOME" > "$GATE_FIXTURE/deployed-home"; printf "%s/.config/cspell/user.txt\n" "$HOME"; fi`,
   );
   return result;
 }
@@ -51,7 +46,7 @@ test("refuses a missing user dictionary in CSpell trace", () => {
   expect(result.stderr.toString()).toContain("user dictionary");
 });
 
-test.each(["moon", "cspell"])("propagates %s failure", (command) => {
+test.each(["cspell"])("propagates %s failure", (command) => {
   const context = fixture();
   executable(
     context.bin,
