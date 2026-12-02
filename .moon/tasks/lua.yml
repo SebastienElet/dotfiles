@@ -8,7 +8,6 @@ fileGroups:
     - .github/actions/setup-moon/bun.lock
     - .moon/tasks/packages.yml
     - .moon/tasks/workstation.yml
-    - tooling/install-homebrew
     - .github/workflows/check-lua.yml
 tasks:
   neovim-lint:

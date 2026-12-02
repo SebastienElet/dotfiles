@@ -5,15 +5,12 @@ import {
   expectSuccess,
   fileIdentity,
   installProvider,
-  linkTarget,
-  pathExists,
   project,
   requireCommand,
   runDeploymentHelper,
 } from "./deployment-test-support.ts";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runDeploymentMoon } from "./deployment-moon-runner.ts";
 
 afterEach(cleanupDeploymentFixtures);
 const deploymentTimeoutMilliseconds = 15_000;
@@ -24,60 +21,6 @@ const gitIsolation = {
   GIT_CONFIG_COUNT: "0",
   GIT_CONFIG_PARAMETERS: undefined,
 };
-
-test("deploys XDG links while preserving obsolete user links", () => {
-  const fixture = createDeploymentFixture("xdg-links");
-  const legacy = [".wezterm.lua", ".tmux.conf", ".gitconfig.delta"];
-  for (const name of legacy) {
-    symlinkSync(join(project, "home", name), join(fixture.home, name));
-    expect(pathExists(join(project, "home", name))).toBeFalse();
-  }
-  const targets = xdgTargets(fixture.home);
-  expectSuccess(
-    runXdgDeploymentMoon(fixture, [
-      "home:wezterm",
-      "home:tmux",
-      "home:git-delta",
-    ]),
-  );
-  expect(targets.map((target) => linkTarget(target))).toEqual([
-    join(project, "home", ".config", "wezterm", "wezterm.lua"),
-    join(project, "home", ".config", "tmux", "tmux.conf"),
-    join(project, "home", ".config", "git", "config.delta"),
-    join(project, "home", ".config", "git", "ignore"),
-  ]);
-  expect(legacy.map((name) => linkTarget(join(fixture.home, name)))).toEqual(
-    legacy.map((name) => join(project, "home", name)),
-  );
-});
-
-test("migrates Git includes exactly once and preserves unrelated values", () => {
-  const fixture = createDeploymentFixture("xdg-git");
-  prepareGitDeltaFixture(fixture);
-  expectSuccess(
-    runXdgDeploymentMoon(fixture, [
-      "home:wezterm",
-      "home:tmux",
-      "home:git-delta",
-    ]),
-  );
-  expect(includePaths(fixture)).toEqual([
-    "~/.config/git/config.delta",
-    "~/.config/git/other.conf",
-    "~/xgitconfig.delta",
-  ]);
-  const config = join(fixture.home, ".gitconfig");
-  const links = xdgTargets(fixture.home);
-  const before = {
-    config: fileIdentity(config),
-    links: links.map((link) => fileIdentity(link)),
-  };
-  expectSuccess(runXdgDeploymentMoon(fixture, ["home:git-delta"]));
-  expect({
-    config: fileIdentity(config),
-    links: links.map((link) => fileIdentity(link)),
-  }).toEqual(before);
-});
 
 test("migrates an XDG Git include when the home Git config also exists", () => {
   const fixture = createDeploymentFixture("xdg-git-include");
@@ -187,16 +130,6 @@ test("does not mutate configuration when reading includes fails", () => {
 });
 type Fixture = ReturnType<typeof createDeploymentFixture>;
 
-function runXdgDeploymentMoon(
-  fixture: Fixture,
-  tasks: readonly string[],
-): ReturnType<typeof runDeploymentMoon> {
-  return runDeploymentMoon(fixture, tasks, {
-    ...gitIsolation,
-    XDG_CONFIG_HOME: join(fixture.home, ".config"),
-  });
-}
-
 function prepareGitDeltaFixture(fixture: Fixture): void {
   mkdirSync(join(fixture.home, ".config"), { recursive: true });
   for (const name of [".wezterm.lua", ".tmux.conf", ".gitconfig.delta"]) {
@@ -278,13 +211,4 @@ function git(fixture: Fixture, arguments_: readonly string[]): string {
     throw new Error(result.stderr.toString());
   }
   return result.stdout.toString();
-}
-
-function xdgTargets(home: string): [string, string, string, string] {
-  return [
-    join(home, ".config", "wezterm", "wezterm.lua"),
-    join(home, ".config", "tmux", "tmux.conf"),
-    join(home, ".config", "git", "config.delta"),
-    join(home, ".config", "git", "ignore"),
-  ];
 }

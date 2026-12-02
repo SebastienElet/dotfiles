@@ -64,6 +64,20 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - uses: ./.github/actions/setup-moon
+      - name: Prepare Stow
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) brew install stow ;;
+            Linux) sudo apt-get update; sudo apt-get install -y stow ;;
+          esac
+      - name: Deploy and replay with Stow
+        shell: bash
+        run: |
+          deployment_home="$(mktemp -d)"
+          trap 'rm -rf "$deployment_home"' EXIT
+          stow --dir=. --target="$deployment_home" --no-folding home
+          stow --dir=. --target="$deployment_home" --no-folding home
       - run: moon ci --concurrency 1 --downstream none tooling:deployment-test tooling:hunspell-test
 
   required:

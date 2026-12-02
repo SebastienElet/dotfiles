@@ -1,17 +1,15 @@
 import {
   chmodSync,
-  cpSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readlinkSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
-import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 type DeploymentFixture = Readonly<{
   root: string;
@@ -43,7 +41,6 @@ function createDeploymentFixture(name: string): DeploymentFixture {
   };
   fixtures.push(root);
   mkdirSync(fixture.home, { recursive: true });
-  prepareMoonCompilationCache(fixture.home);
   mkdirSync(fixture.repository, { recursive: true });
   mkdirSync(fixture.bin, { recursive: true });
   const herdr = join(fixture.bin, "herdr");
@@ -53,79 +50,6 @@ function createDeploymentFixture(name: string): DeploymentFixture {
   );
   chmodSync(herdr, executableFileMode);
   return fixture;
-}
-
-function createHarnessDeploymentFixture(name: string): DeploymentFixture {
-  const fixture = createDeploymentFixture(name);
-  for (const path of [
-    ".moon/tasks",
-    ".moon/toolchains.yml",
-    ".moon/workspace.yml",
-    "moon.yml",
-    "home",
-    "harness",
-    "tooling",
-    "package.json",
-    "bun.lock",
-    "node_modules",
-  ]) {
-    cpSync(join(project, path), join(fixture.repository, path), {
-      recursive: true,
-      verbatimSymlinks: true,
-      filter: (source) => source !== join(project, "harness/generated"),
-    });
-  }
-  for (const argumentsToGit of [
-    ["init", "--quiet", "--initial-branch", "main", fixture.repository],
-    [
-      "-C",
-      fixture.repository,
-      "-c",
-      "core.hooksPath=/dev/null",
-      "-c",
-      "user.name=Deployment test",
-      "-c",
-      "user.email=deployment@example.test",
-      "commit",
-      "--quiet",
-      "--allow-empty",
-      "-m",
-      "fixture",
-    ],
-  ]) {
-    const initialized = Bun.spawnSync(["git", ...argumentsToGit], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    if (initialized.exitCode !== 0) {
-      throw new Error(initialized.stderr.toString());
-    }
-  }
-  return { ...fixture, workspace: realpathSync(fixture.repository) };
-}
-
-function prepareMoonCompilationCache(home: string): void {
-  if (process.platform !== "darwin") {
-    return;
-  }
-  const configuration = join(
-    home,
-    "Library",
-    "Application Support",
-    "BytecodeAlliance.wasmtime",
-    "config.toml",
-  );
-  const cache = join(
-    homedir(),
-    "Library",
-    "Caches",
-    "BytecodeAlliance.wasmtime",
-  );
-  mkdirSync(dirname(configuration), { recursive: true });
-  writeFileSync(
-    configuration,
-    `[cache]\ndirectory = ${JSON.stringify(cache)}\n`,
-  );
 }
 
 function cleanupDeploymentFixtures(): void {
@@ -224,13 +148,11 @@ function decode(bytes: Readonly<ArrayLike<number>>): string {
 export {
   cleanupDeploymentFixtures,
   createDeploymentFixture,
-  createHarnessDeploymentFixture,
   expectSuccess,
   fileIdentity,
   installProvider,
   linkTarget,
   pathExists,
-  prepareMoonCompilationCache,
   project,
   requireCommand,
   runDeploymentHelper,

@@ -74,16 +74,6 @@ const rules: readonly Rule[] = [
 ];
 const exceptions: readonly Exception[] = [
   {
-    path: ".moon/tasks/harness-claude.yml",
-    line: "https://claude.ai/install.sh | bash -s latest",
-    reason: "Claude Code stays on its latest release by policy",
-  },
-  {
-    path: ".moon/tasks/harness-codex.yml",
-    line: "volta install @openai/codex",
-    reason: "Codex stays on its latest release by policy",
-  },
-  {
     path: "install.sh",
     line: "git clone --depth 1 https://github.com/SebastienElet/dotfiles.git .dotfiles",
     reason: "bootstrap of this repository itself",

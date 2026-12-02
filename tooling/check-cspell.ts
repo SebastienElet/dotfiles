@@ -1,7 +1,7 @@
 import { checkCommand, reportCheckFailure } from "./check-command.ts";
-import { mkdtempSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { requiredFiles, skillMarkdownPaths } from "./skill-markdown-paths.ts";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 
@@ -52,19 +52,15 @@ function main(): void {
     filesSchema.parse(process.argv.slice(argumentOffset)),
   );
   const skills = skillMarkdownPaths();
-  const originalHome = z.string().min(1).parse(process.env.HOME);
   const home = mkdtempSync(join(tmpdir(), "cspell-check-"));
-  const env = {
-    ...process.env,
-    HOME: home,
-    MOON_HOME: process.env.MOON_HOME ?? join(originalHome, ".moon"),
-    PROTO_HOME: process.env.PROTO_HOME ?? join(originalHome, ".proto"),
-  };
+  const env = { ...process.env, HOME: home };
   const config = join(home, "cspell.json");
   try {
-    checkCommand(
-      ["moon", "exec", "--quiet", "--ignore-ci-checks", "home:cspell-config"],
-      { env },
+    mkdirSync(join(home, ".config/cspell"), { recursive: true });
+    symlinkSync(resolve("home/cspell.json"), config);
+    symlinkSync(
+      resolve("home/.config/cspell/user.txt"),
+      join(home, ".config/cspell/user.txt"),
     );
     verifyDictionary(config, env);
     for (const selection of [

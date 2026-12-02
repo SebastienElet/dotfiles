@@ -2,15 +2,11 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import {
   cleanupDeploymentFixtures,
   createDeploymentFixture,
-  createHarnessDeploymentFixture,
   expectSuccess,
-  fileIdentity,
   linkTarget,
-  project,
   runDeploymentHelper,
 } from "./deployment-test-support.ts";
 import {
-  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -19,66 +15,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { runDeploymentMoon } from "./deployment-moon-runner.ts";
 
 afterEach(cleanupDeploymentFixtures);
 
 const deploymentTimeoutMilliseconds = 15_000;
 setDefaultTimeout(deploymentTimeoutMilliseconds);
 
-test("deploys the Cursor plugin selection through Moon and preserves its link on replay", () => {
-  const fixture = createDeploymentFixture("agent-measure");
-  const destination = join(
-    fixture.home,
-    ".config/agent-measure/cursor-plugins.json",
-  );
-  expectSuccess(runDeploymentMoon(fixture, ["home:agent-measure-config"]));
-  expect(linkTarget(destination)).toBe(
-    join(project, "home/.config/agent-measure/cursor-plugins.json"),
-  );
-  const before = fileIdentity(destination);
-  const inode = lstatSync(destination).ino;
-  const replay = runDeploymentMoon(fixture, ["home:agent-measure-config"]);
-  expect(replay).toEqual({ exitCode: 0, stdout: "", stderr: "" });
-  expect(fileIdentity(destination)).toEqual(before);
-  expect(lstatSync(destination).ino).toBe(inode);
-});
-
-test("refuses an existing Cursor plugin selection without changing its contents", () => {
-  const fixture = createDeploymentFixture("agent-measure-file");
-  const destination = join(
-    fixture.home,
-    ".config/agent-measure/cursor-plugins.json",
-  );
-  mkdirSync(join(fixture.home, ".config/agent-measure"), { recursive: true });
-  writeFileSync(destination, '["personal-plugin"]\n');
-  const before = fileIdentity(destination);
-  const result = runDeploymentMoon(fixture, ["home:agent-measure-config"]);
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr).toContain(
-    "exists and is not the expected symbolic link",
-  );
-  expect(fileIdentity(destination)).toEqual(before);
-});
-
-test("refuses a divergent Cursor plugin selection link without changing its target", () => {
-  const fixture = createDeploymentFixture("agent-measure-link");
-  const destination = join(
-    fixture.home,
-    ".config/agent-measure/cursor-plugins.json",
-  );
-  const foreign = join(fixture.root, "personal.json");
-  mkdirSync(join(fixture.home, ".config/agent-measure"), { recursive: true });
-  writeFileSync(foreign, '["personal-plugin"]\n');
-  symlinkSync(foreign, destination);
-  const before = fileIdentity(foreign);
-  const inode = lstatSync(destination).ino;
-  const result = runDeploymentMoon(fixture, ["home:agent-measure-config"]);
-  expect(result.exitCode).not.toBe(0);
-  expect(linkTarget(destination)).toBe(foreign);
-  expect(lstatSync(destination).ino).toBe(inode);
-  expect(fileIdentity(foreign)).toEqual(before);
-});
 test("refuses existing directories without linking inside them", () => {
   const fixture = createDeploymentFixture("existing-directory");
   const source = join(fixture.repository, "home", ".config", "fish");
@@ -148,115 +90,3 @@ test("migrates a Git include once when the home config links to XDG", () => {
   expect(migrated).not.toContain("~/.gitconfig.delta");
   expect(linkTarget(homeConfig)).toBe(xdgConfig);
 });
-
-test("deploys Starship and tmux links and replays idempotently", () => {
-  const fixture = createDeploymentFixture("starship");
-  const tmux = join(fixture.home, ".config", "tmux", "tmux.conf");
-  const starship = join(fixture.home, ".config", "starship.toml");
-  const targets = ["home:tmux", "home:starship"];
-  expectSuccess(runDeploymentMoon(fixture, targets));
-  expect(linkTarget(tmux)).toBe(
-    join(project, "home", ".config", "tmux", "tmux.conf"),
-  );
-  expect(linkTarget(starship)).toBe(
-    join(project, "home", ".config", "starship.toml"),
-  );
-  const before = [tmux, starship].map((path) => fileIdentity(path));
-  const replay = runDeploymentMoon(fixture, targets);
-  expectSuccess(replay);
-  expect(replay.stdout).toBe("");
-  expect(replay.stderr).toBe("");
-  expect([tmux, starship].map((path) => fileIdentity(path))).toEqual(before);
-});
-
-test("preserves a divergent Starship symlink", () => {
-  const fixture = createDeploymentFixture("starship-collision");
-  const destination = join(fixture.home, ".config", "starship.toml");
-  const unexpected = join(fixture.root, "unexpected");
-  mkdirSync(join(fixture.home, ".config"), { recursive: true });
-  mkdirSync(unexpected);
-  symlinkSync(unexpected, destination);
-  const result = runDeploymentMoon(fixture, ["home:starship"]);
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr).toContain(
-    "exists and is not the expected symbolic link",
-  );
-  expect(linkTarget(destination)).toBe(unexpected);
-});
-
-test("deploys shared instructions and skills and replays idempotently", () => {
-  const fixture = createHarnessDeploymentFixture("agent-instructions");
-  const claudeRule = join(
-    fixture.home,
-    ".claude",
-    "rules",
-    "agent-instructions.md",
-  );
-  const codexInstructions = join(fixture.home, ".codex", "AGENTS.md");
-  const codexSkill = join(
-    fixture.home,
-    ".agents",
-    "skills",
-    "agent-instructions",
-  );
-  expectSuccess(
-    runDeploymentMoon(fixture, [
-      "harness:claude-rules",
-      "harness:codex-instructions",
-      "harness:codex-skills",
-    ]),
-  );
-  expect(linkTarget(claudeRule)).toBe(
-    join(
-      fixture.workspace,
-      "node_modules/@sebastienelet/agent-skills/skills/agent-instructions/references/maintenance.md",
-    ),
-  );
-  expect(linkTarget(codexSkill)).toBe(
-    join(
-      fixture.workspace,
-      "node_modules/@sebastienelet/agent-skills/skills/agent-instructions",
-    ),
-  );
-  expect(readFileSync(codexInstructions, "utf8")).toBe(
-    expectedCodexInstructions(),
-  );
-  const before = fileIdentity(codexInstructions);
-  expectSuccess(
-    runDeploymentMoon(fixture, [
-      "harness:claude-rules",
-      "harness:codex-instructions",
-    ]),
-  );
-  expect(fileIdentity(codexInstructions)).toEqual(before);
-});
-
-test("preserves an occupied Claude rule", () => {
-  const fixture = createDeploymentFixture("claude-rule-collision");
-  const claudeRule = join(
-    fixture.home,
-    ".claude",
-    "rules",
-    "agent-instructions.md",
-  );
-  mkdirSync(join(fixture.home, ".claude", "rules"), { recursive: true });
-  writeFileSync(claudeRule, "keep\n");
-  const divergent = runDeploymentMoon(fixture, ["harness:claude-rules"]);
-  expect(divergent.exitCode).not.toBe(0);
-  expect(divergent.stderr).toContain(
-    "exists and is not the expected symbolic link",
-  );
-  expect(readFileSync(claudeRule, "utf8")).toBe("keep\n");
-});
-
-function expectedCodexInstructions(): string {
-  return (
-    readFileSync(join(project, "harness", "AGENTS.md"), "utf8").replaceAll(
-      /^@.*\n/gmu,
-      "",
-    ) +
-    readFileSync(join(project, "harness", "SOUL.md"), "utf8") +
-    readFileSync(join(project, "harness", "USER.md"), "utf8") +
-    readFileSync(join(project, "harness", "visual-presentation.md"), "utf8")
-  );
-}
