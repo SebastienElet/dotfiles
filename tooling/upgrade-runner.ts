@@ -90,10 +90,10 @@ function createUpgradeRunner(): UpgradeRunner {
     command: (label, command, options = {}) =>
       runCommand(report, label, { ...options, command }),
     attempt: (label, action) => attempt(report, label, action),
-    skip: (label, reason) => {
+    skip: (label, reason): void => {
       report("not-attempted", label, reason);
     },
-    unsupported: (label, reason) => {
+    unsupported: (label, reason): void => {
       report("unsupported", label, reason);
     },
     finish(): number {
