@@ -73,11 +73,12 @@ jobs:
           esac
       - name: Deploy and replay with Stow
         shell: bash
+        env:
+          HOME: ${{ runner.temp }}/dotfiles-deployment
         run: |
-          deployment_home="$(mktemp -d)"
-          trap 'rm -rf "$deployment_home"' EXIT
-          stow --dir=. --target="$deployment_home" --no-folding home
-          stow --dir=. --target="$deployment_home" --no-folding home
+          mkdir -p "$HOME"
+          stow --dir=. --target="$HOME" --no-folding home
+          stow --dir=. --target="$HOME" --no-folding home
       - run: moon ci --concurrency 1 --downstream none tooling:deployment-test tooling:hunspell-test
 
   required:
