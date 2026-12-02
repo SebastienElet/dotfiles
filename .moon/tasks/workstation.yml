@@ -2,21 +2,6 @@ inheritedBy:
   tags:
     - repository
 tasks:
-  entire:
-    description: Install the optional Entire CLI
-    script: |-
-      export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-      brew install --cask entireio/tap/entire
-    deps: [homebrew]
-    checks:
-      - check: condition
-        script: |-
-          export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-          brew list --cask --versions entire
-    env:
-      HOMEBREW_NO_ASK: "1"
-    toolchains: system
-    options: { cache: false, mutex: homebrew, os: macos, runInCI: false }
   google-chrome:
     script: |-
       export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
@@ -165,31 +150,6 @@ tasks:
     script: |-
       export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
       brew install --cask grok-bot
-  lumen:
-    description: Install the optional Lumen system monitor
-    command: bun --config=/dev/null --no-env-file --no-install tooling/install-lumen.ts /Applications
-    deps:
-      - dependencies
-    inputs:
-      - /tooling/install-lumen.ts
-    toolchains: bun
-    options:
-      cache: false
-      os: macos
-      runInCI: false
-  apple-notes-exporter:
-    description: Install Apple Notes Exporter from the pinned vendor release
-    command: bun --config=/dev/null --no-env-file --no-install tooling/install-apple-notes-exporter.ts /Applications
-    deps:
-      - dependencies
-    inputs:
-      - tooling/install-apple-notes-exporter.ts
-    toolchains: bun
-    options:
-      cache: false
-      mutex: apple-notes-exporter
-      os: macos
-      runInCI: false
   rust:
     description: Install the repository Rust toolchain with rustup
     checks:
@@ -287,60 +247,6 @@ tasks:
     options:
       cache: false
       mutex: volta
-      runInCI: false
-  daisydisk:
-    description: Verify the optional DaisyDisk application
-    script: |-
-      bun --config=/dev/null --no-env-file --no-install tooling/paid-apps-install.ts verify-app "${APP_BIN:-/Applications}/DaisyDisk.app"
-    deps:
-      - dependencies
-    inputs:
-      - tooling/paid-apps-install.ts
-      - package.json
-      - bun.lock
-    toolchains: bun
-    options:
-      cache: false
-      os: macos
-      runInCI: false
-  things-3:
-    description: Verify the optional Things 3 application after preparing its CLI
-    script: |-
-      bun --config=/dev/null --no-env-file --no-install tooling/paid-apps-install.ts verify-app "${APP_BIN:-/Applications}/Things3.app"
-    deps:
-      - target: things3-cli-wrapper
-        env:
-          THINGS3_PAID_CONTEXT: "1"
-    inputs:
-      - tooling/paid-apps-install.ts
-      - package.json
-      - bun.lock
-    toolchains: bun
-    options:
-      cache: false
-      os: macos
-      runInCI: false
-  things3-cli-wrapper:
-    description: Install the exact Things 3 CLI wrapper version with npm
-    script: |-
-      bun --config=/dev/null --no-env-file --no-install tooling/paid-apps-install.ts install-cli
-    deps:
-      - node
-    checks:
-      - check: condition
-        script: |-
-          export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-          VOLTA_HOME="$HOME/.volta" volta list --format plain @dougskinner/thangs |
-            grep -Fq 'package @dougskinner/thangs@1.0.2 '
-    inputs:
-      - tooling/paid-apps-install.ts
-      - package.json
-      - bun.lock
-    toolchains: bun
-    options:
-      cache: false
-      mutex: volta
-      os: macos
       runInCI: false
   bootstrap:
     description: Verify macOS installation prerequisites

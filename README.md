@@ -4,43 +4,25 @@ These dotfiles support macOS only. Linux, containers, and GitHub Codespaces are 
 
 ## Install
 
-The recommended path is to clone the repository, bootstrap Moon, and install
-the minimal profile with Moon. Apple's Command Line Tools and working Git are
-required. If `xcode-select --print-path` or `git --version` fails, run
-`xcode-select --install`, complete the macOS system dialog, and wait for the
-installation to finish before continuing.
+Homebrew is required.
 
 ```bash
 cd && \
   git clone --depth 1 https://github.com/SebastienElet/dotfiles.git .dotfiles && \
   cd .dotfiles && \
-  ./tooling/install-moon && \
-  "$HOME/.moon/bin/moon" exec --quiet repository:install
+  make install
 ```
-
-The bootstrap downloads Bun 1.4.3, verifies its pinned SHA-256 checksum, and installs
-Moon from `.github/actions/setup-moon/package.json` and its frozen `bun.lock` in a
-temporary directory. It copies the native binary to `~/.moon/bin/moon` and prints
-its executed version. Temporary downloads, dependencies and caches are removed; no
-global pin or shell profile is written. Missing or invalid Moon configuration and
-download/installation failures stop before workstation installation. Network access
-is required on every bootstrap.
 
 Cloning fails if `~/.dotfiles` already exists and is not empty. For an existing
 checkout, use the manual install below.
 
 ## Manual install
 
-From an existing checkout, rerun the bootstrap to align Moon with the checkout,
-then install the minimal profile:
-
 ```bash
-cd ~/.dotfiles && \
-  ./tooling/install-moon && \
-  "$HOME/.moon/bin/moon" exec --quiet repository:install
+cd ~/.dotfiles && make install
 ```
 
-Install the separately maintained optional profile with `moon exec repository:optional`.
+Install the optional profile with `make optional`.
 
 [Herdr](https://herdr.dev/docs/install/) is optional. Install the agent multiplexer
 with `moon exec repository:herdr` on macOS ARM64, using the official Homebrew formula.
@@ -77,16 +59,9 @@ Remove the `herdr-issue-worktree` skill symlinks under `~/.claude/skills`, `~/.c
 `~/.agents/skills` only after verifying that they target the retired source. Existing worktrees,
 agent sessions and launcher state are retained; deployment does not perform this removal.
 
-[Grok Bot](https://x.ai/bot) belongs to the minimal profile. Install it independently with
+Install [Grok Bot](https://x.ai/bot) independently with
 `moon exec repository:grokbot` (macOS 12 or newer, Apple Silicon
 or Intel), using the official Homebrew `grok-bot` cask.
-
-Moon installs the complete minimal profile. With Moon available:
-
-```bash
-moon exec --quiet repository:install
-moon action-graph repository:install
-```
 
 Install the Node development toolchain independently with `moon exec repository:pnpm`;
 its dependencies install Homebrew, Volta, and the exact Node version from `package.json`.
@@ -94,8 +69,7 @@ its dependencies install Homebrew, Volta, and the exact Node version from `packa
 ## AssertLedger
 
 [AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
-declared fault and neutral control. The minimal profile installs its pinned CLI through
-`harness:assertledger`, using Bun and the version supplied by the skills package. Install it independently
+declared fault and neutral control. Install it independently
 with `moon exec harness:assertledger` on macOS. Its stable absolute entry is
 `$HOME/.local/bin/assertledger`. The generated launcher directly executes the exact Volta-managed
 Node from `package.json` on the installed `dist/cli.js`, without relying on Node in the caller's PATH
@@ -103,8 +77,7 @@ or installing anything at launch. It requires that runtime and the pinned global
 rerun the installation after updating the Node pin to refresh the launcher. Installation preserves
 and reports a conflicting destination.
 
-The [skill](https://github.com/SebastienElet/agent-skills) is deployed to Claude Code
-and Codex with the minimal profile, and to Cursor with the optional profile. Start with
+Start with
 `"$HOME/.local/bin/assertledger" --version` and
 `"$HOME/.local/bin/assertledger" doctor /path/to/repository --json`.
 The Git `check` workflow accepts committed dependency-free JavaScript `node:test` regressions;
