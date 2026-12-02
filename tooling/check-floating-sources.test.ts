@@ -5,9 +5,6 @@ import { tmpdir } from "node:os";
 
 const fixtures: string[] = [];
 const exceptedFiles = {
-  ".moon/tasks/harness-claude.yml":
-    "curl -fsSL https://claude.ai/install.sh | bash -s latest\n",
-  ".moon/tasks/harness-codex.yml": "script: volta install @openai/codex\n",
   "install.sh":
     "git clone --depth 1 https://github.com/SebastienElet/dotfiles.git .dotfiles\n",
 };
@@ -109,14 +106,12 @@ test("an exception covers only its own file", () => {
 test("refuses an exception that no longer matches its file", () => {
   const result = check(
     createRepository({
-      ".moon/tasks/harness-codex.yml": "script: echo retired\n",
+      "install.sh": "echo retired\n",
     }),
   );
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain(
-    "stale exception in .moon/tasks/harness-codex.yml",
-  );
+  expect(result.stderr).toContain("stale exception in install.sh");
 });
 
 test("ignores documentation and test fixtures", () => {

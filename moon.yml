@@ -4,22 +4,6 @@ tags:
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
 tasks:
-  install:
-    description: Install the minimal workstation
-    command: noop
-    deps:
-      - applications-install
-      - grokbot
-      - pnpm
-      - home:install
-      - harness:install
-      - jq-setup
-      - secret-prepare
-    toolchains: system
-    options:
-      cache: false
-      os: macos
-      runInCI: false
   check:
     description: Run repository static checks
     command: noop

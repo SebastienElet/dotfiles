@@ -27,7 +27,6 @@ fileGroups:
     - "home/.config/cspell/user.txt"
     - "harness/AGENTS.md"
     - "home/.codex/agents/design-claim-auditor.toml"
-    - "tooling/design-claim-audit.test.ts"
     - "tooling/install-hunspell-dictionary*.ts"
     - "tooling/deployment-*.ts"
   prettierFiles:
@@ -47,7 +46,6 @@ fileGroups:
     - .moon/tasks/packages.yml
     - .moon/tasks/workstation.yml
     - .moon/tasks/javascript.yml
-    - tooling/install-homebrew
     - package.json
     - bun.lock
     - .github/workflows/test-fish.yml
@@ -119,7 +117,6 @@ tasks:
       - tooling/check-command.ts
       - "@group(skillMarkdown)"
       - tooling/skill-markdown-paths.ts
-      - home/moon.yml
       - tooling/deploy-link.ts
       - package.json
       - bun.lock

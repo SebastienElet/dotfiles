@@ -38,13 +38,13 @@ jobs:
             printf 'MOON_QUERY_RESULT\n'
           } >> "$GITHUB_OUTPUT"
       - run: >-
-          moon action-graph --json repository:shell-ci repository:workflows-lint tooling:installer-test tooling:upgrade-test > /dev/null
+          moon action-graph --json repository:shell-ci repository:workflows-lint tooling:upgrade-test > /dev/null
       - id: query
         run: |
           {
             printf 'result<<MOON_QUERY_RESULT\n'
             moon query tasks --affected remote --upstream none --downstream none \
-              --project '^(repository|tooling)$' --id '^(shell-ci|workflows-lint|installer-test|upgrade-test)$'
+              --project '^(repository|tooling)$' --id '^(shell-ci|workflows-lint|upgrade-test)$'
             printf 'MOON_QUERY_RESULT\n'
           } >> "$GITHUB_OUTPUT"
   shellcheck:
@@ -61,7 +61,7 @@ jobs:
           filter: blob:none
       - uses: ./.github/actions/setup-moon
       - run: moon ci --downstream none repository:shell-ci
-      - run: moon ci --downstream none repository:workflows-lint tooling:installer-test tooling:upgrade-test
+      - run: moon ci --downstream none repository:workflows-lint tooling:upgrade-test
 
   required:
     name: Shell required

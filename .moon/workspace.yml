@@ -3,7 +3,6 @@
     {
       repository: ".",
       harness: harness,
-      home: home,
       tooling: tooling,
       supervisor: tooling/agent-supervisor,
     },

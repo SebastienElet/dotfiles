@@ -65,7 +65,6 @@ async function onMainBranch(
 async function upgradeRepository(
   runner: UpgradeRunner,
   repository: string,
-  moon: string,
 ): Promise<void> {
   const action = "Dotfiles repository update";
   const repositoryState = await runner.attempt(
@@ -88,20 +87,10 @@ async function upgradeRepository(
     runner.skip("Dotfiles redeployment", "repository update failed");
     return;
   }
-  const bootstrap = await runner.command(
-    "Moon bootstrap",
-    [join(repository, "tooling/install-moon")],
-    { cwd: repository, required: true },
-  );
-  if (bootstrap.state !== "succeeded") {
-    runner.skip("Dotfiles redeployment", "Moon bootstrap failed");
-    return;
-  }
-  await runner.command(
-    "Dotfiles redeployment",
-    [moon, "exec", "--quiet", "repository:install"],
-    { cwd: repository, required: true },
-  );
+  await runner.command("Dotfiles redeployment", ["make", "install"], {
+    cwd: repository,
+    required: true,
+  });
 }
 
 async function repositoryExists(repository: string): Promise<boolean> {
