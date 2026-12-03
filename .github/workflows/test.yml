@@ -32,7 +32,6 @@ jobs:
           make install
           make install
           brew bundle check --file=Brewfile
-      - run: bun --config=/dev/null --no-env-file test --timeout 30000 ./tooling/upgrade-neovim.integration.ts
 
   required:
     name: Smoke required

@@ -2,6 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2025-10
+- **Révision** : 2026-12-03
 - **Commits** : `ce71590`
 
 ## Contexte
@@ -14,8 +15,9 @@ travaillent sur plusieurs fichiers.
 ## Décision
 
 Retirer Copilot, de Neovim comme du shell, et travailler avec Claude Code,
-Codex et Cursor, installés par Moon et mis à jour via `tooling/upgrade`, avec leurs alias
-Fish (`c`, `co`).
+Codex et Cursor, avec leurs alias Fish (`c`, `co`). Les mises à jour du dépôt
+passent par `make update` selon l'[ADR-004](004-script-upgrade-unique.md) ;
+cette cible ne lance plus les mises à jour propres aux agents.
 
 ## Conséquences
 

@@ -28,7 +28,6 @@ jobs:
       - run: brew install shellcheck actionlint fish
       - run: bun tooling/check-scripts.ts shell
       - run: actionlint
-      - run: bun --config=/dev/null --no-env-file test --timeout 15000 tooling/upgrade*.test.ts tooling/node-version-installation.test.ts
 
   required:
     name: Shell required
