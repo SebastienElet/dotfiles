@@ -1,39 +1,35 @@
-# ADR-004 — Script `upgrade` unique pour toutes les mises à jour
+# ADR-004 — `make update` comme point d'entrée des mises à jour
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-09-10
+- **Révision** : 2026-12-03
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
 ## Contexte
 
-Les mises à jour se répartissent entre plusieurs gestionnaires : Homebrew
-(formules et casks), paquets npm globaux, plugins Neovim, plugins d'agents,
-runtime Node. Les lancer séparément conduit à en oublier.
+Le script `upgrade` regroupait les mises à jour de plusieurs gestionnaires.
+L'ADR-001 retient désormais Make, Brewfile et Stow pour réduire les couches
+d'orchestration du dépôt.
 
 ## Décision
 
-`tooling/upgrade` orchestre l'ensemble en une commande : `git pull` du dépôt,
-redéploiement du socle par `moon exec --quiet repository:install` selon l’ADR-001,
-`brew upgrade` (avec `--greedy` pour les casks),
-mise à jour des paquets npm globaux, des plugins Neovim — dont le lockfile
-modifié n’est committé qu’après un sync contrôlé sur la branche principale —,
-des plugins d'agents et du Node LTS géré par Volta.
+`make update` exécute `git pull --ff-only`, `brew update`, puis `make install`
+selon l'[ADR-001](001-makefile-installateur.md). L'alias Fish `upgrade` appelle
+`make -C ~/.dotfiles update`.
 
-Le point d’entrée reste unique ; sa politique est portée par Bun/TypeScript selon l’ADR-041.
-Le redéploiement appelle directement Moon, sans passer par l’adaptateur transitoire
-`make minimal`. Cette révision aligne la prescription historique sur l’ADR-001 révisé
-le 7 septembre 2026.
+L'orchestrateur `tooling/upgrade` est retiré. La cible ne recherche plus la
+dernière LTS de Node et ne lance plus les mises à jour des paquets globaux,
+des plugins Neovim ou des plugins d'agents. Les dépendances npm du dépôt
+suivent les versions déclarées et le lockfile.
 
 ## Conséquences
 
-- Une seule commande regroupe les tentatives de mise à jour ; les opérations ignorées ou
-  échouées restent visibles et peuvent laisser le poste partiellement mis à jour.
+- Un échec interrompt la cible ; les étapes déjà exécutées ne sont pas annulées.
 - Les mises à jour sont groupées, donc une régression est plus difficile à
   imputer à un composant précis.
-- Le script doit tolérer l'absence d'un outil : les échecs partiels ont donné
-  lieu à plusieurs correctifs de robustesse.
+- Les mises à jour des plugins et les changements de version Node restent des
+  opérations distinctes.
 
 ## Alternatives écartées
 

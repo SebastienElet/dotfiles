@@ -25,7 +25,6 @@ function fixture(): string {
   mkdirSync(join(root, "tooling"));
   mkdirSync(join(root, "bin"));
   mkdirSync(join(root, "home/.config/fish"), { recursive: true });
-  writeFileSync(join(root, "tooling/upgrade"), "#!/bin/bash\ntrue\n");
   writeFileSync(join(root, "install.sh"), "true\n");
   writeFileSync(join(root, "home/.config/fish/config.fish"), "true\n");
   for (const command of ["shellcheck", "fish", "fish_indent"]) {
@@ -75,17 +74,14 @@ test.each(["tooling/broken", "broken name.sh"])(
   },
 );
 
-test.each(["tooling/upgrade", "install.sh"])(
-  "refuses discovery without %s",
-  (path) => {
-    const root = fixture();
-    rmSync(join(root, path));
-    index(root);
-    const result = run(root);
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr.toString()).toContain("discovery");
-  },
-);
+test("refuses discovery without install.sh", () => {
+  const root = fixture();
+  rmSync(join(root, "install.sh"));
+  index(root);
+  const result = run(root);
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain("discovery");
+});
 
 test("refuses a Git discovery failure", () => {
   const root = fixture();

@@ -5,7 +5,7 @@ alias :q='exit'
 alias gpsup='git push --set-upstream origin (git branch --show-current)'
 alias t='tmux'
 alias tm='tmux'
-alias upgrade='~/.dotfiles/tooling/upgrade'
+alias upgrade='make -C ~/.dotfiles update'
 
 if type -q nvim
     alias vim='nvim'
