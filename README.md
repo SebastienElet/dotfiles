@@ -54,17 +54,12 @@ Install the Node development toolchain independently with `brew install volta &&
 ## AssertLedger
 
 [AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
-declared fault and neutral control. Install it independently
-with `. ./node_modules/@sebastienelet/agent-skills/skills/assertledger/version.env && bun install --global --exact --ignore-scripts "assertledger@$ASSERTLEDGER_VERSION" && bun tooling/install-assertledger.ts "$PWD" "$HOME"` on macOS. Its stable absolute entry is
-`$HOME/.local/bin/assertledger`. The generated launcher directly executes the exact Volta-managed
-Node from `package.json` on the installed `dist/cli.js`, without relying on Node in the caller's PATH
-or installing anything at launch. It requires that runtime and the pinned global Bun package;
-rerun the installation after updating the Node pin to refresh the launcher. Installation preserves
-and reports a conflicting destination.
+declared fault and neutral control. `make install` installs version 3.1.0 with Cargo on macOS.
+Its executable is `$HOME/.cargo/bin/assertledger`.
 
 Start with
-`"$HOME/.local/bin/assertledger" --version` and
-`"$HOME/.local/bin/assertledger" doctor /path/to/repository --json`.
+`"$HOME/.cargo/bin/assertledger" --version` and
+`"$HOME/.cargo/bin/assertledger" doctor /path/to/repository --json`.
 The Git `check` workflow accepts committed dependency-free JavaScript `node:test` regressions;
 Ce workflow ne qualifie pas les suites TypeScript/Bun de ce dépôt. Repository symlinks can
 also cause the static diagnostic to refuse a checkout. Execution requires an explicitly chosen
