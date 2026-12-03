@@ -3,8 +3,10 @@ import {
   commandFailure,
   runBounded,
 } from "./bounded-command.ts";
-import { skillMarkdownPathspecs } from "./skill-markdown-paths.ts";
-import { z } from "zod";
+import {
+  cspellFilePatterns,
+  skillMarkdownPathspecs,
+} from "./skill-markdown-paths.ts";
 
 type SpellingSelection = "file" | "force-checked-file" | "uncovered";
 
@@ -17,52 +19,6 @@ type SpellingCoverage = Readonly<{
 type CoverageLookup =
   | Readonly<{ coverage: SpellingCoverage; kind: "resolved" }>
   | Readonly<{ kind: "failed"; reason: string }>;
-
-const repositoryProjectSchema = z.object({
-  fileGroups: z.object({
-    cspellFiles: z.object({
-      files: z.array(z.string().min(1)),
-      globs: z.array(z.string().min(1)),
-    }),
-  }),
-});
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
-async function cspellFileGroup(
-  options: BoundedCommandOptions,
-): Promise<
-  | Readonly<{ group: z.infer<typeof repositoryProjectSchema>; kind: "read" }>
-  | Readonly<{ kind: "failed"; reason: string }>
-> {
-  const outcome = await runBounded(
-    "moon",
-    ["project", "repository", "--json"],
-    options,
-  );
-  if (outcome.kind === "failed") {
-    return outcome;
-  }
-  if (outcome.status !== 0) {
-    return {
-      kind: "failed",
-      reason: commandFailure("moon", outcome.status, outcome.stderr),
-    };
-  }
-  const project = repositoryProjectSchema.safeParse(parseJson(outcome.stdout));
-  return project.success
-    ? { group: project.data, kind: "read" }
-    : {
-        kind: "failed",
-        reason: `moon returned an unexpected project description: ${z.prettifyError(project.error)}`,
-      };
-}
 
 async function skillMarkdownFiles(
   options: BoundedCommandOptions,
@@ -100,21 +56,14 @@ async function skillMarkdownFiles(
 async function readSpellingCoverage(
   options: BoundedCommandOptions,
 ): Promise<CoverageLookup> {
-  const [project, skills] = await Promise.all([
-    cspellFileGroup(options),
-    skillMarkdownFiles(options),
-  ]);
-  if (project.kind === "failed") {
-    return project;
-  }
+  const skills = await skillMarkdownFiles(options);
   if (skills.kind === "failed") {
     return skills;
   }
-  const { files, globs } = project.group.fileGroups.cspellFiles;
   return {
     coverage: {
-      files,
-      globs,
+      files: [],
+      globs: cspellFilePatterns,
       skillMarkdown: skills.paths,
     },
     kind: "resolved",

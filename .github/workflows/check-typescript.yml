@@ -10,36 +10,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  MOON_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-  MOON_HEAD: ${{ github.sha }}
-
 jobs:
-  select:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      affected: ${{ fromJSON(steps.query.outputs.result).tasks['repository'] != null }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./.github/actions/setup-moon
-      - run: >-
-          moon action-graph --json repository:typescript-lint repository:typescript-typecheck repository:typescript-format-check > /dev/null
-      - id: query
-        run: |
-          {
-            printf 'result<<MOON_QUERY_RESULT\n'
-            moon query tasks --affected remote --upstream none --downstream none \
-              --project '^repository$' --id '^(typescript-lint|typescript-typecheck|typescript-format-check)$'
-            printf 'MOON_QUERY_RESULT\n'
-          } >> "$GITHUB_OUTPUT"
   static:
-    needs: select
-    if: needs.select.outputs.affected == 'true'
     name: Static gates
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -49,21 +21,21 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
-      - uses: ./.github/actions/setup-moon
-      - run:
-          moon ci --downstream none repository:typescript-lint repository:typescript-typecheck
-          repository:typescript-format-check
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run format:typescript:check
 
   required:
     name: Static required
-    needs: [select, static]
+    needs: [static]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - run: test "$PASSED" = true
         env:
-          PASSED: >-
-            ${{ needs.select.result == 'success' &&
-            ((needs.select.outputs.affected == 'true' && needs.static.result == 'success') ||
-            (needs.select.outputs.affected == 'false' && needs.static.result == 'skipped')) }}
+          PASSED: ${{ needs.static.result == 'success' }}

@@ -10,7 +10,6 @@ home/.config/fish/fish_variables
 
 # Temporary working files
 PRODUCTIVITY_REVIEW.md
-.moon/cache/
 node_modules/
 .harness-export/
 /harness/generated/
