@@ -7,11 +7,15 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { readNodeVersion, verifyNodeRuntime } from "./node-version-contract.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 const argumentsSchema = z.tuple([z.string().min(1), z.string().min(1)]);
+const nodePinSchema = z.object({
+  volta: z.object({
+    node: z.string().regex(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u),
+  }),
+});
 const versionSchema = z
   .string()
   .regex(/^ASSERTLEDGER_VERSION=\d+\.\d+\.\d+\s*$/u);
@@ -119,9 +123,20 @@ async function installAssertledger(
   repository: string,
   home: string,
 ): Promise<void> {
-  const version = await readNodeVersion(join(repository, "package.json"));
+  const { volta } = nodePinSchema.parse(
+    await Bun.file(join(repository, "package.json")).json(),
+  );
+  const version = volta.node;
   const node = join(home, ".volta/tools/image/node", version, "bin/node");
-  await verifyNodeRuntime(version, node);
+  const runtime = Bun.spawnSync([node, "--version"]);
+  if (
+    runtime.exitCode !== 0 ||
+    runtime.stdout.toString().trim() !== `v${version}`
+  ) {
+    throw new Error(
+      `Node runtime does not match project pin ${version}: ${runtime.stderr.toString()}`,
+    );
+  }
   verifyInstalledCli(repository, home, version);
   publishLauncher(home, version);
 }

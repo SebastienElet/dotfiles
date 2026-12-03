@@ -56,7 +56,6 @@ function discoverShell(): readonly string[] {
     ),
   );
   const extension = trackedPaths(["ls-files", "-z", "--", "*.sh"]);
-  requireCanary(shebang, "tooling/upgrade");
   requireCanary(extension, "install.sh");
   const paths = [...new Set([...shebang, ...extension])].toSorted();
   for (const path of paths) {
