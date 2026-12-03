@@ -2,30 +2,32 @@
 
 ## Usage
 
-`harness:check` compose les contrôles déterministes, sans agent ni appel LLM.
+Le [workflow Harness check](../.github/workflows/test-harness.yml) exécute les
+contrôles déterministes, sans agent ni appel LLM.
 Les [cas](../harness/cases.json), fixtures et variantes sont des entrées
 exécutées par `@sebastienelet/agent-experiments`, pas des comptes rendus. `harness/`
 est le corpus passé par `--repository` ; [`selection.json`](../harness/selection.json)
 choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) fournit
 la fixture `Context Management` utilisée par les deux cas de recherche live.
-`harness:validate-instructions`, inclus dans `harness:check` et exécuté par la CI,
-vérifie uniquement le plafond de **12 288 octets UTF-8** par projection complète :
+L'assembleur, exécuté par la CI, vérifie uniquement le plafond de
+**12 288 octets UTF-8** par projection complète :
 Markdown Codex, imports Claude compris et règle visuelle séparée de Cursor comprise.
 La commande `bun tooling/assemble-agent-instructions.ts --check harness [markdown|claude|cursor-rule]`
-mesure sans écrire ; un dépassement refuse aussi la génération ou le déploiement Claude.
-Les dépendances
-Bun du dépôt sont requises ; appliquer les [précautions de worktree](../README.md#contributing-from-a-worktree).
+mesure sans écrire ; un dépassement refuse aussi la génération.
+Les dépendances Bun du dépôt sont requises.
 
 ## Procédure
 
 ```sh
-moon run harness:check
+node_modules/.bin/agent-experiments validate-evals --repository harness
+node_modules/.bin/agent-experiments validate-evidence --repository harness
+bun tooling/assemble-agent-instructions.ts --check harness
+bun tooling/assemble-agent-instructions.ts --check harness claude
+bun tooling/assemble-agent-instructions.ts --check harness cursor-rule
 ```
 
-Ne pas substituer `moon check harness` : sa sélection peut inclure des tâches
-opérationnelles qui installent des plugins. La CI exécute les validations d'evals
-et d'evidence ainsi que le plafond des instructions ; les autres contrôles
-ont leurs workflows dédiés.
+Ces commandes valident les evals, l'evidence et le plafond des instructions sans
+installer ni déployer de configuration. Les autres contrôles ont leurs workflows dédiés.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser
 un Codex CLI compatible avec les options d'isolation du runner, une authentification
@@ -39,9 +41,9 @@ Après autorisation, créer un répertoire temporaire privé pour les rapports :
 
 ```sh
 eval_directory=$(mktemp -d)
-moon run harness:eval -- --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --variant-file variants/no-op.md --report "$eval_directory/baseline.json"
-moon run harness:eval -- --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --report "$eval_directory/candidate.json"
-moon run harness:compare -- "$eval_directory/baseline.json" "$eval_directory/candidate.json"
+node_modules/.bin/agent-experiments run --repository harness --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --variant-file variants/no-op.md --report "$eval_directory/baseline.json"
+node_modules/.bin/agent-experiments run --repository harness --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --report "$eval_directory/candidate.json"
+node_modules/.bin/agent-experiments compare "$eval_directory/baseline.json" "$eval_directory/candidate.json"
 ```
 
 Examiner les résultats et restituer les observations dans la PR ou la conversation.
@@ -76,7 +78,7 @@ non `PASS` retourne un code non nul après publication du rapport ; un chemin de
 rapport existant est refusé. La comparaison exige des contrôles compatibles et
 reste descriptive : elle ne prouve pas un gain causal ou statistique.
 
-`harness:validate-evals`, `harness:validate-evidence` et `harness:test-eval-runner`
+Les commandes `validate-evals`, `validate-evidence` et `fixture-smoke` d'agent-experiments
 vérifient les contrats et exécutent le moteur sur des fixtures, sans quota LLM ; les
 tests du moteur appartiennent à agent-experiments. Sébastien a décidé le 27/10/2026
 d'abandonner la validation du contrat d'activation

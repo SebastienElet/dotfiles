@@ -28,7 +28,9 @@ jobs:
       - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
       - run: node_modules/.bin/agent-experiments validate-evals --repository harness
       - run: node_modules/.bin/agent-experiments validate-evidence --repository harness
-      - run: bun --config=/dev/null --no-env-file tooling/check-harness-instructions.ts harness
+      - run: bun --config=/dev/null --no-env-file tooling/assemble-agent-instructions.ts --check harness
+      - run: bun --config=/dev/null --no-env-file tooling/assemble-agent-instructions.ts --check harness claude
+      - run: bun --config=/dev/null --no-env-file tooling/assemble-agent-instructions.ts --check harness cursor-rule
 
   required:
     name: Harness required
