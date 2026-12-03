@@ -1,0 +1,15 @@
+.PHONY: install optional update
+
+install:
+	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
+	brew bundle --file=Brewfile
+	stow --dir=. --target="$(HOME)" --no-folding home
+	if [ -f package.json ]; then bun install --frozen-lockfile; fi
+
+optional: install
+	brew bundle --file=Brewfile.optional
+
+update:
+	git pull --ff-only
+	brew update
+	$(MAKE) install

@@ -1,8 +1,4 @@
-import {
-  commitHomebrewLockfile,
-  commitNeovimLockfile,
-  upgradeRepository,
-} from "./upgrade-git.ts";
+import { commitNeovimLockfile, upgradeRepository } from "./upgrade-git.ts";
 import type { UpgradeRunner } from "./upgrade-runner.ts";
 import { createUpgradeRunner } from "./upgrade-runner.ts";
 import { join } from "node:path";
@@ -18,21 +14,6 @@ const pluginsSchema = z.array(
       .regex(/^[^-\s]\S*$/u),
   }),
 );
-
-function homebrewLockCommand(
-  repository: string,
-  operation: "refresh" | "verify-installed",
-): string[] {
-  return [
-    process.execPath,
-    "--config=/dev/null",
-    "--no-env-file",
-    "--no-install",
-    join(import.meta.dir, "homebrew-lock.ts"),
-    operation,
-    join(repository, "homebrew.lock.json"),
-  ];
-}
 
 async function upgradeBrewPackages(runner: UpgradeRunner): Promise<boolean> {
   const formulae = await runner.command("Brew packages", [
@@ -51,53 +32,13 @@ async function upgradeBrewPackages(runner: UpgradeRunner): Promise<boolean> {
   return formulae.state === "succeeded" && casks.state === "succeeded";
 }
 
-async function upgradeHomebrewPackages(
-  runner: UpgradeRunner,
-  repository: string,
-): Promise<void> {
-  process.stdout.write("ℹ️  Brew\n");
-  const metadata = await runner.command("Brew metadata", ["brew", "update"]);
-  const upgraded = await upgradeBrewPackages(runner);
-  const refreshed =
-    metadata.state === "succeeded" && upgraded
-      ? await runner.command(
-          "Homebrew lock refresh",
-          homebrewLockCommand(repository, "refresh"),
-        )
-      : undefined;
-  if (refreshed === undefined) {
-    runner.skip(
-      "Homebrew lock refresh",
-      metadata.state === "succeeded"
-        ? "a Brew upgrade did not succeed"
-        : "Homebrew metadata unavailable",
-    );
-  }
-  const verified =
-    metadata.state === "not-attempted"
-      ? undefined
-      : await runner.command(
-          "Homebrew lock verification",
-          homebrewLockCommand(repository, "verify-installed"),
-        );
-  if (verified === undefined) {
-    runner.skip("Homebrew lock verification", "Homebrew unavailable");
-  }
-  if (refreshed?.state === "succeeded" && verified?.state === "succeeded") {
-    await commitHomebrewLockfile(runner, repository);
-  } else {
-    runner.skip(
-      "Homebrew lockfile commit",
-      "lock refresh and verification did not succeed",
-    );
-  }
-}
-
 async function upgradePackages(
   runner: UpgradeRunner,
   repository: string,
 ): Promise<void> {
-  await upgradeHomebrewPackages(runner, repository);
+  process.stdout.write("ℹ️  Brew\n");
+  await runner.command("Brew metadata", ["brew", "update"]);
+  await upgradeBrewPackages(runner);
   await runner.command(
     "Herdr skill generation",
     [
@@ -172,10 +113,9 @@ async function upgradeAgents(runner: UpgradeRunner): Promise<void> {
 async function main(): Promise<number> {
   const { HOME: home } = environmentSchema.parse(process.env);
   const repository = join(home, ".dotfiles");
-  const moon = join(home, ".moon/bin/moon");
   const runner = createUpgradeRunner();
   process.stdout.write("ℹ️  Dotfiles\n");
-  await upgradeRepository(runner, repository, moon);
+  await upgradeRepository(runner, repository);
   await upgradePackages(runner, repository);
   process.stdout.write("ℹ️  Volta Node.js upgrade\n");
   await upgradeNode(runner, repository);

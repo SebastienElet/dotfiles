@@ -1,9 +1,0 @@
-name: Setup Moon
-description: Bootstrap checksum-verified Bun and install the locked Moon native binary
-runs:
-  using: composite
-  steps:
-    - shell: bash
-      run: |
-        "$GITHUB_ACTION_PATH/../../../tooling/install-moon"
-        echo "$HOME/.moon/bin" >> "$GITHUB_PATH"

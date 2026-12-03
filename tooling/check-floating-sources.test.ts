@@ -5,9 +5,6 @@ import { tmpdir } from "node:os";
 
 const fixtures: string[] = [];
 const exceptedFiles = {
-  ".moon/tasks/harness-claude.yml":
-    "curl -fsSL https://claude.ai/install.sh | bash -s latest\n",
-  ".moon/tasks/harness-codex.yml": "script: volta install @openai/codex\n",
   "install.sh":
     "git clone --depth 1 https://github.com/SebastienElet/dotfiles.git .dotfiles\n",
 };
@@ -18,21 +15,11 @@ afterEach(() => {
   }
 });
 
-function createRepository(
-  files: Readonly<Record<string, string>>,
-  homebrewPackages: readonly string[] = [],
-): string {
+function createRepository(files: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(join(tmpdir(), "floating-sources-test-"));
   fixtures.push(root);
-  const lock = {
-    formulae: Object.fromEntries(
-      homebrewPackages.map((name) => [name, "1.0.0"]),
-    ),
-    casks: {},
-  };
   for (const [path, content] of Object.entries({
     ...exceptedFiles,
-    "homebrew.lock.json": JSON.stringify(lock),
     ...files,
   })) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -60,21 +47,18 @@ function check(root: string): Readonly<{ exitCode: number; stderr: string }> {
 }
 
 test("accepts exact sources and the explicit exceptions", () => {
-  const root = createRepository(
-    {
-      "moon.yml": [
-        "curl -fsSL -o theme https://raw.githubusercontent.com/o/r/6810349b28055dce54076712fc05fc68da4b8ec0/theme",
-        "volta install pnpm@12.15.0",
-        "brew install bat",
-        "go install github.com/o/tool@v1.7.7",
-        "cargo install --git https://github.com/o/r --rev 686734c85208af44c90201c3378e7f4c4c8b74dd --locked",
-        "fisher install o/plugin@6a6136998879dcc1f29a405dfdd6b92c5f229c39",
-        "runs-on: ubuntu-24.04",
-        "os: [macos-26, ubuntu-24.04]",
-      ].join("\n"),
-    },
-    ["bat"],
-  );
+  const root = createRepository({
+    "moon.yml": [
+      "curl -fsSL -o theme https://raw.githubusercontent.com/o/r/6810349b28055dce54076712fc05fc68da4b8ec0/theme",
+      "volta install pnpm@12.15.0",
+      "brew install bat",
+      "go install github.com/o/tool@v1.7.7",
+      "cargo install --git https://github.com/o/r --rev 686734c85208af44c90201c3378e7f4c4c8b74dd --locked",
+      "fisher install o/plugin@6a6136998879dcc1f29a405dfdd6b92c5f229c39",
+      "runs-on: ubuntu-24.04",
+      "os: [macos-26, ubuntu-24.04]",
+    ].join("\n"),
+  });
 
   expect(check(root)).toEqual({ exitCode: 0, stderr: "" });
 });
@@ -110,17 +94,6 @@ test.each([
   expect(result.stderr).toContain(`tasks.yml:1: ${rule}`);
 });
 
-test("refuses a Homebrew installation missing from the lock", () => {
-  const result = check(
-    createRepository({ "tasks.yml": "brew install --cask grok-bot\n" }, []),
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain(
-    "Homebrew package grok-bot missing from homebrew.lock.json",
-  );
-});
-
 test("an exception covers only its own file", () => {
   const result = check(
     createRepository({ "other.yml": "script: volta install @openai/codex\n" }),
@@ -133,14 +106,12 @@ test("an exception covers only its own file", () => {
 test("refuses an exception that no longer matches its file", () => {
   const result = check(
     createRepository({
-      ".moon/tasks/harness-codex.yml": "script: echo retired\n",
+      "install.sh": "echo retired\n",
     }),
   );
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain(
-    "stale exception in .moon/tasks/harness-codex.yml",
-  );
+  expect(result.stderr).toContain("stale exception in install.sh");
 });
 
 test("ignores documentation and test fixtures", () => {

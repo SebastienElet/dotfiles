@@ -2,6 +2,15 @@ import { checkCommand } from "./check-command.ts";
 import { existsSync } from "node:fs";
 import { z } from "zod";
 
+const cspellFilePatterns = [
+  "home/cspell.json",
+  "home/.config/cspell/user.txt",
+  "harness/AGENTS.md",
+  "home/.codex/agents/design-claim-auditor.toml",
+  "tooling/install-hunspell-dictionary*.ts",
+  "tooling/deployment-*.ts",
+] as const;
+
 const pathsSchema = z.array(z.string().min(1).endsWith(".md")).min(1);
 const skillMarkdownPathspecs = [
   "harness/skills/**/*.md",
@@ -38,4 +47,9 @@ function requiredFiles(patterns: readonly string[]): readonly string[] {
   });
 }
 
-export { requiredFiles, skillMarkdownPaths, skillMarkdownPathspecs };
+export {
+  cspellFilePatterns,
+  requiredFiles,
+  skillMarkdownPaths,
+  skillMarkdownPathspecs,
+};

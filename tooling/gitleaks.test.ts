@@ -26,7 +26,7 @@ function run(
 ): Bun.SyncSubprocess<"pipe", "pipe"> {
   return Bun.spawnSync([...args], {
     cwd: root,
-    env: { ...environment, MOON_WORKSPACE_ROOT: root },
+    env: environment,
   });
 }
 
@@ -34,51 +34,39 @@ function git(root: string, ...args: readonly string[]): void {
   expect(run(root, ["git", ...args]).exitCode).toBe(0);
 }
 
-function moon(root: string, task: string): Bun.SyncSubprocess<"pipe", "pipe"> {
+function scan(root: string): Bun.SyncSubprocess<"pipe", "pipe"> {
   return run(root, [
-    "moon",
-    "run",
-    `repository:${task}`,
-    "--upstream",
-    "none",
-    "--no-actions",
-    "--base=HEAD",
-    "--head=HEAD",
+    "gitleaks",
+    "git",
+    "--config",
+    ".gitleaks.toml",
+    "--redact=100",
+    "--no-banner",
+    "--ignore-gitleaks-allow",
+    "--gitleaks-ignore-path",
+    "/dev/null",
+    "--log-opts=--all --full-history -m --text --no-textconv --no-ext-diff --no-renames",
   ]);
 }
 
 async function repository(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "gitleaks-fictitious-test-"));
   roots.push(root);
-  await mkdir(join(root, ".moon/tasks"), { recursive: true });
   await mkdir(join(root, "tooling"));
   await cp(join(source, ".gitleaks.toml"), join(root, ".gitleaks.toml"));
   await cp(
     join(source, "tooling/pre-commit"),
     join(root, "tooling/pre-commit"),
   );
-  await cp(
-    join(source, ".moon/tasks/secrets.yml"),
-    join(root, ".moon/tasks/secrets.yml"),
-  );
-  await writeFile(
-    join(root, ".moon/workspace.yml"),
-    'projects: {repository: "."}\n',
-  );
-  await writeFile(
-    join(root, "moon.yml"),
-    "tags: [repository]\ntasks:\n  homebrew-catalog: {command: noop}\n  dependencies: {command: noop}\n",
-  );
   git(root, "init", "-q");
   git(root, "config", "user.email", "fixture@example.invalid");
   git(root, "config", "user.name", "Fictitious fixture");
   git(root, "add", ".");
   git(root, "commit", "-qm", "clean fixture");
-  const prepared = moon(root, "secret-prepare");
-  if (prepared.exitCode !== 0) {
-    process.stderr.write(prepared.stderr);
-  }
-  expect(prepared.exitCode).toBe(0);
+  await cp(
+    join(root, "tooling/pre-commit"),
+    join(root, ".git/hooks/pre-commit"),
+  );
   return root;
 }
 
@@ -102,9 +90,9 @@ test("the installed hook accepts a clean commit and refuses a fictitious indexed
   expect(result.stderr.toString()).not.toContain(token);
 });
 
-test("the CI Moon task refuses a fictitious token committed then deleted", async () => {
+test("the CI scan refuses a fictitious token committed then deleted", async () => {
   const root = await repository();
-  expect(moon(root, "secret-scan").exitCode).toBe(0);
+  expect(scan(root).exitCode).toBe(0);
   await writeFile(join(root, "token.txt"), token);
   git(root, "add", "token.txt");
   git(
@@ -117,7 +105,7 @@ test("the CI Moon task refuses a fictitious token committed then deleted", async
   );
   git(root, "rm", "-q", "token.txt");
   git(root, "commit", "-qm", "delete fictitious token");
-  const result = moon(root, "secret-scan");
+  const result = scan(root);
   expect(result.exitCode).not.toBe(0);
   expect(result.stdout.toString() + result.stderr.toString()).not.toContain(
     token,
@@ -139,7 +127,7 @@ test("une ancienne fixture AWS est acceptée dans l’historique et un jeton voi
   git(root, "commit", "-qm", "known harmless fixture");
   git(root, "rm", "-q", path);
   git(root, "commit", "-qm", "supprimer la fixture historique");
-  expect(moon(root, "secret-scan").exitCode).toBe(0);
+  expect(scan(root).exitCode).toBe(0);
   await mkdir(join(root, path, ".."), { recursive: true });
   await writeFile(join(root, path), `${example}\n${token}\n`);
   git(root, "add", path);
@@ -172,7 +160,7 @@ test("the CI scan accepts a deleted historical source digest", async () => {
   git(root, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "source digest");
   git(root, "rm", "-q", path);
   git(root, "commit", "-qm", "delete historical manifest");
-  expect(moon(root, "secret-scan").exitCode).toBe(0);
+  expect(scan(root).exitCode).toBe(0);
 });
 
 test.each(["another path", "another key", "non-digest", "adjacent secret"])(
@@ -217,7 +205,7 @@ test.each(["another path", "another key", "non-digest", "adjacent secret"])(
       "-qm",
       "fictitious secret",
     );
-    const result = moon(root, "secret-scan");
+    const result = scan(root);
     expect(result.exitCode).toBe(1);
     expect(result.stdout.toString() + result.stderr.toString()).not.toContain(
       scenario === "another path" || scenario === "another key"
@@ -238,12 +226,3 @@ test.each([".ENV", "ID_RSA", "backup.P12"])(
     ).not.toBe(0);
   },
 );
-
-test("preparation preserves a third-party hook", async () => {
-  const root = await repository();
-  const path = join(root, ".git/hooks/pre-commit");
-  const content = "#!/usr/bin/env bash\nexit 0\n";
-  await writeFile(path, content);
-  expect(moon(root, "secret-prepare").exitCode).not.toBe(0);
-  expect(await Bun.file(path).text()).toBe(content);
-});

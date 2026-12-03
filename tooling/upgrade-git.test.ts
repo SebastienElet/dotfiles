@@ -46,7 +46,7 @@ test.each(["feature", "detached"])(
     expect(result.calls).not.toContain(" pull");
     expect(result.calls).not.toContain(" commit");
     expect(result.calls).not.toContain(" push");
-    expect(result.calls).not.toContain("moon exec");
+    expect(result.calls).not.toContain("make install");
     expect(result.output).toContain(
       "[not-attempted] Dotfiles repository update",
     );
@@ -99,66 +99,13 @@ test.each(["main", "master", "trunk"])(
   },
 );
 
-test("commits the refreshed Homebrew lockfile without unrelated changes", async () => {
-  const fixture = await upgradeFixture();
-  await Bun.write(
-    join(fixture.repository, "homebrew.lock.json"),
-    '{"formulae":{"awscli":"1.0.0"},"casks":{}}\n',
-  );
-  await Bun.write(join(fixture.repository, "unrelated"), "staged\n");
-  await fixture.git("add", "unrelated");
-  const result = await fixture.run({ UPGRADE_BREW_VERSION: "2.0.0" });
-  expect(result.status).toBe(0);
-  const commit = await fixture.git(
-    "log",
-    "--format=%s",
-    "--",
-    "homebrew.lock.json",
-  );
-  expect(commit.stdout.split("\n")[0]).toBe("chore(homebrew): update lockfile");
-  const files = await fixture.git("show", "--format=", "--name-only", "HEAD^");
-  expect(files.stdout.trim()).toBe("homebrew.lock.json");
-  const staged = await fixture.git("diff", "--cached", "--name-only");
-  expect(staged.stdout.trim()).toBe("unrelated");
-});
-
-test("does not commit the Homebrew lockfile when metadata refresh fails", async () => {
-  const fixture = await upgradeFixture();
-  const result = await fixture.run({ UPGRADE_FAILURE: "brew update" });
-  expect(result.status).toBe(1);
-  expect(result.output).toContain("[not-attempted] Homebrew lockfile commit");
-  const commits = await fixture.git(
-    "log",
-    "--format=%s",
-    "--",
-    "homebrew.lock.json",
-  );
-  expect(commits.stdout.trim()).toBe("base");
-});
-
-test("does not commit the Homebrew lockfile when lock refresh fails", async () => {
-  const fixture = await upgradeFixture();
-  await Bun.write(join(fixture.repository, "homebrew.lock.json"), "invalid\n");
-  const result = await fixture.run();
-  expect(result.status).toBe(1);
-  expect(result.output).toContain("[failed] Homebrew lock refresh");
-  expect(result.output).toContain("[not-attempted] Homebrew lockfile commit");
-  const commits = await fixture.git(
-    "log",
-    "--format=%s",
-    "--",
-    "homebrew.lock.json",
-  );
-  expect(commits.stdout.trim()).toBe("base");
-});
-
 test("failed pull leaves deployment unattempted and other domains run", async () => {
   const fixture = await upgradeFixture();
   const result = await fixture.run({ UPGRADE_FAILURE: "pull" });
   expect(result.status).toBe(1);
   expect(result.output).toContain("[failed] Dotfiles repository update");
   expect(result.output).toContain("[not-attempted] Dotfiles redeployment");
-  expect(result.calls).not.toContain("moon exec");
+  expect(result.calls).not.toContain("make install");
   expect(result.calls).toContain("brew update");
 });
 

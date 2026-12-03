@@ -10,7 +10,7 @@
     "format:typescript": "bun tooling/format-typescript.ts",
     "format:typescript:check": "bun tooling/format-typescript.ts --check",
     "lint": "bun tooling/lint-typescript.ts",
-    "test": "moon run repository:typescript-test",
+    "test": "bun --config=/dev/null --no-env-file test --timeout 15000 --path-ignore-patterns \"tooling/{deployment-*,deploy-*,assemble-agent-instructions*,install-agent-skills*,install-hunspell-dictionary*,design-claim-audit*,gitleaks.test}.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -31,6 +31,6 @@
     "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.10.1",
     "typescript": "7.0.2",
-    "cspell": "10.5.2"
+    "cspell": "10.6.0"
   }
 }

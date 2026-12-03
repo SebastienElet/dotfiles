@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 const repositoryRoot = join(import.meta.dir, "..");
 const temporaryRoots: string[] = [];
 const executableMode = 0o755;
-const jsonIndentation = 2;
 const realGit = Bun.which("git") ?? "git";
 
 interface CommandResult {
@@ -33,7 +32,6 @@ interface UpgradeFixture {
   readonly bin: string;
   readonly env: Environment;
   readonly git: FixtureGit;
-  readonly publishMoonPin: (version: string) => Promise<void>;
   readonly run: (
     overrides?: Readonly<Record<string, string>>,
   ) => Promise<UpgradeResult>;
@@ -58,29 +56,6 @@ async function commandResult(
   return { status, output: stdout + stderr, stdout };
 }
 
-async function publishMoonPin(
-  git: FixtureGit,
-  repository: string,
-  version: string,
-): Promise<void> {
-  const manifestPath = ".github/actions/setup-moon/package.json";
-  await Bun.write(
-    join(repository, manifestPath),
-    JSON.stringify({ dependencies: { "@moonrepo/cli": version } }),
-  );
-  for (const args of [
-    ["add", ".github/actions/setup-moon/package.json"],
-    ["commit", "-qm", "advance Moon pin"],
-    ["push", "-q", "origin", "HEAD"],
-    ["reset", "--hard", "HEAD~1"],
-  ]) {
-    const result = await git(...args);
-    if (result.status !== 0) {
-      throw new Error(result.output);
-    }
-  }
-}
-
 async function upgradeFixture(): Promise<UpgradeFixture> {
   const root = await mkdtemp(join(tmpdir(), "upgrade-"));
   temporaryRoots.push(root);
@@ -93,8 +68,6 @@ async function upgradeFixture(): Promise<UpgradeFixture> {
     PATH: bin,
     HOMEBREW_PREFIX: root,
     REAL_GIT: realGit,
-    REAL_INSTALL: Bun.which("install") ?? "install",
-    UPGRADE_BUN_STUB: join(bin, "bun-install"),
     UPGRADE_LOG: join(root, "calls"),
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
@@ -112,7 +85,6 @@ async function upgradeFixture(): Promise<UpgradeFixture> {
     bin,
     env,
     git,
-    publishMoonPin: (version) => publishMoonPin(git, repository, version),
     async run(
       overrides: Readonly<Record<string, string>> = {},
     ): Promise<UpgradeResult> {
@@ -136,16 +108,10 @@ async function prepareFixtureFiles(
     [
       join(repository, "tooling"),
       join(repository, "home/.config/nvim"),
-      join(home, ".moon/bin"),
       bin,
     ].map((directory) => mkdir(directory, { recursive: true })),
   );
   await copyUpgradeFiles(repository);
-  await cp(
-    join(repositoryRoot, ".github/actions/setup-moon"),
-    join(repository, ".github/actions/setup-moon"),
-    { recursive: true },
-  );
   await Bun.write(
     join(repository, "package.json"),
     '{"volta":{"node":"24.18.1"}}',
@@ -158,17 +124,13 @@ async function prepareFixtureFiles(
     join(repository, "home/.config/nvim/lazy-lock.json"),
     "base\n",
   );
-  await Bun.write(
-    join(repository, "homebrew.lock.json"),
-    `${JSON.stringify({ formulae: {}, casks: {} }, null, jsonIndentation)}\n`,
-  );
   await symlink(
     join(repositoryRoot, "node_modules"),
     join(repository, "node_modules"),
   );
   await symlink(process.execPath, join(bin, "bun"));
   await installBoundaryCommands(bin);
-  await installFakeCommands(bin, home);
+  await installFakeCommands(bin);
 }
 
 async function installBoundaryCommands(bin: string): Promise<void> {
@@ -194,9 +156,7 @@ async function copyUpgradeFiles(repository: string): Promise<void> {
   const files = names.filter(
     (name) =>
       name === "upgrade" ||
-      name === "install-moon" ||
       name === "node-version-contract.ts" ||
-      name === "homebrew-lock.ts" ||
       name === "generate-herdr-skill.ts" ||
       (name.startsWith("upgrade-") && name.endsWith(".ts")),
   );
@@ -211,7 +171,7 @@ async function copyUpgradeFiles(repository: string): Promise<void> {
   );
 }
 
-async function installFakeCommands(bin: string, home: string): Promise<void> {
+async function installFakeCommands(bin: string): Promise<void> {
   const source = await Bun.file(
     join(import.meta.dir, "upgrade-test-command.ts"),
   ).text();
@@ -226,12 +186,7 @@ async function installFakeCommands(bin: string, home: string): Promise<void> {
     "codex",
     "nvim",
     "date",
-    "curl",
-    "bun-install",
-    "shasum",
-    "unzip",
-    "uname",
-    "install",
+    "make",
   ]) {
     const target = join(bin, command);
     await Bun.write(target, `#!${process.execPath}\n${source}`);
@@ -240,13 +195,6 @@ async function installFakeCommands(bin: string, home: string): Promise<void> {
   await symlink(
     join(repositoryRoot, "node_modules"),
     join(bin, "node_modules"),
-  );
-  const moon = join(home, ".moon/bin/moon");
-  await Bun.write(moon, `#!${process.execPath}\n${source}`);
-  await chmod(moon, executableMode);
-  await symlink(
-    join(repositoryRoot, "node_modules"),
-    join(home, "node_modules"),
   );
 }
 
