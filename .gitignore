@@ -14,7 +14,6 @@ PRODUCTIVITY_REVIEW.md
 node_modules/
 .harness-export/
 /harness/generated/
-/tooling/agent-supervisor/target/
 
 # Claude Code
 .claude/*
