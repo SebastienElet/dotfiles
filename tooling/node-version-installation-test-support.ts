@@ -77,9 +77,7 @@ async function createUpgradeFakes(
   scenario: UpgradeScenario,
 ): Promise<string> {
   const bin = join(root, "bin");
-  const moonBin = join(root, "home", ".moon/bin");
   await mkdir(bin, { recursive: true });
-  await mkdir(moonBin, { recursive: true });
   for (const command of ["bash", "dirname", "cp"]) {
     const executable = Bun.which(command);
     if (executable === null) {
@@ -102,7 +100,6 @@ async function createUpgradeFakes(
     join(bin, "date"),
     String.raw`printf '%s\n' 2026-08-23T00:00:00Z`,
   );
-  await writeExecutable(join(moonBin, "moon"), "exit 0");
   if (scenario.includeVolta !== false) {
     await writeExecutable(
       join(bin, "volta"),

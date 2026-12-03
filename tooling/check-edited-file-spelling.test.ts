@@ -17,15 +17,6 @@ const defaultTimeoutMilliseconds = 10_000;
 const shortTimeoutMilliseconds = 300;
 const executableMode = 0o755;
 
-const coveredFileGroups = JSON.stringify({
-  fileGroups: {
-    cspellFiles: {
-      files: ["harness/AGENTS.md"],
-      globs: ["tooling/deployment-*.ts"],
-    },
-  },
-});
-
 afterEach(async () => {
   await Promise.all(
     temporaryRoots
@@ -72,11 +63,6 @@ async function fixture(): Promise<Fixture> {
   const home = join(base, "home");
   await Promise.all([mkdir(bin), mkdir(home)]);
   expect(Bun.spawnSync(["git", "init", "--quiet", root]).exitCode).toBe(0);
-  await executable(
-    bin,
-    "moon",
-    `[ "$*" = "project repository --json" ] || exit 64\nprintf '%s' '${coveredFileGroups}'`,
-  );
   await executable(bin, "bun", 'shift 4; exec cspell "$@"');
   await executable(
     bin,
@@ -239,29 +225,4 @@ test("reports a cspell exceeding its deadline in one line", async () => {
   ).toEqual([
     `check-edited-file-spelling: harness/AGENTS.md was not checked: cspell timed out after ${shortTimeoutMilliseconds} ms.`,
   ]);
-});
-
-test("reports an unreadable cspell coverage in one line", async () => {
-  const context = await fixture();
-  await executable(context.bin, "moon", 'echo "no workspace" >&2\nexit 1');
-  const path = await writeFixture(context.root, "harness/AGENTS.md", "text\n");
-
-  expect(await check(context, [path])).toEqual([
-    "check-edited-file-spelling: harness/AGENTS.md was not checked: moon failed: no workspace.",
-  ]);
-  expect(await cspellCalls(context)).toBe("");
-});
-
-test("reports a malformed cspell coverage in one line", async () => {
-  const context = await fixture();
-  await executable(context.bin, "moon", "printf '{}'");
-  const path = await writeFixture(context.root, "harness/AGENTS.md", "text\n");
-
-  const [report, ...others] = await check(context, [path]);
-
-  expect(others).toEqual([]);
-  expect(report).toStartWith(
-    "check-edited-file-spelling: harness/AGENTS.md was not checked: moon returned an unexpected project description:",
-  );
-  expect(report).not.toContain("\n");
 });
