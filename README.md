@@ -54,8 +54,7 @@ Install the Node development toolchain independently with `brew install volta &&
 ## AssertLedger
 
 [AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
-declared fault and neutral control. `make install` installs it with Cargo on macOS, using
-the version in `node_modules/@sebastienelet/agent-skills/skills/assertledger/version.env`.
+declared fault and neutral control. `make install` installs version 3.1.0 with Cargo on macOS.
 Its executable is `$HOME/.cargo/bin/assertledger`.
 
 Start with
