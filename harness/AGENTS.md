@@ -29,6 +29,7 @@ Before implementing any request:
   on it.
 - Never record a workaround for a defect in code we own as intended behavior: fix it, or
   open a ticket and reference it.
+- After a secret is exposed, stop operations using it, report privately without repeating it, and leave rotation to the access holder.
 - Before writing code that parses an external value, joins, maps errors or adds a persisted
   field, make every affected failure path explicit in the design; the corresponding failure-path
   test ships in the same commit.
