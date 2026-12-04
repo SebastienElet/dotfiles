@@ -131,17 +131,17 @@ test("reports nothing when cspell accepts a covered file", async () => {
   expect(await cspellCalls(context)).not.toBe("");
 });
 
-test("checks a file matched by a glob of the cspell file group", async () => {
+test("checks a covered non-Markdown file", async () => {
   const context = await fixture();
   const path = await writeFixture(
     context.root,
-    "tooling/deployment-links.ts",
-    "export {};\n",
+    "home/.config/cspell/user.txt",
+    "text\n",
   );
 
   expect(await check(context, [path])).toEqual([]);
   expect(await cspellCalls(context)).toEndWith(
-    "--file tooling/deployment-links.ts\n",
+    "--file home/.config/cspell/user.txt\n",
   );
 });
 
