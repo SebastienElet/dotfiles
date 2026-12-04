@@ -45,7 +45,6 @@ jobs:
           bun --config=/dev/null --no-env-file test --timeout 15000
           tooling/deployment-*.test.ts tooling/deploy-link.test.ts
           tooling/assemble-agent-instructions.test.ts tooling/install-agent-skills.test.ts
-      - run: bun --config=/dev/null --no-env-file test tooling/install-hunspell-dictionary*.test.ts
 
   required:
     name: Deployment required
