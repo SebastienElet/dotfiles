@@ -1,4 +1,4 @@
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { skillSource, skillSourceSchema } from "./agent-skill-source.ts";
 import { deployLink } from "./deploy-link.ts";
@@ -52,7 +52,7 @@ function installAgentSkills(
     generateHerdrSkill(repository);
   }
   const sources = selected.map((skill) => ({
-    source: skillSource(repository, skill),
+    source: resolve(skillSource(repository, skill)),
     destination: join(home, skillDirectories[agent], skill.slug),
   }));
   for (const { source } of sources) {
