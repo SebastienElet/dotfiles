@@ -7,7 +7,6 @@ const cspellFilePatterns = [
   "home/.config/cspell/user.txt",
   "harness/AGENTS.md",
   "home/.codex/agents/design-claim-auditor.toml",
-  "tooling/install-hunspell-dictionary*.ts",
   "tooling/deployment-*.ts",
 ] as const;
 
