@@ -5,10 +5,10 @@ install:
 	brew bundle --file=Brewfile
 	stow --dir=. --target="$(HOME)" --no-folding home
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
-	cargo install --locked --git https://github.com/hoklims/assertledger --tag v3.1.0 assertledger
 
 optional: install
 	brew bundle --file=Brewfile.optional
+	cargo install --locked --git https://github.com/hoklims/assertledger --tag v3.7.0 assertledger
 
 update:
 	git pull --ff-only
