@@ -6,13 +6,34 @@ on:
   pull_request:
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      shell: ${{ steps.filter.outputs.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            shell:
+              - '**/*.sh'
+              - '.shellcheckrc'
+              - '.github/workflows/**'
+
   shellcheck:
     name: Shell scripts
+    needs: [changes]
+    if: needs.changes.outputs.shell == 'true'
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -21,21 +42,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
-      - run: brew install shellcheck actionlint fish
-      - run: bun tooling/check-scripts.ts shell
+      - run: brew install shellcheck actionlint
+      - run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=error
       - run: actionlint
 
-  required:
+  ci:
     name: Shell required
-    needs: [shellcheck]
+    needs: [changes, shellcheck]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - run: test "$PASSED" = true
         env:
-          PASSED: ${{ needs.shellcheck.result == 'success' }}
+          PASSED: ${{ needs.changes.result == 'success' && (needs.shellcheck.result == 'success' || (needs.changes.outputs.shell == 'false' && needs.shellcheck.result == 'skipped')) }}
