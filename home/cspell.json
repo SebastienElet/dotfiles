@@ -3,14 +3,24 @@
   "version": "0.2",
   "words": ["yarnrc", "rclone", "Tlmc", "prisma", "herdr", "sebastienelet"],
   "language": "en",
-  "globRoot": ".",
+  "globRoot": "..",
+  "enableGlobDot": true,
+  "files": [
+    "home/cspell.json",
+    "home/.config/cspell/user.txt",
+    "harness/AGENTS.md",
+    "home/.codex/agents/design-claim-auditor.toml",
+    "tooling/deployment-*.ts",
+    "harness/skills/*/**/*.md",
+    ".agents/skills/*/**/*.md"
+  ],
   "dictionaries": ["user-dictionary", "fr-fr"],
-  "ignorePaths": ["node_modules", "dist", "build"],
+  "ignorePaths": ["/node_modules/**", "/dist/**", "/build/**"],
   "dictionaryDefinitions": [
     {
       "name": "user-dictionary",
       "addWords": true,
-      "path": "~/.config/cspell/user.txt"
+      "path": "./.config/cspell/user.txt"
     }
   ]
 }
