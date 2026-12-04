@@ -145,6 +145,7 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   dénormaliser sur mesure. Optimiser requêtes et index avant un cache mesuré.
 - React : état local et dérivé ; `useEffect` pour l'extérieur. Effets substituables
   sans mocks globaux ; sécuriser le comportement menacé avant refactoring.
+- Ne jamais tester le contenu d'un fichier déclaratif ; vérifier son comportement en usage.
 - Jobs idempotents, progrès durable ; retry rejouable sur erreur transitoire,
   respecter `429`/`Retry-After`, timeouts courts. Queue/worker quand possible.
 - Logs structurés et contextualisés, sans `console.log` ni bruit ; préférer
