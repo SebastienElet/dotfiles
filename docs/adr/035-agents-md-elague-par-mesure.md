@@ -3,16 +3,20 @@
 - **Statut** : accepté pour l'élagage initial ; révision proposée dans #619
 - **Date** : 2026-08
 - **Révision proposée** : 2026-10-26
+- **Révision du déploiement** : 2026-12-04 — fichier partagé et Stow (#774) ;
+  ne vaut pas adoption de la politique proposée dans #619
 - **Commits** : `#50`
 
 ## Contexte
 
-`harness/AGENTS.md` porte les instructions transverses et importe `SOUL.md`,
-`USER.md` et `visual-presentation.md`. Moon le déploie par liens pour Claude,
-par assemblage pour Codex et Cursor. Les `AGENTS.md` des dépôts portent les
+`harness/AGENTS.md` porte les instructions transverses, l'identité, les
+préférences de l'utilisateur et les préférences visuelles dans un seul fichier.
+Depuis la révision du 4 décembre 2026, Stow le déploie par liens pour Codex,
+Claude Code, Grok Build, Antigravity et Cursor. Il remplace les anciennes sources
+séparées, leurs imports et l'assemblage. Les `AGENTS.md` des dépôts portent les
 conventions locales ; ceux des sous-répertoires précisent leur portée.
 Les [ADR-025](025-agents-md-source-unique.md) et
-[ADR-027](027-soul-et-user-separes.md) séparent les sources et leurs rôles.
+[ADR-027 révisée](027-soul-et-user-separes.md) distinguent les portées et les rôles.
 
 En août, l'`AGENTS.md` racine répétait des règles déjà portées par les
 instructions locales, l'index des ADR et les descriptions de skills. Une
