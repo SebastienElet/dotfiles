@@ -26,7 +26,6 @@ type CommandResult = Readonly<{
 }>;
 
 const project = join(import.meta.dir, "..");
-const provider = join(import.meta.dir, "deployment-test-provider.ts");
 const fixtures: string[] = [];
 const executableFileMode = 0o755;
 
@@ -56,16 +55,6 @@ function cleanupDeploymentFixtures(): void {
   for (const root of fixtures.splice(0)) {
     rmSync(root, { force: true, recursive: true });
   }
-}
-
-function installProvider(fixture: DeploymentFixture, command: string): string {
-  const executable = join(fixture.bin, command);
-  writeFileSync(
-    executable,
-    `#!/usr/bin/env bun\nimport ${JSON.stringify(provider)};\n`,
-  );
-  chmodSync(executable, executableFileMode);
-  return executable;
 }
 
 function runDeploymentHelper(
@@ -150,7 +139,6 @@ export {
   createDeploymentFixture,
   expectSuccess,
   fileIdentity,
-  installProvider,
   linkTarget,
   pathExists,
   project,

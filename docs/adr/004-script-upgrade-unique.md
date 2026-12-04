@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-03
+- **Révision** : 2026-12-04
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -14,22 +14,35 @@ d'orchestration du dépôt.
 
 ## Décision
 
-`make update` exécute `git pull --ff-only`, `brew update`, puis `make install`
-selon l'[ADR-001](001-makefile-installateur.md). L'alias Fish `upgrade` appelle
+`make update` exécute `git pull --ff-only`, `brew update`, puis
+`brew upgrade --formula --yes`, `brew upgrade --cask --greedy --yes` et
+`HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup`. Si `package.json` et `bun`
+sont présents, `bun update @sebastienelet/agent-skills` rafraîchit ensuite
+la source Git des skills, avant `make install` selon
+l'[ADR-001](001-makefile-installateur.md).
+
+Après `make install`, si `bun` et `herdr` sont présents, l'installateur
+`tooling/install-agent-skills.ts` régénère la skill herdr et redéploie les
+skills user pour `claude`, `cursor` et `codex`.
+
+La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
+`claude update` puis `claude plugin update -y` pour chaque plugin installé
+(hors `@builtin`, sélectionnés via `jq`), `codex plugin marketplace upgrade`,
+puis `nvim --headless "+Lazy! sync" +qa`. L'alias Fish `upgrade` appelle
 `make -C ~/.dotfiles update`.
 
 L'orchestrateur `tooling/upgrade` est retiré. La cible ne recherche plus la
-dernière LTS de Node et ne lance plus les mises à jour des paquets globaux,
-des plugins Neovim ou des plugins d'agents. Les dépendances npm du dépôt
-suivent les versions déclarées et le lockfile.
+dernière LTS de Node et ne lance plus les mises à jour des paquets globaux.
+Les autres dépendances npm du dépôt suivent les versions déclarées et le lockfile.
+Un changement de `bun.lock` reste local, sans commit automatique, comme
+`lazy-lock.json`.
 
 ## Conséquences
 
 - Un échec interrompt la cible ; les étapes déjà exécutées ne sont pas annulées.
 - Les mises à jour sont groupées, donc une régression est plus difficile à
   imputer à un composant précis.
-- Les mises à jour des plugins et les changements de version Node restent des
-  opérations distinctes.
+- Les changements de version Node restent des opérations distinctes.
 
 ## Alternatives écartées
 

@@ -13,4 +13,27 @@ optional: install
 update:
 	git pull --ff-only
 	brew update
+	brew upgrade --formula --yes
+	brew upgrade --cask --greedy --yes
+	HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup
+	if [ -f package.json ] && command -v bun >/dev/null 2>&1; then bun update @sebastienelet/agent-skills; fi
 	$(MAKE) install
+	if command -v bun >/dev/null 2>&1 && command -v herdr >/dev/null 2>&1; then \
+		set -e; \
+		bun --config=/dev/null --no-env-file --no-install tooling/install-agent-skills.ts . "$(HOME)" claude; \
+		bun --config=/dev/null --no-env-file --no-install tooling/install-agent-skills.ts . "$(HOME)" cursor; \
+		bun --config=/dev/null --no-env-file --no-install tooling/install-agent-skills.ts . "$(HOME)" codex; \
+	fi
+	if command -v mas >/dev/null 2>&1; then mas upgrade; fi
+	if command -v claude >/dev/null 2>&1; then \
+		set -e; \
+		claude update; \
+		plugins_json=$$(claude plugin list --json); \
+		plugins=$$(printf '%s\n' "$$plugins_json" | \
+			jq -r '.[] | select(.id | endswith("@builtin") | not) | .id'); \
+		for plugin in $$plugins; do \
+			claude plugin update -y "$$plugin"; \
+		done; \
+	fi
+	if command -v codex >/dev/null 2>&1; then codex plugin marketplace upgrade; fi
+	if command -v nvim >/dev/null 2>&1; then nvim --headless "+Lazy! sync" +qa; fi

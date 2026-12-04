@@ -1,5 +1,0 @@
-#!/usr/bin/env bun
-
-import { runDictionaryInstallation } from "./install-hunspell-dictionary.ts";
-
-process.exit(await runDictionaryInstallation(process.argv.slice(2), process.env));
