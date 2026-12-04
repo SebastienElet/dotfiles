@@ -8,6 +8,7 @@ install:
 
 optional: install
 	brew bundle --file=Brewfile.optional
+	cargo install --locked --git https://github.com/hoklims/assertledger --tag v3.7.0 assertledger
 
 update:
 	git pull --ff-only

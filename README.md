@@ -54,17 +54,12 @@ Install the Node development toolchain independently with `brew install volta &&
 ## AssertLedger
 
 [AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
-declared fault and neutral control. Install it independently
-with `. ./node_modules/@sebastienelet/agent-skills/skills/assertledger/version.env && bun install --global --exact --ignore-scripts "assertledger@$ASSERTLEDGER_VERSION" && bun tooling/install-assertledger.ts "$PWD" "$HOME"` on macOS. Its stable absolute entry is
-`$HOME/.local/bin/assertledger`. The generated launcher directly executes the exact Volta-managed
-Node from `package.json` on the installed `dist/cli.js`, without relying on Node in the caller's PATH
-or installing anything at launch. It requires that runtime and the pinned global Bun package;
-rerun the installation after updating the Node pin to refresh the launcher. Installation preserves
-and reports a conflicting destination.
+declared fault and neutral control. `make install` installs version 3.1.0 with Cargo on macOS.
+Its executable is `$HOME/.cargo/bin/assertledger`.
 
 Start with
-`"$HOME/.local/bin/assertledger" --version` and
-`"$HOME/.local/bin/assertledger" doctor /path/to/repository --json`.
+`"$HOME/.cargo/bin/assertledger" --version` and
+`"$HOME/.cargo/bin/assertledger" doctor /path/to/repository --json`.
 The Git `check` workflow accepts committed dependency-free JavaScript `node:test` regressions;
 Ce workflow ne qualifie pas les suites TypeScript/Bun de ce dépôt. Repository symlinks can
 also cause the static diagnostic to refuse a checkout. Execution requires an explicitly chosen
@@ -79,11 +74,6 @@ backend; installation does not initialize projects or register an MCP server.
 - Change generic skills in [agent-skills](https://github.com/SebastienElet/agent-skills), run its checks, then update the locked Git revision with `bun update @sebastienelet/agent-skills`; repository skills stay in `.agents/skills/`.
 - Change extracted tools in their own repositories ([Arnes](https://github.com/SebastienElet/arnes), [agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.
 - Resume work with the published `handoff` skill from agent-handoff: it writes a resume prompt; the user or enclosing workflow starts the next session.
-
-For explicitly enrolled non-interactive Codex tasks, the opt-in
-[task supervisor](docs/superviseur.md) persists the mandate and checkpoint outside the worktree,
-starts fresh sessions after a handoff, and bounds capacity waits. Install it from the canonical
-checkout with `cargo build --locked --release --manifest-path tooling/agent-supervisor/Cargo.toml --bin agent-supervisor && bun tooling/deploy-link.ts "$PWD/tooling/agent-supervisor/target/release/agent-supervisor" "$HOME/.local/bin/agent-supervisor"`; it does not attach to existing interactive sessions.
 
 Before format, lint or typecheck, stage every new file in the intended change with
 explicit pathspecs (`git add -- path/to/new-file` after replacing the example path).

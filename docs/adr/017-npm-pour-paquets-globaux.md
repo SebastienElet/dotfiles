@@ -3,7 +3,7 @@
 - **Statut** : accepté
 - **Date** : 2026-01
 - **Commits** : `8e91200`
-- **Révision** : 2026-11-06 (Bun comme cible des installations globales)
+- **Révision** : 2026-12-03
 
 ## Contexte
 
@@ -19,8 +19,9 @@ La migration des installations existantes est progressive : chaque paquet conser
 installation actuelle jusqu'à sa migration explicite. Volta reste le gestionnaire de Node
 conformément à l'ADR-016 ; installer un paquet avec Bun ne signifie pas qu'il s'exécute avec Bun.
 
-Les paquets globaux installés par le dépôt portent une version exacte. `tooling/upgrade` ne met à
-jour que Codex, qui suit sa dernière version par décision ; les autres changent par le dépôt.
+Les versions des dépendances npm sont déclarées dans `package.json` et changent par le dépôt.
+`make update` récupère ces changements puis `make install` installe les dépendances selon
+le lockfile. Cette cible ne lance plus de mise à jour des paquets globaux.
 
 ## Conséquences
 

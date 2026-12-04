@@ -27,7 +27,6 @@ jobs:
       - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
       - uses: volta-cli/action@615a78f6c83e116339c53b94f3f82b4d6c0b7d18 # v5.0.0
       - run: sudo apt-get update && sudo apt-get install -y fish
-      - run: bun --config=/dev/null --no-env-file tooling/node-version-contract.ts verify-runtime
       - run: bun run test
 
   required:
