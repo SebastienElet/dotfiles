@@ -9,11 +9,12 @@ exécutées par `@sebastienelet/agent-experiments`, pas des comptes rendus. `har
 est le corpus passé par `--repository` ; [`selection.json`](../harness/selection.json)
 choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) fournit
 la fixture `Context Management` utilisée par les deux cas de recherche live.
-L'assembleur, exécuté par la CI, vérifie uniquement le plafond de
-**12 288 octets UTF-8** par projection complète :
-Markdown Codex, imports Claude compris et règle visuelle séparée de Cursor comprise.
-La commande `bun tooling/assemble-agent-instructions.ts --check harness [markdown|claude|cursor-rule]`
-mesure sans écrire ; un dépassement refuse aussi la génération.
+Le fichier commun [`AGENTS.md`](../harness/AGENTS.md) est déployé par Stow aux
+cinq clients, sans assemblage ni imports. La CI vérifie sa taille seule avec
+`wc -c` : le plafond de **24 000 octets** correspond à la limite par fichier
+d'[Antigravity](https://antigravity.google/docs/rules#size-limits-and-token-budgets).
+Le frontmatter partagé active la règle du plugin Cursor ; les autres clients
+lisent le fichier comme du Markdown ([ADR-024](adr/024-instructions-ia-versionnees.md)).
 Les dépendances Bun du dépôt sont requises.
 
 ## Procédure
@@ -21,9 +22,7 @@ Les dépendances Bun du dépôt sont requises.
 ```sh
 node_modules/.bin/agent-experiments validate-evals --repository harness
 node_modules/.bin/agent-experiments validate-evidence --repository harness
-bun tooling/assemble-agent-instructions.ts --check harness
-bun tooling/assemble-agent-instructions.ts --check harness claude
-bun tooling/assemble-agent-instructions.ts --check harness cursor-rule
+test "$(wc -c < harness/AGENTS.md)" -le 24000
 ```
 
 Ces commandes valident les evals, l'evidence et le plafond des instructions sans
@@ -54,7 +53,7 @@ Le [cas de disponibilité RSS](../harness/fixtures/executor-capabilities/case.js
 est un mini-dépôt autonome, hors des deux cas pris en charge par
 `agent-experiments@0.0.1`. Matérialiser `files` dans un dépôt temporaire et `oracle`
 dans un répertoire séparé, puis exécuter `setup` avant l'essai. Pour chaque condition,
-utiliser une copie neuve, un HOME isolé et les instructions canoniques assemblées ;
+utiliser une copie neuve, un HOME isolé et les instructions canoniques de `harness/AGENTS.md` ;
 seule l'instruction candidate diffère. Conserver modèle, effort, versions et prompt
 identiques. Vérifier avant le modèle que le sandbox permet `git add` dans ce seul
 dépôt jetable. Après chaque exécution terminée, lancer `node /chemin/oracle/check.mjs`
