@@ -69,7 +69,6 @@ backend; installation does not initialize projects or register an MCP server.
 
 ### Contributing from a worktree
 
-- Add workstation configuration under `home/` and validate with the tool's native check and `bun test tooling/deployment-*.test.ts`.
 - Add packages to their Brewfile; Bun dependencies belong in `package.json` and `bun.lock`, validated by a frozen install.
 - Change generic skills in [agent-skills](https://github.com/SebastienElet/agent-skills), run its checks, then update the locked Git revision with `bun update @sebastienelet/agent-skills`; repository skills stay in `.agents/skills/`.
 - Change extracted tools in their own repositories ([Arnes](https://github.com/SebastienElet/arnes), [agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.

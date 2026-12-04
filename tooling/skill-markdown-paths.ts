@@ -7,7 +7,6 @@ const cspellFilePatterns = [
   "home/.config/cspell/user.txt",
   "harness/AGENTS.md",
   "home/.codex/agents/design-claim-auditor.toml",
-  "tooling/deployment-*.ts",
 ] as const;
 
 const pathsSchema = z.array(z.string().min(1).endsWith(".md")).min(1);
