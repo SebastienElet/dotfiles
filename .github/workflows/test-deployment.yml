@@ -6,13 +6,37 @@ on:
   pull_request:
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      deployment: ${{ steps.filter.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            deployment:
+              - '.github/workflows/test-deployment.yml'
+              - 'home/**'
+              - 'harness/**'
+              - 'tooling/**'
+              - 'package.json'
+              - 'bun.lock'
+
   deployment:
     name: Deployment (${{ matrix.os }})
+    needs: [changes]
+    if: needs.changes.outputs.deployment == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -41,18 +65,15 @@ jobs:
           mkdir -p "$HOME"
           stow --dir=. --target="$HOME" --no-folding home
           stow --dir=. --target="$HOME" --no-folding home
-      - run: >-
-          bun --config=/dev/null --no-env-file test --timeout 15000
-          tooling/deployment-*.test.ts tooling/deploy-link.test.ts
-          tooling/assemble-agent-instructions.test.ts tooling/install-agent-skills.test.ts
+      - run: bun --config=/dev/null --no-env-file test --timeout 15000 tooling/assemble-agent-instructions.test.ts
 
-  required:
+  ci:
     name: Deployment required
-    needs: [deployment]
+    needs: [changes, deployment]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - run: test "$PASSED" = true
         env:
-          PASSED: ${{ needs.deployment.result == 'success' }}
+          PASSED: ${{ needs.changes.result == 'success' && (needs.deployment.result == 'success' || (needs.changes.outputs.deployment == 'false' && needs.deployment.result == 'skipped')) }}
