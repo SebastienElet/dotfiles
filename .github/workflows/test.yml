@@ -4,6 +4,8 @@ on:
     branches:
       - main
   pull_request: null
+  schedule:
+    - cron: "0 10 * * 2"
 permissions:
   contents: read
 concurrency:
