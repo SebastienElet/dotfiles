@@ -14,23 +14,27 @@ d'orchestration du dépôt.
 
 ## Décision
 
-`make update` exécute `git pull --ff-only`, `brew update`, puis `make install`
-selon l'[ADR-001](001-makefile-installateur.md). Si `nvim` est présent, la cible
-lance ensuite `nvim --headless "+Lazy! sync" +qa`. L'alias Fish `upgrade`
-appelle `make -C ~/.dotfiles update`.
+`make update` exécute `git pull --ff-only`, `brew update`, puis
+`brew upgrade --formula --yes`, `brew upgrade --cask --greedy --yes` et
+`HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup`, avant `make install`
+selon l'[ADR-001](001-makefile-installateur.md).
+
+La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
+`claude update` puis `claude plugin update -y` pour chaque plugin installé
+(hors `@builtin`, sélectionnés via `jq`), `codex plugin marketplace upgrade`,
+puis `nvim --headless "+Lazy! sync" +qa`. L'alias Fish `upgrade` appelle
+`make -C ~/.dotfiles update`.
 
 L'orchestrateur `tooling/upgrade` est retiré. La cible ne recherche plus la
-dernière LTS de Node et ne lance plus les mises à jour des paquets globaux
-ou des plugins d'agents. Les dépendances npm du dépôt suivent les versions
-déclarées et le lockfile.
+dernière LTS de Node et ne lance plus les mises à jour des paquets globaux.
+Les dépendances npm du dépôt suivent les versions déclarées et le lockfile.
 
 ## Conséquences
 
 - Un échec interrompt la cible ; les étapes déjà exécutées ne sont pas annulées.
 - Les mises à jour sont groupées, donc une régression est plus difficile à
   imputer à un composant précis.
-- Les mises à jour des plugins d'agents et les changements de version Node
-  restent des opérations distinctes.
+- Les changements de version Node restent des opérations distinctes.
 
 ## Alternatives écartées
 
