@@ -5,6 +5,7 @@
 - **Révision** : 2026-10-18 — consommation du paquet publié, décisions #546 et #548, lot #549.
 - **Révision** : 2026-10-19 — retrait du lanceur d'issues inutilisé et de son compagnon, décision #554.
 - **Révision** : 2026-11-05 — consommation du dépôt Git pour les skills génériques.
+- **Révision** : 2026-12-06 — retrait du manifeste Arnes et déploiement par Stow (#851).
 
 ## Contexte
 
@@ -31,27 +32,28 @@ Séparer les sources par portée :
 - `harness/skills/` reste l'emplacement des skills user locales ; le compagnon
   `herdr-issue-worktree` est retiré avec le lanceur inutilisé selon la décision #554 ;
 - `.agents/skills/` contient uniquement les skills propres au dépôt ;
-- les tâches du projet Moon `harness` déploient chaque skill user par un lien feuille vers la
-  `source` relative au checkout déclarée dans le manifeste Arnes ; en son absence, la source est
-  `harness/skills/<slug>` ; pour les capacités externes gérées, les liens ciblent
-  `node_modules/@sebastienelet/proof-integrity-review/skills/proof-integrity-review` et
-  `node_modules/@sebastienelet/agent-handoff/skills/handoff` ;
+- les liens feuilles versionnés sous `home/.claude/skills/`, `home/.cursor/skills/` et
+  `home/.agents/skills/` sélectionnent les skills user et pointent vers leur source locale ou
+  leur paquet sous `node_modules/` ; Stow les déploie avec les autres configurations ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
-- Arnes dérive les skills projet de `.agents/skills/` et les installations user
-  des déclarations du manifeste.
+- aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
 
 Pour la capacité externalisée dans #550, la source de `handoff` est le paquet
 publié `@sebastienelet/agent-handoff`, installé par Bun à version exacte et
-verrouillée. Moon déploie sa skill par liens feuilles vers le paquet ; Arnes
-la déclare comme skill externe gérée. Sa source ne reste pas dans `harness/skills/`.
+verrouillée. Sa source ne reste pas dans `harness/skills/`.
+
+`make install` acquiert les paquets Bun avant Stow. Si le binaire `herdr` est disponible,
+`tooling/generate-herdr-skill.ts` régénère sa skill officielle avant le déploiement. Sa source
+reste sous `harness/generated/skills/herdr/`, ignorée par Git. Sans binaire installé, ce lien
+reste sans source ; l’installation d’Herdr reste distincte.
 
 ## Conséquences
 
 - Une skill user n'est plus exposée une seconde fois par le checkout dotfiles.
 - Le paquet, les compagnons locaux et la collection projet gardent chacun leur index dérivé.
-- Ajouter une skill user exige de déclarer ses installations par agent dans le manifeste Arnes ;
-  les tâches Moon déploient les liens correspondants. Une skill projet n'est jamais installée globalement.
+- Ajouter une skill user exige ses liens dans `home/` pour les agents concernés. Une skill
+  projet n'est jamais installée globalement.
 - Le déplacement d'une skill entre portées migre simultanément sa source, ses
   projections et ses liens déjà installés.
 - Les anciens liens et slugs renommés sont retirés manuellement avant le déploiement ; aucune

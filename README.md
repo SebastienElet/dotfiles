@@ -72,7 +72,7 @@ backend; installation does not initialize projects or register an MCP server.
 - Add workstation configuration under `home/` and validate with the tool's native check and `bun test tooling/deployment-*.test.ts`.
 - Add packages to their Brewfile; Bun dependencies belong in `package.json` and `bun.lock`, validated by a frozen install.
 - Change generic skills in [agent-skills](https://github.com/SebastienElet/agent-skills), run its checks, then update the locked Git revision with `bun update @sebastienelet/agent-skills`; repository skills stay in `.agents/skills/`.
-- Change extracted tools in their own repositories ([Arnes](https://github.com/SebastienElet/arnes), [agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.
+- Change extracted tools in their own repositories ([agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.
 - Resume work with the published `handoff` skill from agent-handoff: it writes a resume prompt; the user or enclosing workflow starts the next session.
 
 Before format, lint or typecheck, stage every new file in the intended change with
@@ -119,28 +119,3 @@ Placement follows [ADR-038](docs/adr/038-frontieres-home-harness-tooling.md).
 - `harness/` contains instructions and capabilities shared across agent harnesses.
 - `tooling/` contains maintained local applications and extensionless kebab-case executables.
 - Tool-mandated integration paths and repository entry points remain at the root.
-
-## Arnes Doctor
-
-`make install` déploie le manifeste Arnes ; le paquet npm publié fournit le lanceur.
-Les hooks sont installés manuellement ; Arnes vérifie leur configuration sans les modifier.
-Le [guide Arnes](docs/arnes.md) décrit les diagnostics et leurs limites.
-L’[index documentaire](docs/README.md) couvre aussi Agent-Reach et les évaluations du harnais.
-
-## Harness project export
-
-Generate the portable user-harness Markdown snapshot used by ChatGPT Projects, Claude Projects,
-Gemini, or notebook tools:
-
-```bash
-arnes export
-arnes export --check
-```
-
-Upload every Markdown file from `.harness-export/`, including `00-MANIFEST.md`. The directory is a
-temporary ignored build artifact: never edit or commit it. The check command performs no writes and
-fails when local sources, bundles, or the manifest drift, or when an obsolete artifact remains.
-
-L’export contient les sources non ignorées sous `harness/`, sauf l’index généré des skills et
-les métadonnées du système, ainsi que les déclarations de hooks dans `home/.arnes.yaml`.
-La sélection des sources et ses tests appartiennent au paquet Arnes publié.

@@ -42,10 +42,6 @@ function fixture(): Readonly<{
     mkdirSync(path, { recursive: true });
   }
   writeFileSync(
-    join(repository, "home/.arnes.yaml"),
-    "version: 1\nskills:\n  - slug: herdr\n    source: harness/generated/skills/herdr\n    installations:\n      - {agent: claude, scope: user}\n      - {agent: codex, scope: user}\n      - {agent: cursor, scope: user}\n",
-  );
-  writeFileSync(
     join(bin, "herdr"),
     `#!${process.execPath}\nimport ${JSON.stringify(join(import.meta.dir, "herdr-skill-test-command.ts"))};\n`,
   );
@@ -58,18 +54,15 @@ function fixture(): Readonly<{
   };
 }
 
-function install(
+function generateSkill(
   paths: ReturnType<typeof fixture>,
-  agent: string,
   output = officialSkill,
 ): Bun.SyncSubprocess<"pipe", "pipe"> {
   return Bun.spawnSync(
     [
       process.execPath,
-      join(import.meta.dir, "install-agent-skills.ts"),
+      join(import.meta.dir, "generate-herdr-skill.ts"),
       paths.repository,
-      paths.home,
-      agent,
     ],
     {
       env: { ...herdrEnvironment(paths), HERDR_SKILL: output },
@@ -90,28 +83,16 @@ function herdrEnvironment(
   };
 }
 
-test.each([
-  ["claude", ".claude/skills"],
-  ["codex", ".agents/skills"],
-  ["cursor", ".cursor/skills"],
-])(
-  "generates and deploys the binary's exact skill for %s",
-  (agent, directory) => {
-    const paths = fixture();
-    const result = install(paths, agent);
-    expect(result.stderr.toString()).toBe("");
-    expect(result.exitCode).toBe(0);
-    expect(readFileSync(paths.destination, "utf8")).toBe(officialSkill);
-    expect(readlinkSync(join(paths.home, directory, "herdr"))).toBe(
-      join(paths.repository, "harness/generated/skills/herdr"),
-    );
-    const updated = officialSkill.replace("# Herdr", "# Updated Herdr");
-    expect(install(paths, agent, updated).exitCode).toBe(0);
-    expect(
-      readFileSync(join(paths.home, directory, "herdr/SKILL.md"), "utf8"),
-    ).toBe(updated);
-  },
-);
+test("generates and refreshes the binary's exact skill", () => {
+  const paths = fixture();
+  const result = generateSkill(paths);
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  expect(readFileSync(paths.destination, "utf8")).toBe(officialSkill);
+  const updated = officialSkill.replace("# Herdr", "# Updated Herdr");
+  expect(generateSkill(paths, updated).exitCode).toBe(0);
+  expect(readFileSync(paths.destination, "utf8")).toBe(updated);
+});
 
 test.each([
   "",
@@ -126,26 +107,22 @@ test.each([
   "---\nname: [herdr\n---\n",
   "---\n- name: herdr\n- description: wrong structure\n---\n",
   "preamble\n---\nname: herdr\ndescription: misplaced\n---\n",
-])(
-  "refuses invalid binary output %j without publishing or deploying it",
-  (output) => {
-    const paths = fixture();
-    const rejected = install(paths, "codex", output);
-    expect(rejected.exitCode).not.toBe(0);
-    expect(rejected.stderr.toString()).not.toBe("");
-    expect(existsSync(paths.destination)).toBe(false);
-    expect(existsSync(join(paths.home, ".agents/skills/herdr"))).toBe(false);
-    expect(install(paths, "codex").exitCode).toBe(0);
-    expect(install(paths, "codex", output).exitCode).not.toBe(0);
-    expect(readFileSync(paths.destination, "utf8")).toBe(officialSkill);
-  },
-);
+])("refuses invalid binary output %j without publishing it", (output) => {
+  const paths = fixture();
+  const rejected = generateSkill(paths, output);
+  expect(rejected.exitCode).not.toBe(0);
+  expect(rejected.stderr.toString()).not.toBe("");
+  expect(existsSync(paths.destination)).toBe(false);
+  expect(generateSkill(paths).exitCode).toBe(0);
+  expect(generateSkill(paths, output).exitCode).not.toBe(0);
+  expect(readFileSync(paths.destination, "utf8")).toBe(officialSkill);
+});
 
 test("refuses a missing binary even when an older generated skill exists", () => {
   const paths = fixture();
-  expect(install(paths, "codex").exitCode).toBe(0);
+  expect(generateSkill(paths).exitCode).toBe(0);
   rmSync(join(paths.bin, "herdr"));
-  const rejected = install(paths, "codex");
+  const rejected = generateSkill(paths);
   expect(rejected.exitCode).not.toBe(0);
   expect(rejected.stderr.toString()).toContain("herdr not found");
   expect(readFileSync(paths.destination, "utf8")).toBe(officialSkill);
@@ -158,7 +135,7 @@ test.each([
   "accepts YAML quoting and CRLF while preserving the binary output",
   (output) => {
     const paths = fixture();
-    expect(install(paths, "codex", output).exitCode).toBe(0);
+    expect(generateSkill(paths, output).exitCode).toBe(0);
     expect(readFileSync(paths.destination, "utf8")).toBe(output);
   },
 );
@@ -166,7 +143,7 @@ test.each([
 test("reports a failed publication and removes its staging file", () => {
   const paths = fixture();
   mkdirSync(paths.destination, { recursive: true });
-  const result = install(paths, "codex");
+  const result = generateSkill(paths);
   expect(result.exitCode).not.toBe(0);
   expect(readdirSync(join(paths.destination, ".."))).toEqual(["SKILL.md"]);
 });
@@ -237,7 +214,7 @@ test.each([
     expect(result.exitCode).not.toBe(0);
     expect(readdirSync(outside)).toEqual(["keep"]);
     expect(readFileSync(join(outside, "keep"), "utf8")).toBe("personal\n");
-    expect(install(paths, "codex").exitCode).not.toBe(0);
+    expect(generateSkill(paths).exitCode).not.toBe(0);
     expect(readdirSync(outside)).toEqual(["keep"]);
   },
 );
@@ -258,25 +235,23 @@ test("allows an ancestor link whose target stays inside the repository", () => {
   const local = join(paths.repository, "local-harness");
   mkdirSync(local);
   symlinkSync(local, join(paths.repository, "harness"));
-  expect(install(paths, "codex").exitCode).toBe(0);
+  expect(generateSkill(paths).exitCode).toBe(0);
   expect(readFileSync(paths.destination, "utf8")).toBe(officialSkill);
 });
 
 test(
-  "deploys all three agents concurrently on a fresh generated source",
+  "generates the skill concurrently on a fresh source",
   async () => {
     for (let round = 0; round < concurrencyRounds; round += 1) {
       const paths = fixture();
       const barrier = join(paths.home, "barrier");
       mkdirSync(barrier);
-      const children = ["claude", "codex", "cursor"].map((agent) =>
+      const children = Array.from({ length: 3 }, () =>
         Bun.spawn(
           [
             process.execPath,
-            join(import.meta.dir, "install-agent-skills.ts"),
+            join(import.meta.dir, "generate-herdr-skill.ts"),
             paths.repository,
-            paths.home,
-            agent,
           ],
           {
             env: { ...herdrEnvironment(paths), HERDR_BARRIER: barrier },
