@@ -3,6 +3,7 @@
 - **Statut** : accepté
 - **Date** : 2026-08
 - **Révision** : 2026-09-16
+- **Révision des instructions globales** : 2026-12-04 — source unique et liens Stow (#774)
 
 ## Contexte
 
@@ -26,11 +27,17 @@ Adopter trois frontières :
 1. `home/` contient les artefacts déployés individuellement sous `$HOME` et
    reproduit leur chemin relatif de destination ;
 2. `harness/` contient les instructions et capacités partagées entre les
-   agents, dont `AGENTS.md`, `SOUL.md` et `USER.md` ;
+   agents, dont le fichier global unique `AGENTS.md` ;
 3. `tooling/` contient les applications et exécutables locaux maintenus qui
    sont autonomes ou partagés entre plusieurs capacités. Les
    exécutables placés directement sous ce répertoire sont sans extension et
    nommés en kebab-case.
+
+La révision du 4 décembre 2026 regroupe les anciens `SOUL.md`, `USER.md` et
+`visual-presentation.md` dans `harness/AGENTS.md`. La source reste sous
+`harness/` ; seuls ses liens de découverte vivent sous `home/` et sont déployés
+par Stow, conformément aux ADR-003 et ADR-024 révisées. Elle remplace le
+déploiement Moon décrit historiquement ci-dessous pour ces instructions.
 
 Les skills génériques sont consommées depuis leur dépôt Git selon l'ADR-040 ;
 leurs sources, tests et ressources appartiennent au dépôt autonome. Les capacités

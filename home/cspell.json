@@ -15,7 +15,12 @@
     ".agents/skills/*/**/*.md"
   ],
   "dictionaries": ["user-dictionary", "fr-fr"],
-  "ignorePaths": ["/node_modules/**", "/dist/**", "/build/**"],
+  "ignorePaths": [
+    "/node_modules/**",
+    "/dist/**",
+    "/build/**",
+    "/harness/AGENTS.md"
+  ],
   "dictionaryDefinitions": [
     {
       "name": "user-dictionary",

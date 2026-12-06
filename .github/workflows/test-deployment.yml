@@ -44,7 +44,7 @@ jobs:
       - run: >-
           bun --config=/dev/null --no-env-file test --timeout 15000
           tooling/deployment-*.test.ts tooling/deploy-link.test.ts
-          tooling/assemble-agent-instructions.test.ts tooling/install-agent-skills.test.ts
+          tooling/install-agent-skills.test.ts
 
   required:
     name: Deployment required

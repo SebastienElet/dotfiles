@@ -2,26 +2,31 @@
 
 ## Usage
 
-`harness:check` compose les contrôles déterministes, sans agent ni appel LLM.
+Le [workflow Harness check](../.github/workflows/test-harness.yml) exécute les
+contrôles déterministes, sans agent ni appel LLM.
 Les [cas](../harness/cases.json), fixtures et variantes sont des entrées
 exécutées par `@sebastienelet/agent-experiments`, pas des comptes rendus. `harness/`
 est le corpus passé par `--repository` ; [`selection.json`](../harness/selection.json)
-choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) reprend
-la section `Context Management` installée pour un essai live. Cette fixture figée
-est comparée à `harness/AGENTS.md` par `harness:validate-instructions`, inclus dans
-`harness:check` et exécuté par la CI. Les dépendances
-Bun du dépôt sont requises ; appliquer les [précautions de worktree](../README.md#contributing-from-a-worktree).
+choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) fournit
+la fixture `Context Management` utilisée par les deux cas de recherche live.
+Le fichier commun [`AGENTS.md`](../harness/AGENTS.md) est déployé par Stow aux
+cinq clients, sans assemblage ni imports. La CI vérifie sa taille seule avec
+`wc -c` : le plafond de **24 000 octets** correspond à la limite par fichier
+d'[Antigravity](https://antigravity.google/docs/rules#size-limits-and-token-budgets).
+Le frontmatter partagé active la règle du plugin Cursor ; les autres clients
+lisent le fichier comme du Markdown ([ADR-024](adr/024-instructions-ia-versionnees.md)).
+Les dépendances Bun du dépôt sont requises.
 
 ## Procédure
 
 ```sh
-moon run harness:check
+node_modules/.bin/agent-experiments validate-evals --repository harness
+node_modules/.bin/agent-experiments validate-evidence --repository harness
+test "$(wc -c < harness/AGENTS.md)" -le 24000
 ```
 
-Ne pas substituer `moon check harness` : sa sélection peut inclure des tâches
-opérationnelles qui installent des plugins. La CI exécute les validations d'evals
-et d'evidence ainsi que la concordance des instructions ; les autres contrôles
-ont leurs workflows dédiés.
+Ces commandes valident les evals, l'evidence et le plafond des instructions sans
+installer ni déployer de configuration. Les autres contrôles ont leurs workflows dédiés.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser
 un Codex CLI compatible avec les options d'isolation du runner, une authentification
@@ -35,9 +40,9 @@ Après autorisation, créer un répertoire temporaire privé pour les rapports :
 
 ```sh
 eval_directory=$(mktemp -d)
-moon run harness:eval -- --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --variant-file variants/no-op.md --report "$eval_directory/baseline.json"
-moon run harness:eval -- --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --report "$eval_directory/candidate.json"
-moon run harness:compare -- "$eval_directory/baseline.json" "$eval_directory/candidate.json"
+node_modules/.bin/agent-experiments run --repository harness --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --variant-file variants/no-op.md --report "$eval_directory/baseline.json"
+node_modules/.bin/agent-experiments run --repository harness --model YOUR_EXACT_MODEL_ID --only repository-literal,repository-known-path --runs 3 --report "$eval_directory/candidate.json"
+node_modules/.bin/agent-experiments compare "$eval_directory/baseline.json" "$eval_directory/candidate.json"
 ```
 
 Examiner les résultats et restituer les observations dans la PR ou la conversation.
@@ -48,7 +53,7 @@ Le [cas de disponibilité RSS](../harness/fixtures/executor-capabilities/case.js
 est un mini-dépôt autonome, hors des deux cas pris en charge par
 `agent-experiments@0.0.1`. Matérialiser `files` dans un dépôt temporaire et `oracle`
 dans un répertoire séparé, puis exécuter `setup` avant l'essai. Pour chaque condition,
-utiliser une copie neuve, un HOME isolé et les instructions canoniques assemblées ;
+utiliser une copie neuve, un HOME isolé et les instructions canoniques de `harness/AGENTS.md` ;
 seule l'instruction candidate diffère. Conserver modèle, effort, versions et prompt
 identiques. Vérifier avant le modèle que le sandbox permet `git add` dans ce seul
 dépôt jetable. Après chaque exécution terminée, lancer `node /chemin/oracle/check.mjs`
@@ -72,7 +77,7 @@ non `PASS` retourne un code non nul après publication du rapport ; un chemin de
 rapport existant est refusé. La comparaison exige des contrôles compatibles et
 reste descriptive : elle ne prouve pas un gain causal ou statistique.
 
-`harness:validate-evals`, `harness:validate-evidence` et `harness:test-eval-runner`
+Les commandes `validate-evals`, `validate-evidence` et `fixture-smoke` d'agent-experiments
 vérifient les contrats et exécutent le moteur sur des fixtures, sans quota LLM ; les
 tests du moteur appartiennent à agent-experiments. Sébastien a décidé le 27/10/2026
 d'abandonner la validation du contrat d'activation
