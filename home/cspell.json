@@ -1,6 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/v10.4.0/cspell.schema.json",
   "version": "0.2",
+  "import": ["@cspell/dict-fr-fr/cspell-ext.json"],
   "words": ["yarnrc", "rclone", "Tlmc", "prisma", "herdr", "sebastienelet"],
   "language": "en",
   "globRoot": "..",
@@ -15,12 +16,7 @@
     ".agents/skills/*/**/*.md"
   ],
   "dictionaries": ["user-dictionary", "fr-fr"],
-  "ignorePaths": [
-    "/node_modules/**",
-    "/dist/**",
-    "/build/**",
-    "/harness/AGENTS.md"
-  ],
+  "ignorePaths": ["/node_modules/**", "/dist/**", "/build/**"],
   "dictionaryDefinitions": [
     {
       "name": "user-dictionary",
