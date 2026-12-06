@@ -308,24 +308,6 @@ resources:
     scope: user
     source: { root: repository, path: harness/AGENTS.md }
     destination: { root: home, path: .claude/CLAUDE.md }
-  - id: claude-user-soul
-    kind: instructions
-    agent: claude
-    scope: user
-    source: { root: repository, path: harness/SOUL.md }
-    destination: { root: home, path: .claude/SOUL.md }
-  - id: claude-user-preferences
-    kind: instructions
-    agent: claude
-    scope: user
-    source: { root: repository, path: harness/USER.md }
-    destination: { root: home, path: .claude/USER.md }
-  - id: claude-user-visual-presentation
-    kind: instructions
-    agent: claude
-    scope: user
-    source: { root: repository, path: harness/visual-presentation.md }
-    destination: { root: home, path: .claude/visual-presentation.md }
   - id: claude-user-agent-instructions
     kind: rules
     agent: claude
@@ -336,24 +318,12 @@ resources:
         path: node_modules/@sebastienelet/agent-skills/skills/agent-instructions/references/maintenance.md,
       }
     destination: { root: home, path: .claude/rules/agent-instructions.md }
-  - id: cursor-user-visual-presentation
-    kind: rules
-    agent: cursor
-    scope: user
-    source: { root: repository, path: harness/visual-presentation.md }
-    destination: { root: home, path: .cursor/rules/visual-presentation.mdc }
   - id: claude-project-instructions
     kind: instructions
     agent: claude
     scope: project
     source: { root: repository, path: AGENTS.md }
     destination: { root: repository, path: CLAUDE.md }
-  - id: codex-user-instructions
-    kind: instructions
-    agent: codex
-    scope: user
-    source: { root: repository, path: harness/AGENTS.md }
-    destination: { root: home, path: .codex/AGENTS.md }
   - id: claude-user-skills
     kind: skills
     agent: claude
