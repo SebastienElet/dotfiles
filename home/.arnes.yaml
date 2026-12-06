@@ -10,7 +10,7 @@ agents:
   - id: cursor
     scopes: [user, project]
     user_config:
-      model: grok-4.6
+      model: auto
       max_mode: false
   - id: codex
     scopes: [user, project]
