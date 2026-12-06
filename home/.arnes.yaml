@@ -16,7 +16,7 @@ agents:
     scopes: [user, project]
     user_config:
       model: gpt-6.2-sol
-      effort: high
+      effort: medium
       context_window: 800000
       auto_compact_window: 700000
 skills:
