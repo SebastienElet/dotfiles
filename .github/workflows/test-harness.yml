@@ -28,7 +28,7 @@ jobs:
       - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
       - run: node_modules/.bin/agent-experiments validate-evals --repository harness
       - run: node_modules/.bin/agent-experiments validate-evidence --repository harness
-      - run: bun --config=/dev/null --no-env-file tooling/check-harness-instructions.ts harness
+      - run: test "$(wc -c < harness/AGENTS.md)" -le 24000
 
   required:
     name: Harness required

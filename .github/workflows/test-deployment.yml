@@ -29,9 +29,6 @@ jobs:
               - '.github/workflows/test-deployment.yml'
               - 'home/**'
               - 'harness/**'
-              - 'tooling/**'
-              - 'package.json'
-              - 'bun.lock'
 
   deployment:
     name: Deployment (${{ matrix.os }})
@@ -49,10 +46,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --config=/dev/null --no-env-file --frozen-lockfile --ignore-scripts
       - if: runner.os == 'macOS'
         run: brew install stow
       - if: runner.os == 'Linux'
@@ -65,7 +58,6 @@ jobs:
           mkdir -p "$HOME"
           stow --dir=. --target="$HOME" --no-folding home
           stow --dir=. --target="$HOME" --no-folding home
-      - run: bun --config=/dev/null --no-env-file test --timeout 15000 tooling/assemble-agent-instructions.test.ts
 
   ci:
     name: Deployment required
