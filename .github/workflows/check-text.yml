@@ -21,6 +21,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Root allowlist (ADR-001)
+        shell: bash
+        run: |
+          # ADR-001 defers migration; ADR-038 retains tool discovery paths at the root.
+          # Root exceptions: .agents, .claude, .codex, .cursor, .gitignore, .gitleaks.toml,
+          # .oxlintrc.json, .prettierignore, AGENTS.md, CLAUDE.md, LICENSE, oxfmt.config.ts, tooling, tsconfig.json.
+          unexpected_paths=$(git ls-files -- . \
+            ':(top,exclude,literal)Makefile' \
+            ':(top,exclude,literal)Brewfile' \
+            ':(top,exclude,literal)Brewfile.optional' \
+            ':(top,exclude,literal)home' \
+            ':(top,exclude,literal)install.sh' \
+            ':(top,exclude,literal)README.md' \
+            ':(top,exclude,literal)package.json' \
+            ':(top,exclude,literal)bun.lock' \
+            ':(top,exclude,literal)harness' \
+            ':(top,exclude,literal)docs' \
+            ':(top,exclude,literal).github' \
+            ':(top,exclude,literal).agents' \
+            ':(top,exclude,literal).claude' \
+            ':(top,exclude,literal).codex' \
+            ':(top,exclude,literal).cursor' \
+            ':(top,exclude,literal).gitignore' \
+            ':(top,exclude,literal).gitleaks.toml' \
+            ':(top,exclude,literal).oxlintrc.json' \
+            ':(top,exclude,literal).prettierignore' \
+            ':(top,exclude,literal)AGENTS.md' \
+            ':(top,exclude,literal)CLAUDE.md' \
+            ':(top,exclude,literal)LICENSE' \
+            ':(top,exclude,literal)oxfmt.config.ts' \
+            ':(top,exclude,literal)tooling' \
+            ':(top,exclude,literal)tsconfig.json')
+          printf '%s\n' "$unexpected_paths"
+          test -z "$unexpected_paths"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
