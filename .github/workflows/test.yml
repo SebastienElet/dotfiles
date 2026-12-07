@@ -32,7 +32,6 @@ jobs:
             deployment:
               - '.github/workflows/test.yml'
               - 'home/**'
-              - 'harness/**'
             fish:
               - '.github/workflows/test.yml'
               - '**/*.fish'
@@ -46,7 +45,6 @@ jobs:
               - 'bun.lock'
               - 'tooling/generate-herdr-skill.ts'
               - 'home/**'
-              - 'harness/**'
 
   platform:
     name: Platform checks (${{ matrix.os }})
