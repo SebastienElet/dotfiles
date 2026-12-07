@@ -2,7 +2,7 @@
 
 ## Usage
 
-Le [workflow Harness check](../.github/workflows/test-harness.yml) exécute les
+Le [workflow Code and harness gates](../.github/workflows/check-typescript.yml) exécute les
 contrôles déterministes, sans agent ni appel LLM.
 Les [cas](../harness/cases.json), fixtures et variantes sont des entrées
 exécutées par `@sebastienelet/agent-experiments`, pas des comptes rendus. `harness/`
@@ -26,7 +26,7 @@ test "$(wc -c < harness/AGENTS.md)" -le 24000
 ```
 
 Ces commandes valident les evals, l'evidence et le plafond des instructions sans
-installer ni déployer de configuration. Les autres contrôles ont leurs workflows dédiés.
+installer ni déployer de configuration. Elles partagent leur workflow avec les contrôles TypeScript.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser
 un Codex CLI compatible avec les options d'isolation du runner, une authentification
