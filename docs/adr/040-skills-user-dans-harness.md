@@ -6,6 +6,7 @@
 - **Révision** : 2026-10-19 — retrait du lanceur d'issues inutilisé et de son compagnon, décision #554.
 - **Révision** : 2026-11-05 — consommation du dépôt Git pour les skills génériques.
 - **Révision** : 2026-12-07 — retrait du manifeste Arnes et déploiement direct de la collection par Stow (#851).
+- **Révision** : 2026-12-07 — déploiement Stow de `handoff` et `proof-integrity-review` depuis leurs paquets.
 
 ## Contexte
 
@@ -35,16 +36,15 @@ Séparer les sources par portée :
 - le répertoire `skills/` du paquet `agent-skills` est l’inventaire des skills génériques.
   `make install` le transmet directement à Stow pour les répertoires user de Claude, Cursor
   et Codex, avec `--restow` pour réconcilier les liens après une mise à jour ;
+- les répertoires `skills/` de `@sebastienelet/agent-handoff` et
+  `@sebastienelet/proof-integrity-review` sont transmis de la même façon ; leurs sources ne
+  restent pas dans `harness/skills/` ;
 - seuls les liens vers les sources particulières — `archify`, `herdr` et
   `design-taste-frontend` — restent versionnés sous `home/.claude/skills/`,
   `home/.cursor/skills/` et `home/.agents/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
-
-Pour la capacité externalisée dans #550, la source de `handoff` est le paquet
-publié `@sebastienelet/agent-handoff`, installé par Bun à version exacte et
-verrouillée. Sa source ne reste pas dans `harness/skills/`.
 
 `make install` acquiert les paquets Bun avant Stow. Si le binaire `herdr` est disponible,
 `tooling/generate-herdr-skill.ts` régénère sa skill officielle avant le déploiement. Sa source
@@ -55,9 +55,11 @@ est ignorée et le lien peut rester sans source ; l’installation d’Herdr res
 
 - Une skill user n'est plus exposée une seconde fois par le checkout dotfiles.
 - Le paquet, les compagnons locaux et la collection projet gardent chacun leur index dérivé.
-- Ajouter, renommer ou retirer une skill dans la collection du paquet ne demande aucune
+- Ajouter, renommer ou retirer une skill dans la collection `agent-skills` ne demande aucune
   déclaration par skill dans dotfiles. `make update` acquiert le paquet puis relance son déploiement.
   Une skill projet n’est jamais installée globalement.
+- Une mise à jour de version de `agent-handoff` ou `proof-integrity-review` dans `package.json`
+  et `bun.lock` suffit ; `make install` restow leurs liens user.
 - Le déplacement d'une skill entre portées migre simultanément sa source, ses
   projections et ses liens déjà installés.
 - Les anciens liens absolus doivent être retirés explicitement avant le premier déploiement.

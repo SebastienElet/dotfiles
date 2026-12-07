@@ -9,7 +9,12 @@ install:
 	set -e; \
 	for skills_directory in "$(HOME)/.claude/skills" "$(HOME)/.cursor/skills" "$(HOME)/.agents/skills"; do \
 		mkdir -p "$$skills_directory"; \
-		stow --dir=node_modules/@sebastienelet/agent-skills --target="$$skills_directory" --restow skills; \
+		for package in \
+			node_modules/@sebastienelet/agent-skills \
+			node_modules/@sebastienelet/agent-handoff \
+			node_modules/@sebastienelet/proof-integrity-review; do \
+			stow --dir="$$package" --target="$$skills_directory" --restow skills; \
+		done; \
 	done
 
 optional: install
