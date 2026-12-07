@@ -13,11 +13,9 @@ Depuis le checkout canonique, après intégration :
 
 ```sh
 moon run harness:agent-reach
-moon run harness:agent-reach-check
 ```
 
-Le contrôle compare d'abord le manifeste déployé à `home/.arnes.yaml`, puis lance
-les diagnostics Arnes des trois agents. Un ancien plugin
+Un ancien plugin
 `agent-reach@dotfiles-agent-reach` n'est pas remplacé automatiquement : conserver
 sa marketplace pour le retour arrière, puis retirer explicitement cette ancienne
 installation avec les commandes natives de l'agent. Ne pas effacer un cache partagé
@@ -45,11 +43,9 @@ Le paquet fixe le commit amont et les coordonnées directes des outils Python/No
 leurs dépendances transitives ne sont pas verrouillées. Une reconstruction de
 marketplace après changement de pin reste explicite.
 
-`harness:agent-reach-check` observe la présence et l'activation durable de
-Claude/Codex. Pour Cursor, la projection structurelle ne prouve ni l'autorisation
-**Allow Local Plugin Imports**, ni sa priorité face à un plugin marketplace homonyme :
-vérifier l'activation dans Cursor. Aucun de ces diagnostics ne prouve une collecte
-ou un chargement en session.
+Vérifier l'activation du plugin dans chaque agent. Pour Cursor, la présence des
+fichiers ne prouve ni l'autorisation **Allow Local Plugin Imports**, ni la priorité
+face à un plugin marketplace homonyme. L'activation ne prouve pas une collecte.
 
 Le Doctor global Agent-Reach peut consulter les cookies Chrome via CDP ; son
 invocation exige une autorisation explicite, même pour diagnostiquer un autre canal.
