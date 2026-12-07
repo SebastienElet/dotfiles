@@ -29,6 +29,11 @@ update:
 	HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup
 	if [ -f package.json ] && command -v bun >/dev/null 2>&1; then bun update @sebastienelet/agent-skills; fi
 	$(MAKE) install
+	if [ "$$(git branch --show-current)" = main ] && \
+		[ -n "$$(git status --porcelain -- bun.lock)" ]; then \
+		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock; \
+		git push; \
+	fi
 	if command -v mas >/dev/null 2>&1; then mas upgrade; fi
 	if command -v claude >/dev/null 2>&1; then \
 		set -e; \
