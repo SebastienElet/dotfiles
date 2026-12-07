@@ -43,7 +43,12 @@ jobs:
               - 'bun.lock'
               - '.github/workflows/check-typescript.yml'
             harness:
-              - 'harness/**'
+              - 'harness/AGENTS.md'
+              - 'harness/cases.json'
+              - 'harness/selection.json'
+              - 'harness/fixtures/*.json'
+              - 'harness/skills/**'
+              - 'harness/evidence/*.json'
               - '.gitignore'
               - 'package.json'
               - 'bun.lock'
@@ -101,7 +106,7 @@ jobs:
 
   harness:
     needs: [changes]
-    if: ${{ false }}
+    if: needs.changes.outputs.harness == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
