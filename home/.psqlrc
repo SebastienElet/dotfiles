@@ -1,5 +1,5 @@
 \pset pager off
-\pset null '(null)'
+\pset null '(NULL)'
 \x
 \pset format wrapped
 -- Always show query time
