@@ -30,8 +30,10 @@ pousse vers `origin`.
 La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
 `claude update` puis `claude plugin update -y` pour chaque plugin installé
 (hors `@builtin`, sélectionnés via `jq`), `codex plugin marketplace upgrade`,
-puis `nvim --headless "+Lazy! sync" +qa`. L'alias Fish `upgrade` appelle
-`make -C ~/.dotfiles update`.
+puis `nvim --headless "+Lazy! sync" "+Lazy load mason.nvim" +qa`.
+Le chargement explicite de Mason déclenche `ensure_installed` en mode bloquant
+sous headless, sinon `+qa` abortait les installations encore en cours.
+L'alias Fish `upgrade` appelle `make -C ~/.dotfiles update`.
 
 L'orchestrateur `tooling/upgrade` est retiré. La cible ne recherche plus la
 dernière LTS de Node et ne lance plus les mises à jour des paquets globaux.

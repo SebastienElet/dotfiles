@@ -46,4 +46,6 @@ update:
 		done; \
 	fi
 	if command -v codex >/dev/null 2>&1; then codex plugin marketplace upgrade; fi
-	if command -v nvim >/dev/null 2>&1; then nvim --headless "+Lazy! sync" +qa; fi
+	if command -v nvim >/dev/null 2>&1; then \
+		nvim --headless "+Lazy! sync" "+Lazy load mason.nvim" +qa; \
+	fi
