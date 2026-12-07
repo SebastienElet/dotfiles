@@ -40,7 +40,7 @@ update:
 		claude update; \
 		plugins_json=$$(claude plugin list --json); \
 		plugins=$$(printf '%s\n' "$$plugins_json" | \
-			jq -r '.[] | select(.id | endswith("@builtin") | not) | .id'); \
+			jq -r '.[] | select(.installedAt != null) | .id'); \
 		for plugin in $$plugins; do \
 			claude plugin update -y "$$plugin"; \
 		done; \
