@@ -3,65 +3,58 @@ on:
   push:
     branches:
       - main
-  pull_request: null
+  pull_request:
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  neovim:
-    name: neovim-lint (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, ubuntu-24.04]
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lua: ${{ steps.filter.outputs.lua }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-      - if: runner.os == 'macOS'
-        run: brew install luacheck
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y lua-check
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            lua:
+              - 'home/.config/nvim/**'
+              - 'home/.config/wezterm/**'
+              - '.luacheckrc'
+              - '.github/workflows/check-lua.yml'
+
+  lint:
+    name: Lua lint (ubuntu-24.04)
+    needs: [changes]
+    if: needs.changes.outputs.lua == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y lua-check
       - run: |
           test -f home/.config/nvim/init.lua
           luacheck home/.config/nvim --no-unused-args --no-max-line-length --globals vim
-
-  wezterm:
-    name: wezterm-lint (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, ubuntu-24.04]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-      - if: runner.os == 'macOS'
-        run: brew install luacheck
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y lua-check
-      - run: |
           test -f home/.config/wezterm/wezterm.lua
           luacheck home/.config/wezterm/wezterm.lua --no-max-line-length
 
   required:
     name: Lua required
-    needs: [neovim, wezterm]
+    needs: [changes, lint]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - run: test "$PASSED" = true
         env:
-          PASSED: ${{ needs.neovim.result == 'success' && needs.wezterm.result == 'success' }}
+          PASSED: ${{ needs.changes.result == 'success' && (needs.lint.result == 'success' || (needs.changes.outputs.lua == 'false' && needs.lint.result == 'skipped')) }}
