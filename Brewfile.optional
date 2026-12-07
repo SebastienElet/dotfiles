@@ -1,5 +1,5 @@
 tap "avivsinai/tap"
-tap "dopplerhq/cli"
+tap "dopplerhq/doppler"
 tap "jesseduffield/lazydocker"
 tap "schpet/tap"
 
@@ -18,7 +18,7 @@ cask "chatgpt"
 cask "claude"
 cask "codexbar"
 cask "discord"
-cask "dopplerhq/cli/doppler", trusted: true
+cask "dopplerhq/doppler/doppler", trusted: true
 cask "grok-build"
 cask "handy"
 cask "languagetool-desktop"
