@@ -43,7 +43,12 @@ jobs:
               - 'bun.lock'
               - '.github/workflows/check-typescript.yml'
             harness:
-              - 'harness/**'
+              - 'harness/AGENTS.md'
+              - 'harness/cases.json'
+              - 'harness/selection.json'
+              - 'harness/fixtures/*.json'
+              - 'harness/skills/**'
+              - 'harness/evidence/*.json'
               - '.gitignore'
               - 'package.json'
               - 'bun.lock'
