@@ -1,5 +1,5 @@
 tap "avivsinai/tap"
-tap "dopplerhq/cli"
+tap "dopplerhq/doppler"
 tap "jesseduffield/lazydocker"
 tap "schpet/tap"
 
@@ -19,7 +19,7 @@ cask "claude"
 cask "codexbar"
 cask "cursor-cli"
 cask "discord"
-cask "dopplerhq/cli/doppler", trusted: true
+cask "dopplerhq/doppler/doppler", trusted: true
 cask "handy"
 cask "languagetool-desktop"
 cask "obsidian"
