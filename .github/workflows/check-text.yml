@@ -29,7 +29,6 @@ jobs:
               - '**/*.{yml,yaml,md,json}'
               - 'home/.config/cspell/user.txt'
               - 'home/.codex/agents/design-claim-auditor.toml'
-              - 'tooling/deployment-*.ts'
               - 'tooling/check-floating-sources.ts'
               - 'bun.lock'
               - '.prettierignore'
