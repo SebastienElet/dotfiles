@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-04
+- **Révision** : 2026-12-06
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -21,9 +21,8 @@ sont présents, `bun update @sebastienelet/agent-skills` rafraîchit ensuite
 la source Git des skills, avant `make install` selon
 l'[ADR-001](001-makefile-installateur.md).
 
-Après `make install`, si `bun` et `herdr` sont présents, l'installateur
-`tooling/install-agent-skills.ts` régénère la skill herdr et redéploie les
-skills user pour `claude`, `cursor` et `codex`.
+`make install` régénère la skill herdr si son binaire est présent, puis Stow déploie les
+skills user pour `claude`, `cursor` et `codex` selon l’[ADR-040](040-skills-user-dans-harness.md).
 
 La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
 `claude update` puis `claude plugin update -y` pour chaque plugin installé
