@@ -69,7 +69,6 @@ backend; installation does not initialize projects or register an MCP server.
 
 ### Contributing from a worktree
 
-- Add workstation configuration under `home/` and validate with the tool's native check and `bun test tooling/deployment-*.test.ts`.
 - Add packages to their Brewfile; Bun dependencies belong in `package.json` and `bun.lock`, validated by a frozen install.
 - Change generic skills in [agent-skills](https://github.com/SebastienElet/agent-skills), run its checks, then update the locked Git revision with `bun update @sebastienelet/agent-skills`; repository skills stay in `.agents/skills/`.
 - Change extracted tools in their own repositories ([agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.
@@ -78,23 +77,16 @@ backend; installation does not initialize projects or register an MCP server.
 Before format, lint or typecheck, stage every new file in the intended change with
 explicit pathspecs (`git add -- path/to/new-file` after replacing the example path).
 Stop if staging fails. TypeScript lint/format select indexed paths via
-[`tracked-typescript-paths.ts`](tooling/tracked-typescript-paths.ts); Prettier and
-CSpell include indexed skill Markdown via
-[`skill-markdown-paths.ts`](tooling/skill-markdown-paths.ts). Untracked files may
+[`tracked-typescript-paths.ts`](tooling/tracked-typescript-paths.ts). Untracked files may
 therefore be absent from these checks; the commands inspect working-tree contents,
 so refresh the index after subsequent edits before committing.
 
 ```bash
 bun install --frozen-lockfile
-bun tooling/check-prettier.ts --check "**/*.{yml,yaml,md,json}"
-bun tooling/check-cspell.ts
 bun run lint
 bun run typecheck
 bun run format:typescript:check
 bun run test
-bun tooling/check-scripts.ts shell
-bun tooling/check-scripts.ts fish-syntax
-bun tooling/check-scripts.ts fish-format
 luacheck home/.config/nvim --no-unused-args --no-max-line-length --globals vim
 luacheck home/.config/wezterm/wezterm.lua --no-max-line-length
 actionlint
