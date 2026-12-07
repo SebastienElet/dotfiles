@@ -16,3 +16,4 @@ Low Human, Low Cost. Migration follows in separate PRs.
 - Pin exact versions only for npm, Actions and Node through Volta; pin Actions by SHA with a version comment.
 - Target about 1,500 lines outside `home/`, excluding generated lockfiles; CI enforcement comes later.
 - Change an ADR only when its decision changes; update the existing ADR instead of creating a replacement.
+- Write commit messages and PR titles in English as Conventional Commits (`type(scope): summary`); PR descriptions may stay in French.
