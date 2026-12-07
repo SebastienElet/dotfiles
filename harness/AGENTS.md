@@ -2,7 +2,7 @@
 description: Common agent instructions, persona and preferences
 alwaysApply: true
 ---
-# Global AI Instructions
+# Global AI instructions
 
 
 ## Critical Analysis (ALWAYS)

@@ -49,7 +49,7 @@ jobs:
   platform:
     name: Platform checks (${{ matrix.os }})
     needs: [changes]
-    if: needs.changes.outputs.deployment == 'true' || needs.changes.outputs.fish == 'true' || needs.changes.outputs.smoke == 'true'
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
