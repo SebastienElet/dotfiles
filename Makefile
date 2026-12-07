@@ -6,6 +6,11 @@ install:
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
 	if command -v herdr >/dev/null 2>&1; then bun --config=/dev/null --no-env-file --no-install tooling/generate-herdr-skill.ts .; fi
 	stow --dir=. --target="$(HOME)" --no-folding home
+	set -e; \
+	for skills_directory in "$(HOME)/.claude/skills" "$(HOME)/.cursor/skills" "$(HOME)/.agents/skills"; do \
+		mkdir -p "$$skills_directory"; \
+		stow --dir=node_modules/@sebastienelet/agent-skills --target="$$skills_directory" --restow skills; \
+	done
 
 optional: install
 	brew bundle --file=Brewfile.optional

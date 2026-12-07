@@ -13,8 +13,9 @@ utilisent `@sebastienelet/agent-experiments`.
 
 ## Décision
 
-Retirer le paquet et le manifeste Arnes. Stow déploie les instructions et les skills depuis
-`home/`, selon les ADR-003, ADR-024 et ADR-040. L’export `arnes export` est retiré sans remplaçant.
+Retirer le paquet et le manifeste Arnes. Confier à Stow les instructions depuis `home/` et les
+skills génériques directement depuis leur paquet, selon les ADR-003, ADR-024 et ADR-040.
+L’export `arnes export` est retiré sans remplaçant.
 
 Conserver `agent-measure` pour les hooks existants et `agent-experiments` pour les évaluations.
 Le plugin local Cursor reste le point de découverte des instructions communes ; il ne dépend

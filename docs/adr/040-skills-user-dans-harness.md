@@ -5,7 +5,7 @@
 - **Révision** : 2026-10-18 — consommation du paquet publié, décisions #546 et #548, lot #549.
 - **Révision** : 2026-10-19 — retrait du lanceur d'issues inutilisé et de son compagnon, décision #554.
 - **Révision** : 2026-11-05 — consommation du dépôt Git pour les skills génériques.
-- **Révision** : 2026-12-06 — retrait du manifeste Arnes et déploiement par Stow (#851).
+- **Révision** : 2026-12-07 — retrait du manifeste Arnes et déploiement direct de la collection par Stow (#851).
 
 ## Contexte
 
@@ -32,9 +32,12 @@ Séparer les sources par portée :
 - `harness/skills/` reste l'emplacement des skills user locales ; le compagnon
   `herdr-issue-worktree` est retiré avec le lanceur inutilisé selon la décision #554 ;
 - `.agents/skills/` contient uniquement les skills propres au dépôt ;
-- les liens feuilles versionnés sous `home/.claude/skills/`, `home/.cursor/skills/` et
-  `home/.agents/skills/` sélectionnent les skills user et pointent vers leur source locale ou
-  leur paquet sous `node_modules/` ; Stow les déploie avec les autres configurations ;
+- le répertoire `skills/` du paquet `agent-skills` est l’inventaire des skills génériques.
+  `make install` le transmet directement à Stow pour les répertoires user de Claude, Cursor
+  et Codex, avec `--restow` pour réconcilier les liens après une mise à jour ;
+- seuls les liens vers les sources particulières — `archify`, `herdr` et
+  `design-taste-frontend` — restent versionnés sous `home/.claude/skills/`,
+  `home/.cursor/skills/` et `home/.agents/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
@@ -45,23 +48,21 @@ verrouillée. Sa source ne reste pas dans `harness/skills/`.
 
 `make install` acquiert les paquets Bun avant Stow. Si le binaire `herdr` est disponible,
 `tooling/generate-herdr-skill.ts` régénère sa skill officielle avant le déploiement. Sa source
-reste sous `harness/generated/skills/herdr/`, ignorée par Git. Sans binaire installé, ce lien
-reste sans source ; l’installation d’Herdr reste distincte.
+reste sous `harness/generated/skills/herdr/`, ignorée par Git. Sans binaire installé, cette étape
+est ignorée et le lien peut rester sans source ; l’installation d’Herdr reste distincte.
 
 ## Conséquences
 
 - Une skill user n'est plus exposée une seconde fois par le checkout dotfiles.
 - Le paquet, les compagnons locaux et la collection projet gardent chacun leur index dérivé.
-- Ajouter une skill user exige ses liens dans `home/` pour les agents concernés. Une skill
-  projet n'est jamais installée globalement.
+- Ajouter, renommer ou retirer une skill dans la collection du paquet ne demande aucune
+  déclaration par skill dans dotfiles. `make update` acquiert le paquet puis relance son déploiement.
+  Une skill projet n’est jamais installée globalement.
 - Le déplacement d'une skill entre portées migre simultanément sa source, ses
   projections et ses liens déjà installés.
-- Les anciens liens et slugs renommés sont retirés manuellement avant le déploiement ; aucune
-  destination divergente n'est remplacée automatiquement. La version 0.2.0 ajoute
-  `bug-fix`, `implement`, `orchestrate` et `plan`, retire `claude-development` et
-  renomme `linear-issue-spec`, `linear-start`, `linear-sync` et `linear-workflow`
-  en `issue-spec`, `issue-start`, `issue-sync` et `issue-workflow` respectivement.
-  Le nettoyage reconnaît encore l'ancien lien `~/.claude/skills/claude-development`.
+- Les anciens liens absolus doivent être retirés explicitement avant le premier déploiement.
+  Stow conserve les destinations conflictuelles. Les liens relatifs qu’il crée sont ensuite
+  réconciliés par `--restow`.
 
 ## Alternatives écartées
 
