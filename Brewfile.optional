@@ -17,7 +17,6 @@ cask "calibre"
 cask "chatgpt"
 cask "claude"
 cask "codexbar"
-cask "cursor-cli"
 cask "discord"
 cask "dopplerhq/cli/doppler", trusted: true
 cask "grok-build"
