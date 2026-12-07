@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-06
+- **Révision** : 2026-12-07
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -23,6 +23,9 @@ l'[ADR-001](001-makefile-installateur.md).
 
 `make install` régénère la skill herdr si son binaire est présent, puis Stow déploie les
 skills user pour `claude`, `cursor` et `codex` selon l’[ADR-040](040-skills-user-dans-harness.md).
+Si la branche courante est `main` et que `bun.lock` a changé, la cible
+committe ce seul fichier (`chore(deps): update agent-skills lock`) puis le
+pousse vers `origin`.
 
 La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
 `claude update` puis `claude plugin update -y` pour chaque plugin installé
@@ -33,8 +36,7 @@ puis `nvim --headless "+Lazy! sync" +qa`. L'alias Fish `upgrade` appelle
 L'orchestrateur `tooling/upgrade` est retiré. La cible ne recherche plus la
 dernière LTS de Node et ne lance plus les mises à jour des paquets globaux.
 Les autres dépendances npm du dépôt suivent les versions déclarées et le lockfile.
-Un changement de `bun.lock` reste local, sans commit automatique, comme
-`lazy-lock.json`.
+Un changement de `lazy-lock.json` reste local, sans commit automatique.
 
 ## Conséquences
 
