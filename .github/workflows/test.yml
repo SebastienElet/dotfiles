@@ -1,32 +1,107 @@
-name: Smoke tests
+name: Platform checks
 on:
   push:
     branches:
       - main
-  pull_request: null
+  pull_request:
   schedule:
     - cron: "0 10 * * 2"
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  minimal:
-    name: Minimal macOS profile
-    runs-on: macos-26
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      deployment: ${{ steps.filter.outputs.deployment }}
+      fish: ${{ steps.filter.outputs.fish }}
+      smoke: ${{ github.event_name == 'schedule' || steps.filter.outputs.smoke == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            deployment:
+              - '.github/workflows/test.yml'
+              - 'home/**'
+              - 'harness/**'
+            fish:
+              - '.github/workflows/test.yml'
+              - '**/*.fish'
+              - '.gitignore'
+            smoke:
+              - '.github/workflows/test.yml'
+              - 'Makefile'
+              - 'install.sh'
+              - 'Brewfile'
+              - 'package.json'
+              - 'bun.lock'
+              - 'tooling/generate-herdr-skill.ts'
+              - 'home/**'
+              - 'harness/**'
+
+  platform:
+    name: Platform checks (${{ matrix.os }})
+    needs: [changes]
+    if: needs.changes.outputs.deployment == 'true' || needs.changes.outputs.fish == 'true' || needs.changes.outputs.smoke == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      BUN_INSTALL_CACHE_DIR: /tmp/dotfiles-bun-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - if: runner.os == 'macOS'
+        run: brew install fish stow
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fish stow
+      - name: Deploy and replay with Stow
+        if: needs.changes.outputs.deployment == 'true'
+        env:
+          HOME: ${{ runner.temp }}/dotfiles-deployment
+        run: |
+          mkdir -p "$HOME"
+          stow --dir=. --target="$HOME" --no-folding home
+          stow --dir=. --target="$HOME" --no-folding home
+      - name: Check Fish syntax and formatting
+        if: needs.changes.outputs.fish == 'true'
+        run: |
+          git ls-files -z '*.fish' | xargs -0 -n1 fish --no-execute
+          git ls-files -z '*.fish' | xargs -0 fish_indent --check
+      - name: Run Fish tests
+        if: needs.changes.outputs.fish == 'true'
+        run: |
+          fish --no-config home/.config/fish/tests/codex_test.fish
+          fish --no-config home/.config/fish/tests/git_cleanup_test.fish
+          fish --no-config home/.config/fish/tests/git_main_branch_test.fish
+          fish --no-config home/.config/fish/tests/path_test.fish
+          fish --no-config home/.config/fish/tests/runtime_state_test.fish
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: runner.os == 'macOS' && needs.changes.outputs.smoke == 'true'
         with:
           bun-version-file: package.json
-      - run: brew install fish
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: runner.os == 'macOS' && needs.changes.outputs.smoke == 'true'
+        with:
+          path: ${{ env.BUN_INSTALL_CACHE_DIR }}
+          key: ${{ runner.os }}-bun-${{ hashFiles('package.json', 'bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
       - name: Install and replay the minimal profile
+        if: runner.os == 'macOS' && needs.changes.outputs.smoke == 'true'
         env:
           HOME: ${{ runner.temp }}/dotfiles-smoke
         run: |
@@ -35,13 +110,35 @@ jobs:
           make install
           brew bundle check --file=Brewfile
 
-  required:
-    name: Smoke required
-    needs: [minimal]
+  deployment-required:
+    name: Deployment required
+    needs: [changes, platform]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - run: test "$PASSED" = true
         env:
-          PASSED: ${{ needs.minimal.result == 'success' }}
+          PASSED: ${{ needs.changes.result == 'success' && (needs.changes.outputs.deployment == 'false' || (needs.changes.outputs.deployment == 'true' && needs.platform.result == 'success')) }}
+
+  fish-required:
+    name: Fish required
+    needs: [changes, platform]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$PASSED" = true
+        env:
+          PASSED: ${{ needs.changes.result == 'success' && (needs.changes.outputs.fish == 'false' || (needs.changes.outputs.fish == 'true' && needs.platform.result == 'success')) }}
+
+  required:
+    name: Smoke required
+    needs: [changes, platform]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$PASSED" = true
+        env:
+          PASSED: ${{ needs.changes.result == 'success' && (needs.changes.outputs.smoke == 'false' || (needs.changes.outputs.smoke == 'true' && needs.platform.result == 'success')) }}

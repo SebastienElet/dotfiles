@@ -34,7 +34,7 @@ jobs:
     name: Shell scripts
     needs: [changes]
     if: needs.changes.outputs.shell == 'true'
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,9 +42,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
-      - run: brew install shellcheck actionlint
       - run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=error
-      - run: actionlint
+      - uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # v1.7.12
 
   ci:
     name: Shell required
