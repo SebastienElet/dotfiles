@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Dates** : 2024-10, 2026-08
-- **Révision** : 2026-11-05
+- **Révision** : 2026-12-07
 - **Commits** : `bef7198`
 
 ## Contexte
@@ -17,7 +17,7 @@ versionnés, exécutés par une CI qui refuse leur désynchronisation.
 
 Committer `home/.config/nvim/lazy-lock.json` : chaque plugin est épinglé à un
 commit précis, et les mises à jour produisent un commit dédié
-(`chore(nvim): update plugins`) généré par le script d'upgrade.
+(`chore(nvim): update plugins`) généré par `make update` sur `main`.
 
 Dependabot propose chaque semaine les mises à jour des dépendances directes du
 projet Bun racine, sauf `agent-skills` suivi depuis Git selon l'ADR-040. Les dépendances npm directes restent
