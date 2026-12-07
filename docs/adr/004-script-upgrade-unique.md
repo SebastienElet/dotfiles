@@ -38,7 +38,10 @@ L'alias Fish `upgrade` appelle `make -C ~/.dotfiles update`.
 L'orchestrateur `tooling/upgrade` est retiré. La cible ne recherche plus la
 dernière LTS de Node et ne lance plus les mises à jour des paquets globaux.
 Les autres dépendances npm du dépôt suivent les versions déclarées et le lockfile.
-Un changement de `lazy-lock.json` reste local, sans commit automatique.
+Si la branche courante est `main` et que `home/.config/nvim/lazy-lock.json` a
+changé après le sync Lazy, la cible committe ce seul fichier
+(`chore(nvim): update plugins`) puis le pousse vers `origin`, selon
+l'[ADR-008](008-lockfile-plugins-versionne.md).
 
 ## Conséquences
 

@@ -49,3 +49,8 @@ update:
 	if command -v nvim >/dev/null 2>&1; then \
 		nvim --headless "+Lazy! sync" "+Lazy load mason.nvim" +qa; \
 	fi
+	if [ "$$(git branch --show-current)" = main ] && \
+		[ -n "$$(git status --porcelain -- home/.config/nvim/lazy-lock.json)" ]; then \
+		git commit -m 'chore(nvim): update plugins' -- home/.config/nvim/lazy-lock.json; \
+		git push; \
+	fi
