@@ -44,6 +44,18 @@ Keep unrelated inconsistencies out of scope. Follow `USER.md` for validation and
   need back in one line — a path, a count, a verdict? Then delegate. Otherwise it stays here.
 - Keep the main thread for orchestration and decisions.
 
+## Long-running tasks
+
+- **A status question mid-work does not end the task.** Answer in one or two lines, then
+  continue the current unit in the same turn.
+- **Slice reversible work yourself** and record the decision in the ledger. Stop to ask only for
+  an irreversible action or one outside your mandate.
+- **If a worktree ledger exists** (for example `.agent/ledger.md`, untracked), read it at the
+  start of each turn and update it after each unit: completion predicate, done, in-progress and
+  upcoming units, decisions, latest commit.
+- **Declare the task finished only when** its verifiable completion predicate is true (for
+  example required CI green on the latest pushed commit), never on an impression or on elapsed time.
+
 ## Web Fetching
 
 Use the Agent-Reach skill for web reading. If it is unavailable or cannot retrieve the requested
