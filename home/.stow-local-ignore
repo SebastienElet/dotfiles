@@ -1,4 +1,3 @@
-^/moon\.yml$
 ^/tmux-plugins\.lock$
 ^/\.config/fish/tests$
 ^/\.config/fish/fish_variables$

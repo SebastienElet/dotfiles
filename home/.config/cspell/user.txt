@@ -60,6 +60,7 @@ relecture
 renameat
 renamex
 resumability
+restow
 rustc
 rustup
 référence

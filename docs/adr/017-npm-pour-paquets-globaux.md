@@ -29,7 +29,8 @@ le lockfile. Cette cible ne lance plus de mise à jour des paquets globaux.
   le `PATH`, ainsi que le comportement de réinstallation, avant de retirer l'ancien chemin.
 - Les paquets non migrés continuent d'utiliser leurs mécanismes existants ; aucun nettoyage global
   n'est implicite.
-- Les mutations globales Bun sont sérialisées par le mutex Moon `bun-global`.
+- Les mutations globales Bun passent par `make install` / `make update` ; il n'y a plus de graphe
+  d'orchestration parallèle.
 
 ## Alternatives écartées
 

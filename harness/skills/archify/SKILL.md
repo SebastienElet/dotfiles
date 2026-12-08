@@ -29,7 +29,7 @@ This companion changes upstream's storage and runtime defaults to match the loca
    `../../../node_modules/archify-upstream/archify/` is the upstream root. Read its
    `SKILL.md` and the authoring references
    for the requested diagram type. Resolve upstream examples and resources from that root.
-   If the distribution is missing, run `moon run repository:dependencies` in the canonical
+   If the distribution is missing, run `bun install --frozen-lockfile` in the canonical
    dotfiles checkout; do not install a second copy or fetch floating sources.
 2. Follow `visual-explanation` for source evidence, temporary artifacts and browser inspection.
    Allocate a fresh private temporary directory, create the candidate exclusively there, and
@@ -56,7 +56,7 @@ This companion changes upstream's storage and runtime defaults to match the loca
 
 ## Constraints
 
-- Use Bun only, the pinned distribution and the existing Moon deployment; add no global installer.
+- Use Bun only, the pinned distribution and Stow-deployed companion links; add no global installer.
 - Preserve the upstream `LICENSE` and `THIRD_PARTY_NOTICES.md` in that root,
   and bundled font and vendor licenses. Brand marks retain their own terms.
 - Never modify global instructions, enable proactive modes, publish artifacts or overwrite

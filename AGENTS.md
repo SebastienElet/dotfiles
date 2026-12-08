@@ -1,8 +1,14 @@
 # Dotfiles Agent Instructions
 
-This file is the canonical repository instruction source and takes precedence over agent adapters.
+This file is the canonical **repository** instruction source (layout, Makefile, CI target) and takes
+precedence over agent adapters. Global persona and cross-project rules live in
+[`harness/AGENTS.md`](harness/AGENTS.md) and are Stow-deployed to agent homes — edit that file for
+user-global guidance, not this one.
+
 Follow the target in [ADR-001](docs/adr/001-makefile-installateur.md): Low Tech, Low Complexity,
-Low Human, Low Cost. Migration follows in separate PRs.
+Low Human, Low Cost. Migration follows in separate PRs. Multi-workflow CI and retained Fish/lint
+gates are still present; the single Ubuntu shellcheck/gitleaks workflow under one minute remains
+the [ADR-023](docs/adr/023-ci-lint-et-installation.md) target.
 
 - Keep only `Makefile`, `Brewfile` and `Brewfile.optional` without version pins, configurations under `home/`,
   minimal `install.sh`, `README`, `package.json` and `bun.lock` for npm dependencies at exact versions,

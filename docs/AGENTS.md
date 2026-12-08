@@ -1,7 +1,8 @@
 # Docs Agent Instructions
 
 Scoped to `docs/`. The repository-wide rules in the root `AGENTS.md` still apply; this file only
-narrows the documentation language.
+narrows the documentation language. User-global agent persona rules are in `harness/AGENTS.md`,
+not here.
 
 ## Language
 
