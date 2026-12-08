@@ -19,12 +19,12 @@ installation. The Makefile owns installation and upgrade through three targets: 
 
 ## Skill deployment
 
-| Kind                                                      | Edit here                                                        | Deployed by                                                                                                               |
-| --------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Kind                                                      | Edit here                                                        | Deployed by                                                                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Generic user skills                                       | [agent-skills](https://github.com/SebastienElet/agent-skills)    | `make install` Stow `--restow` via `harness/stow/npm-skills` into Claude/Cursor/Agents/Gemini skills dirs |
 | handoff / proof-integrity-review                          | their packages (exact versions in `package.json`)                | same Stow packages dir; `make update` does **not** bump them                                              |
-| Local user skills (archify, herdr, design-taste-frontend) | `harness/skills/` or generated `harness/generated/skills/herdr/` | Stow via versioned links under `home/`                                                                                    |
-| Repository project skills                                 | `.agents/skills/`                                                | checkout discovery only (not Stow to `$HOME`)                                                                             |
+| Local user skills (archify, herdr, design-taste-frontend) | `harness/skills/` or generated `harness/generated/skills/herdr/` | Stow via versioned links under `home/`                                                                    |
+| Repository project skills                                 | `.agents/skills/`                                                | checkout discovery only (not Stow to `$HOME`)                                                             |
 
 ## Usage
 
