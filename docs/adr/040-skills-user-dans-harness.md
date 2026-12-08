@@ -7,16 +7,18 @@
 - **Révision** : 2026-11-05 — consommation du dépôt Git pour les skills génériques.
 - **Révision** : 2026-12-07 — retrait du manifeste Arnes et déploiement direct de la collection par Stow (#851).
 - **Révision** : 2026-12-07 — déploiement Stow de `handoff` et `proof-integrity-review` depuis leurs paquets.
+- **Révision** : 2026-12-08 — projection Antigravity vers `~/.gemini/config/skills`.
 
 ## Contexte
 
 Les skills personnelles installées dans les répertoires utilisateur de Claude,
-Cursor et Codex avaient leur source dans `.agents/skills/`. Elles étaient donc
-aussi découvertes comme skills projet dans ce dépôt. La
+Cursor, Codex et Antigravity avaient leur source dans `.agents/skills/`. Elles
+étaient donc aussi découvertes comme skills projet dans ce dépôt. La
 [documentation officielle Codex](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 précise que les emplacements dépôt et utilisateur sont chargés séparément et
 que deux skills portant le même nom ne sont pas fusionnées : les deux
-occurrences peuvent apparaître.
+occurrences peuvent apparaître. Antigravity lit les skills user dans
+[`~/.gemini/config/skills/`](https://antigravity.google/docs/customization-discovery/).
 
 L'ADR-028 reste pertinente pour les skills dont la portée est le dépôt, tandis
 que l'ADR-038 place les capacités partagées du harnais sous `harness/`.
@@ -34,14 +36,14 @@ Séparer les sources par portée :
   `herdr-issue-worktree` est retiré avec le lanceur inutilisé selon la décision #554 ;
 - `.agents/skills/` contient uniquement les skills propres au dépôt ;
 - le répertoire `skills/` du paquet `agent-skills` est l’inventaire des skills génériques.
-  `make install` le transmet directement à Stow pour les répertoires user de Claude, Cursor
-  et Codex, avec `--restow` pour réconcilier les liens après une mise à jour ;
+  `make install` le transmet directement à Stow pour les répertoires user de Claude, Cursor,
+  Codex et Antigravity, avec `--restow` pour réconcilier les liens après une mise à jour ;
 - les répertoires `skills/` de `@sebastienelet/agent-handoff` et
   `@sebastienelet/proof-integrity-review` sont transmis de la même façon ; leurs sources ne
   restent pas dans `harness/skills/` ;
 - seuls les liens vers les sources particulières — `archify`, `herdr` et
   `design-taste-frontend` — restent versionnés sous `home/.claude/skills/`,
-  `home/.cursor/skills/` et `home/.agents/skills/` ;
+  `home/.cursor/skills/`, `home/.agents/skills/` et `home/.gemini/config/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
