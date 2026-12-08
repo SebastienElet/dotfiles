@@ -5,6 +5,7 @@
 - **Révision** : 2026-09-16
 - **Révision des instructions globales** : 2026-12-04 — source unique et liens Stow (#774)
 - **Révision** : 2026-12-07 — réduction de `tooling/` aux deux scripts conservés, décision de Sébastien.
+- **Révision** : 2026-12-08 — ajout de `check-stale-patterns.ts` (scan anti-rot).
 
 ## Contexte
 
@@ -18,8 +19,8 @@ leur décision fonctionnelle reste valable, mais cette localisation est
 remplacée ici.
 
 L'[ADR-041](041-frontiere-automatisation-typescript-rust.md) externalise les outils
-nécessaires. Deux scripts restent dans ce dépôt pour la génération de la skill
-Herdr et le contrôle des sources flottantes.
+nécessaires. Trois scripts restent dans ce dépôt : génération de la skill Herdr,
+contrôle des sources flottantes, et scan anti-rot des patterns obsolètes.
 
 ## Décision
 
@@ -29,8 +30,9 @@ Adopter trois frontières :
    reproduit leur chemin relatif de destination ;
 2. `harness/` contient les instructions et capacités partagées entre les
    agents, dont le fichier global unique `AGENTS.md` ;
-3. `tooling/` ne conserve que `generate-herdr-skill.ts`, appelé par le `Makefile`,
-   et `check-floating-sources.ts`, appelé par `.github/workflows/check-text.yml`.
+3. `tooling/` ne conserve que `generate-herdr-skill.ts` (Makefile),
+   `check-floating-sources.ts` (`.github/workflows/check-text.yml`), et
+   `check-stale-patterns.ts` (`.github/workflows/check-harness.yml`).
 
 La révision du 4 décembre 2026 regroupe les anciens `SOUL.md`, `USER.md` et
 `visual-presentation.md` dans `harness/AGENTS.md`. La source reste sous
@@ -66,8 +68,11 @@ n'est ajouté aux chemins sources.
 - Les chemins de découverte imposés restent des exceptions visibles à la
   racine plutôt que des copies sous `harness/`.
 - Les outils externalisés évoluent et sont vérifiés dans leurs propres dépôts.
-- Les deux scripts conservés s'exécutent avec Bun et Zod, sans chaîne locale
+- Les scripts conservés s'exécutent avec Bun et Zod, sans chaîne locale
   de lint, formatage ou vérification des types TypeScript.
+- **Révision 2026-12-08** : `check-stale-patterns.ts` interdit les références
+  opérationnelles à Moon et aux chemins `USER.md`/`SOUL.md` hors sections
+  historiques de `harness/AGENTS.md`.
 
 ## Alternatives écartées
 
