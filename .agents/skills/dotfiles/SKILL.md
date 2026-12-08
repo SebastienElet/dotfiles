@@ -2,8 +2,9 @@
 name: dotfiles
 description: >
   Apply this repository's conventions for configuration, symlinks, platform differences, and tool
-  installation. Use when editing Moon tasks or any file managed from here. Make sure to use it
-  whenever a change lands in this repository, even if the request names a single application.
+  installation. Use when editing Makefile, Brewfile, Stow home/, or any file managed from here. Make
+  sure to use it whenever a change lands in this repository, even if the request names a single
+  application.
 metadata:
   category: ops
 ---
@@ -13,8 +14,17 @@ metadata:
 ## Overview
 
 Apply this repository's conventions when changing managed configuration, symlinks, or tool
-installation. Moon owns installation and development tasks for the minimal and
-optional profiles.
+installation. The Makefile owns installation and upgrade through three targets: `install`,
+`optional`, and `update`. GNU Stow deploys `home/` and refuses conflicts.
+
+## Skill deployment
+
+| Kind                                                      | Edit here                                                        | Deployed by                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Generic user skills                                       | [agent-skills](https://github.com/SebastienElet/agent-skills)    | `make install` Stow `--restow` into `~/.claude/skills`, `~/.cursor/skills`, `~/.agents/skills` |
+| handoff / proof-integrity-review                          | their packages (exact versions in `package.json`)                | same Stow `--restow` loop; `make update` does **not** bump them                                |
+| Local user skills (archify, herdr, design-taste-frontend) | `harness/skills/` or generated `harness/generated/skills/herdr/` | Stow via versioned links under `home/`                                                         |
+| Repository project skills                                 | `.agents/skills/`                                                | checkout discovery only (not Stow to `$HOME`)                                                  |
 
 ## Usage
 
@@ -23,54 +33,50 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
 
 ## Steps
 
-1. Inspect the relevant ADRs, Moon task and dependencies, and both the
-   source and destination of every affected deployment.
-2. Put a migrated installation directly in Moon, with its actual prerequisites. Use the existing
-   task group or owning project; never call Make from a migrated Moon task.
-3. Keep sources under the existing home, harness or tooling boundary and add their deployment to
-   the owning Moon project. Preserve the source-to-destination symlink pattern and the explicit
-   assembled or copied artifacts described by the ADRs.
-4. Preserve correct destinations silently and reject divergent links or files without overwriting
-   them. Keep behavior specific to Fisher, Git and assembled instructions within its existing
-   tested utility; do not extend it into a general repair mechanism.
-5. Keep installation of the workstation macOS-only and preserve the existing portable checks.
-   Homebrew mutations share the homebrew mutex; tests must not assume a runtime exists merely
-   because one CI runner currently provides it.
-6. In a worktree, inspect the task and its action graph before execution. Execute only deployment
-   tasks proven to mutate fixture-local links or configuration, without their global installation
-   dependencies; the macOS CI smoke exercises the full minimal installation graph.
-   Persistent deployments use the canonical checkout at `~/.dotfiles`. For exceptional validation,
-   prefer isolated destinations. If a user link must temporarily use the worktree, record its
+1. Inspect the relevant ADRs, the Makefile targets, and both the source and destination of every
+   affected deployment.
+2. Put package installs in `Brewfile` or `Brewfile.optional`. Put Bun dependencies in `package.json`
+   with exact versions (except `@sebastienelet/agent-skills`, refreshed by `make update`). Never
+   introduce a second install graph beside the Makefile.
+3. Keep sources under the existing `home/`, `harness/`, or `tooling/` boundary (ADR-038). Stow
+   deploys `home/` with `--no-folding` and refuses divergent destinations without overwriting them.
+4. Preserve correct destinations silently and reject divergent links or files. Do not extend Fisher,
+   Git, or instruction assembly helpers into a general repair mechanism.
+5. Keep workstation installation macOS-only (`install.sh`, Homebrew). Portable checks may run on
+   Linux CI; do not assume a runtime exists merely because one runner provides it.
+6. Persistent deployments use the canonical checkout at `~/.dotfiles`. For exceptional validation,
+   prefer isolated destinations. If a user link must temporarily use a worktree, record its
    destination and canonical replacement source, and lock the worktree with
    `git worktree lock --reason 'temporary deployment source' /absolute/worktree/path` before
    deploying. Keep it locked until the change is integrated into the canonical checkout, explicitly
    redirect the affected links there, verify their resolved targets, then unlock it. Herdr cleanup
-   does not discover or repair deployed links. The plugin protects ignored files outside disposable
-   directories. Other Git cleanup can still remove ignored files.
-7. Validate declarative changes with Moon's native configuration and action graph, then run the
-   relevant behavioral oracle. Do not add tests that parse task declarations or copy inventories.
+   does not discover or repair deployed links.
+7. Validate declarative changes with the tool's native check (for example `brew bundle check`,
+   Stow dry-run behavior, or a behavioral Fish oracle). Do not add tests that parse declarations or
+   copy inventories. Validation of a full install remains a successful `make` on Sébastien's Mac
+   (ADR-023 / ADR-041).
 8. Before adding or updating documentation, apply the repository's `docs/README.md` policy and
    shared guide template. Return one-off findings in the conversation or PR.
 
 ## Gotchas
 
-- **Running a global package manager directly** — bypasses reproducible setup; put its command
-  in the canonical Moon task or the remaining profile declaration.
+- **Running a global package manager directly** — bypasses reproducible setup; put its command in
+  the Makefile or Brewfile.
 - **Treating isolated HOME as an install sandbox** — Homebrew and application installers can
-  mutate global state; exclude those dependencies from fixture execution and use the CI runner
-  for the full profile.
-- **Leaving a formula in two places** — a Brewfile and a standalone task become competing
-  installation declarations; remove the migrated entry and preserve the native package probe.
-- **Linking inside an existing directory** — changes an unexpected destination; use the deployment
-  helper's collision refusal and inspect any divergent state before a separate reconstruction.
-- **Restoring a Make prerequisite** — recreates the second graph; update the
-  Moon dependency directly.
+  mutate global state; exclude those dependencies from fixture execution.
+- **Leaving a formula in two places** — a Brewfile entry and a duplicate install step compete;
+  keep a single declaration.
+- **Linking inside an existing directory** — changes an unexpected destination; rely on Stow
+  conflict refusal and inspect divergent state before a separate reconstruction.
+- **Reintroducing Moon or a second task graph** — the install entrypoint is Make only (ADR-001).
 
 ## Constraints
 
 - Write documentation in English except under docs/, whose instructions require French.
-- Never run a global package-manager installation outside the repository's declared task.
+- Never run a global package-manager installation outside the repository's declared Makefile or
+  Brewfile path.
 - Never delete or overwrite a divergent symlink destination as an implicit installation repair.
-- Never run a task with global installation side effects from a worktree or fixture HOME.
+- Never run installation with global side effects from a worktree or fixture HOME.
 - Preserve macOS installation boundaries and every existing Linux check affected by the change.
 - Keep package inventories canonical and use native oracles instead of declaration mirror tests.
+- Do not create `moon.yml`, call `moon`, or document Moon as the install owner.

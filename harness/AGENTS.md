@@ -4,6 +4,9 @@ alwaysApply: true
 ---
 # Global AI Instructions
 
+This file is the canonical **user-global** instruction source (persona, verification, workflow).
+It is Stow-deployed to agent homes. Repository layout and Makefile rules for the dotfiles checkout
+live in the repository root [`AGENTS.md`](../AGENTS.md) — edit that file for repo-only guidance.
 
 ## Critical Analysis (ALWAYS)
 
