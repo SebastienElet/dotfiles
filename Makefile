@@ -7,7 +7,7 @@ install:
 	if command -v herdr >/dev/null 2>&1; then bun --config=/dev/null --no-env-file --no-install tooling/generate-herdr-skill.ts .; fi
 	stow --dir=. --target="$(HOME)" --no-folding home
 	set -e; \
-	for skills_directory in "$(HOME)/.claude/skills" "$(HOME)/.cursor/skills" "$(HOME)/.agents/skills"; do \
+	for skills_directory in "$(HOME)/.claude/skills" "$(HOME)/.cursor/skills" "$(HOME)/.agents/skills" "$(HOME)/.gemini/config/skills"; do \
 		mkdir -p "$$skills_directory"; \
 		for package in \
 			node_modules/@sebastienelet/agent-skills \
