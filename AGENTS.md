@@ -23,6 +23,5 @@ the [ADR-023](docs/adr/023-ci-lint-et-installation.md) target.
 - Target about 1,500 lines outside `home/`, excluding generated lockfiles; CI enforcement comes later.
 - Change an ADR only when its decision changes; update the existing ADR instead of creating a replacement.
 - Write commit messages and PR titles in English as Conventional Commits (`type(scope): summary`); PR descriptions may stay in French.
-- Before push, run `bun --config=/dev/null --no-env-file tooling/check-floating-sources.ts` and
-  `bun --config=/dev/null --no-env-file tooling/check-stale-patterns.ts` when touching install
-  paths, workflows, package manifests, or agent instructions.
+- Before push, run `bun --config=/dev/null --no-env-file tooling/check-floating-sources.ts` when
+  touching install paths, workflows, or package manifests.

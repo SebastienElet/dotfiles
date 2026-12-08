@@ -102,5 +102,5 @@ Placement follows [ADR-038](docs/adr/038-frontieres-home-harness-tooling.md).
 
 - `home/` mirrors the destination-relative paths of files deployed under `$HOME`.
 - `harness/` contains instructions and capabilities shared across agent harnesses.
-- `tooling/` contains the Herdr skill generator, the floating-source checker, and the stale-pattern scanner.
+- `tooling/` contains only the Herdr skill generator and the floating-source checker.
 - Tool-mandated integration paths and repository entry points remain at the root.
