@@ -22,13 +22,11 @@ Les dépendances Bun du dépôt sont requises.
 node_modules/.bin/agent-experiments validate-evals --repository harness
 node_modules/.bin/agent-experiments validate-evidence --repository harness
 test "$(wc -c < harness/AGENTS.md)" -le 24000
-bun --config=/dev/null --no-env-file tooling/check-floating-sources.ts
 ```
 
-Ces commandes valident les evals, l'evidence, le plafond des instructions et les
-sources flottantes sans installer ni déployer de configuration. Le workflow
-`.github/workflows/check-text.yml` les exécute sur chaque PR (avec un `git grep`
-anti-Moon), sans script supplémentaire sous `tooling/`.
+Ces commandes valident les evals, l'evidence et le plafond des instructions sans
+installer ni déployer de configuration. Sur chaque PR, `.github/workflows/check-text.yml`
+les exécute aussi, avec le scan des sources flottantes et un `git grep` anti-Moon.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser
 un Codex CLI compatible avec les options d'isolation du runner, une authentification
