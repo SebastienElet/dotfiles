@@ -5,7 +5,7 @@
 - **Révision** : 2026-09-16
 - **Révision des instructions globales** : 2026-12-04 — source unique et liens Stow (#774)
 - **Révision** : 2026-12-07 — réduction de `tooling/` aux deux scripts conservés, décision de Sébastien.
-- **Révision** : 2026-12-08 — contrats harnais (taille AGENTS, evals, anti-Moon) dans `check-text.yml`, sans script supplémentaire.
+- **Révision** : 2026-12-08 — contrats harnais (taille AGENTS, evals) dans `check-text.yml`, sans script supplémentaire.
 
 ## Contexte
 
@@ -69,9 +69,9 @@ n'est ajouté aux chemins sources.
 - Les outils externalisés évoluent et sont vérifiés dans leurs propres dépôts.
 - Les deux scripts conservés s'exécutent avec Bun et Zod, sans chaîne locale
   de lint, formatage ou vérification des types TypeScript.
-- **Révision 2026-12-08** : le plafond `harness/AGENTS.md`, `validate-evals` /
-  `validate-evidence` et un `git grep` anti-Moon tournent dans
-  `check-text.yml` ; aucun troisième script sous `tooling/`.
+- **Révision 2026-12-08** : le plafond `harness/AGENTS.md` et
+  `validate-evals` / `validate-evidence` tournent dans `check-text.yml` ;
+  aucun troisième script sous `tooling/`.
 
 ## Alternatives écartées
 
@@ -83,5 +83,5 @@ n'est ajouté aux chemins sources.
 - Modularisation du `Makefile` : indépendante du problème de placement.
 - Maintenir les outils et leurs tests dans `tooling/` : alourdit le dépôt de
   configuration et leur distribution.
-- Ajouter `check-stale-patterns.ts` : un script de plus alors que `git grep` dans
-  le workflow existant suffit (refus Sébastien, 2026-12-08).
+- Ajouter `check-stale-patterns.ts` ou un `git grep` anti-Moon en CI : coût sans
+  gain après la réécriture Make/Stow des skills (refus Sébastien, 2026-12-08).

@@ -60,14 +60,6 @@ jobs:
         run: node_modules/.bin/agent-experiments validate-evals --repository harness
       - name: Validate evidence directory
         run: node_modules/.bin/agent-experiments validate-evidence --repository harness
-      - name: Reject operational Moon guidance
-        run: |
-          if git grep -nE 'moon[[:space:]]+run|\.moon/|Moon owns|Moon'\''s[[:space:]]+(home:|task)|mutex[[:space:]]+Moon|[[:space:]]Use[[:space:]]+Moon\b' \
-            -- .agents/skills harness/skills AGENTS.md README.md Makefile package.json \
-            harness/AGENTS.md harness/instructions.md; then
-            echo "operational Moon guidance is forbidden after Make/Stow migration" >&2
-            exit 1
-          fi
 
   ci:
     name: Text required
