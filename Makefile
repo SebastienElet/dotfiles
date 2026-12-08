@@ -31,6 +31,11 @@ update:
 	$(MAKE) install
 	if [ "$$(git branch --show-current)" = main ] && \
 		[ -n "$$(git status --porcelain -- bun.lock)" ]; then \
+		if git status --porcelain | grep -vqE '^.. bun\.lock$$'; then \
+			echo "make update: refusing bun.lock auto-commit while other paths are dirty" >&2; \
+			git status --porcelain >&2; \
+			exit 1; \
+		fi; \
 		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock; \
 		git push; \
 	fi
@@ -51,6 +56,11 @@ update:
 	fi
 	if [ "$$(git branch --show-current)" = main ] && \
 		[ -n "$$(git status --porcelain -- home/.config/nvim/lazy-lock.json)" ]; then \
+		if git status --porcelain | grep -vqE '^.. home/\.config/nvim/lazy-lock\.json$$'; then \
+			echo "make update: refusing lazy-lock auto-commit while other paths are dirty" >&2; \
+			git status --porcelain >&2; \
+			exit 1; \
+		fi; \
 		git commit -m 'chore(nvim): update plugins' -- home/.config/nvim/lazy-lock.json; \
 		git push; \
 	fi

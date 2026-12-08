@@ -75,6 +75,18 @@ jobs:
           mkdir -p "$HOME"
           stow --dir=. --target="$HOME" --no-folding home
           stow --dir=. --target="$HOME" --no-folding home
+      - name: Stow refuses a conflicting file
+        if: needs.changes.outputs.deployment == 'true'
+        env:
+          HOME: ${{ runner.temp }}/dotfiles-stow-conflict
+        run: |
+          mkdir -p "$HOME"
+          echo keep > "$HOME/.psqlrc"
+          if stow --dir=. --target="$HOME" --no-folding home; then
+            echo "stow should have refused the conflict" >&2
+            exit 1
+          fi
+          test "$(cat "$HOME/.psqlrc")" = keep
       - name: Check Fish syntax and formatting
         if: needs.changes.outputs.fish == 'true'
         run: |
