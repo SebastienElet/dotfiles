@@ -54,6 +54,12 @@ jobs:
       - if: needs.changes.outputs.text == 'true'
         run: bun x --no-install prettier --check "**/*.{yml,yaml,md,json}"
       - run: bun --config=/dev/null --no-env-file tooling/check-floating-sources.ts
+      - name: AGENTS.md size limit
+        run: test "$(wc -c < harness/AGENTS.md)" -le 24000
+      - name: Validate eval corpus
+        run: node_modules/.bin/agent-experiments validate-evals --repository harness
+      - name: Validate evidence directory
+        run: node_modules/.bin/agent-experiments validate-evidence --repository harness
 
   ci:
     name: Text required

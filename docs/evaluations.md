@@ -25,7 +25,8 @@ test "$(wc -c < harness/AGENTS.md)" -le 24000
 ```
 
 Ces commandes valident les evals, l'evidence et le plafond des instructions sans
-installer ni déployer de configuration.
+installer ni déployer de configuration. Sur chaque PR, `.github/workflows/check-text.yml`
+les exécute aussi, avec le scan des sources flottantes.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser
 un Codex CLI compatible avec les options d'isolation du runner, une authentification
