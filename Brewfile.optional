@@ -13,7 +13,7 @@ brew "mosh"
 brew "postgresql@16"
 brew "schpet/tap/linear", trusted: true
 brew "vale"
-cask "antigravity"
+cask "antigravity-cli"
 cask "calibre"
 cask "chatgpt"
 cask "claude"
