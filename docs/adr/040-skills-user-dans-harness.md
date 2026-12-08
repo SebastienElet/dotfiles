@@ -8,6 +8,7 @@
 - **Révision** : 2026-12-07 — retrait du manifeste Arnes et déploiement direct de la collection par Stow (#851).
 - **Révision** : 2026-12-07 — déploiement Stow de `handoff` et `proof-integrity-review` depuis leurs paquets.
 - **Révision** : 2026-12-08 — projection Antigravity vers `~/.gemini/config/skills`.
+- **Révision** : 2026-12-08 — `harness/stow/npm-skills` comme répertoire Stow des paquets npm.
 
 ## Contexte
 
@@ -35,12 +36,11 @@ Séparer les sources par portée :
 - `harness/skills/` reste l'emplacement des skills user locales ; le compagnon
   `herdr-issue-worktree` est retiré avec le lanceur inutilisé selon la décision #554 ;
 - `.agents/skills/` contient uniquement les skills propres au dépôt ;
-- le répertoire `skills/` du paquet `agent-skills` est l’inventaire des skills génériques.
-  `make install` le transmet directement à Stow pour les répertoires user de Claude, Cursor,
-  Codex et Antigravity, avec `--restow` pour réconcilier les liens après une mise à jour ;
-- les répertoires `skills/` de `@sebastienelet/agent-handoff` et
-  `@sebastienelet/proof-integrity-review` sont transmis de la même façon ; leurs sources ne
-  restent pas dans `harness/skills/` ;
+- `harness/stow/npm-skills/` regroupe en paquets Stow (liens vers les `skills/` des paquets Bun)
+  `agent-skills`, `agent-handoff` et `proof-integrity-review` ; `make install` fait un
+  `--restow` de ces trois paquets vers chaque répertoire user (Claude, Cursor, Agents,
+  Antigravity) ;
+- les sources restent dans les paquets npm ; elles ne restent pas dans `harness/skills/` ;
 - seuls les liens vers les sources particulières — `archify`, `herdr` et
   `design-taste-frontend` — restent versionnés sous `home/.claude/skills/`,
   `home/.cursor/skills/`, `home/.agents/skills/` et `home/.gemini/config/skills/` ;
