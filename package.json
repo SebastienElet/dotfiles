@@ -6,13 +6,6 @@
   "volta": {
     "node": "26.13.1"
   },
-  "scripts": {
-    "format:typescript": "bun tooling/format-typescript.ts",
-    "format:typescript:check": "bun tooling/format-typescript.ts --check",
-    "lint": "bun tooling/lint-typescript.ts",
-    "test": "bun --config=/dev/null --no-env-file test --timeout 15000",
-    "typecheck": "tsc --noEmit"
-  },
   "dependencies": {
     "@sebastienelet/agent-experiments": "0.0.1",
     "@sebastienelet/agent-handoff": "0.0.3",
@@ -25,12 +18,7 @@
   },
   "devDependencies": {
     "@cspell/dict-fr-fr": "2.3.2",
-    "@types/bun": "1.4.5",
     "cspell": "10.7.0",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "oxlint-tsgolint": "7.0.2009",
-    "prettier": "3.10.2",
-    "typescript": "7.0.2"
+    "prettier": "3.10.2"
   }
 }

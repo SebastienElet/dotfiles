@@ -76,17 +76,10 @@ backend; installation does not initialize projects or register an MCP server.
 
 Before format, lint or typecheck, stage every new file in the intended change with
 explicit pathspecs (`git add -- path/to/new-file` after replacing the example path).
-Stop if staging fails. TypeScript lint/format select indexed paths via
-[`tracked-typescript-paths.ts`](tooling/tracked-typescript-paths.ts). Untracked files may
-therefore be absent from these checks; the commands inspect working-tree contents,
-so refresh the index after subsequent edits before committing.
+Stop if staging fails; refresh the index after subsequent edits before committing.
 
 ```bash
 bun install --frozen-lockfile
-bun run lint
-bun run typecheck
-bun run format:typescript:check
-bun run test
 luacheck home/.config/nvim --no-unused-args --no-max-line-length --globals vim
 luacheck home/.config/wezterm/wezterm.lua --no-max-line-length
 actionlint
@@ -109,5 +102,5 @@ Placement follows [ADR-038](docs/adr/038-frontieres-home-harness-tooling.md).
 
 - `home/` mirrors the destination-relative paths of files deployed under `$HOME`.
 - `harness/` contains instructions and capabilities shared across agent harnesses.
-- `tooling/` contains maintained local applications and extensionless kebab-case executables.
+- `tooling/` contains only the Herdr skill generator and the floating-source checker.
 - Tool-mandated integration paths and repository entry points remain at the root.

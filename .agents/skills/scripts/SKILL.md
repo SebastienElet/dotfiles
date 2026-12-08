@@ -45,15 +45,17 @@ $scripts decide whether this shell helper belongs in TypeScript or Rust
    first rather than adding another branch or helper.
 6. Test the production artifact through its real entry point. Never define a second implementation
    inside a test, and never claim a smoke test proves behavior that exists only in instructions.
-7. For TypeScript, keep production code and `bun:test` tests in normal modules. Pin Bun and
+7. In an external tool's repository, keep TypeScript production code and `bun:test` tests in normal modules. Pin Bun and
    TypeScript 7, commit the lockfile, run `bun test`, and gate `tsc --noEmit` in CI; Bun's runtime
    execution is not evidence that type-checking passed.
 8. Parse every external or structured input once at the TypeScript boundary with a Zod schema,
    derive the trusted type from that schema, and fail closed with the validation error.
 9. Keep non-trivial fakes, parsers, fixtures, and assertions outside Shell. Do not embed TypeScript,
    Python, Ruby, or another implementation language inside a Shell heredoc.
-10. For a permitted Bash wrapper, use `#!/usr/bin/env bash`, a descriptive extensionless kebab-case
-    name under `tooling/`, meaningful non-zero exits, and commands portable to macOS and Linux.
+10. For a permitted Bash wrapper in its owning repository, use `#!/usr/bin/env bash`, a descriptive
+    extensionless kebab-case name, meaningful non-zero exits, and commands portable to macOS and Linux.
+    Dotfiles `tooling/` keeps only `generate-herdr-skill.ts` and `check-floating-sources.ts`; other
+    necessary tools belong in their own repositories under ADR-041.
 11. Preserve the executable bit, run `bash -n` and ShellCheck on the exact file, and exercise the
     wrapper on every platform whose behavior it can change.
 12. For destructive behavior, default to inspection or dry-run and refuse unsafe paths.
@@ -89,7 +91,7 @@ $scripts decide whether this shell helper belongs in TypeScript or Rust
   embed another implementation language in Shell.
 - Use Bun and TypeScript as the default for small repository-owned utilities that exceed the Shell
   boundary; require Rust only when its delivery or correctness properties are material.
-- Test repository-owned TypeScript behavior with `bun test` and typecheck TypeScript with the
+- In the owning tool repository, test TypeScript behavior with `bun test` and typecheck TypeScript with the
   pinned TypeScript 7 `tsc --noEmit` gate in CI. Never create utilities or tests solely to verify
   declarative file contents; exercise their behavior in use.
 - Every external or structured TypeScript input must be validated with Zod at its boundary; do not

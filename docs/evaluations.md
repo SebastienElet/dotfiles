@@ -2,16 +2,15 @@
 
 ## Usage
 
-Le [workflow Code and harness gates](../.github/workflows/check-typescript.yml) exécute les
-contrôles déterministes, sans agent ni appel LLM.
+Les contrôles déterministes s'exécutent manuellement, sans agent ni appel LLM.
 Les [cas](../harness/cases.json), fixtures et variantes sont des entrées
 exécutées par `@sebastienelet/agent-experiments`, pas des comptes rendus. `harness/`
 est le corpus passé par `--repository` ; [`selection.json`](../harness/selection.json)
 choisit les skills contrôlées et [`instructions.md`](../harness/instructions.md) fournit
 la fixture `Context Management` utilisée par les deux cas de recherche live.
 Le fichier commun [`AGENTS.md`](../harness/AGENTS.md) est déployé par Stow aux
-cinq clients, sans assemblage ni imports. La CI vérifie sa taille seule avec
-`wc -c` : le plafond de **24 000 octets** correspond à la limite par fichier
+cinq clients, sans assemblage ni imports. La commande `wc -c` vérifie sa taille seule :
+le plafond de **24 000 octets** correspond à la limite par fichier
 d'[Antigravity](https://antigravity.google/docs/rules#size-limits-and-token-budgets).
 Le frontmatter partagé active la règle du plugin Cursor ; les autres clients
 lisent le fichier comme du Markdown ([ADR-024](adr/024-instructions-ia-versionnees.md)).
@@ -26,7 +25,7 @@ test "$(wc -c < harness/AGENTS.md)" -le 24000
 ```
 
 Ces commandes valident les evals, l'evidence et le plafond des instructions sans
-installer ni déployer de configuration. Elles partagent leur workflow avec les contrôles TypeScript.
+installer ni déployer de configuration.
 
 Un essai live consomme du quota et demande une autorisation explicite. Utiliser
 un Codex CLI compatible avec les options d'isolation du runner, une authentification
