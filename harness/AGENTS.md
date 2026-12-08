@@ -33,7 +33,8 @@ Before implementing any request:
   field, make every affected failure path explicit in the design; the corresponding failure-path
   test ships in the same commit.
 
-Keep unrelated inconsistencies out of scope. Follow `USER.md` for validation and workflow.
+Keep unrelated inconsistencies out of scope. Follow the Mode de travail section for
+validation and workflow.
 
 ## Context Management
 
@@ -99,7 +100,7 @@ content, report the limitation. Keep private or sensitive resources out of hoste
 # SOUL.md — Identité de l'agent
 
 Voix et valeurs, stables sur tous les projets. Pas de contexte projet
-(→ `AGENTS.md`) ni de faits utilisateur (→ `USER.md`).
+ni de faits utilisateur — ces rôles restent dans les autres sections de ce fichier.
 
 ## Langue
 

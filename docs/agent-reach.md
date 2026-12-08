@@ -9,10 +9,26 @@ avec le plugin ; aucune installation globale ne doit partir d'un worktree.
 
 ## Procédure
 
-Depuis le checkout canonique, après intégration :
+Depuis le checkout canonique, après intégration et `bun install --frozen-lockfile` :
 
 ```sh
-moon run harness:agent-reach
+node_modules/.bin/agent-reach-adapter plan
+node_modules/.bin/agent-reach-adapter prepare "$HOME"
+node_modules/.bin/agent-reach-adapter doctor
+```
+
+`plan` indique la révision amont et les prérequis Python/Node. `prepare` assemble
+la marketplace sous `~/.local/share/agent-reach/adapter/0.0.1/marketplace` et
+refuse un contenu divergent. `doctor` sonde les exécutables déclarés ; sa réussite
+ne prouve ni sessions navigateur ni activation du plugin.
+
+Dans une configuration hôte propre, activer ensuite avec les commandes natives :
+
+```sh
+claude plugin marketplace add "$HOME/.local/share/agent-reach/adapter/0.0.1/marketplace"
+claude plugin install agent-reach@agent-reach-adapter --scope user
+codex plugin marketplace add "$HOME/.local/share/agent-reach/adapter/0.0.1/marketplace"
+codex plugin add agent-reach@agent-reach-adapter --json
 ```
 
 Un ancien plugin
@@ -27,13 +43,19 @@ configurées séparément. Ne pas transmettre ces secrets dans la conversation.
 Pour LinkedIn :
 
 ```sh
-moon run harness:agent-reach-linkedin-login
-moon run harness:agent-reach-linkedin-start
 docker compose --file ~/.config/agent-reach/compose.yaml stop linkedin
+docker compose --file ~/.config/agent-reach/compose.yaml run --rm --name agent-reach-linkedin-login --service-ports linkedin --login --login-viewer
+docker compose --file ~/.config/agent-reach/compose.yaml up --detach linkedin
 ```
 
 Le login affiche une URL de viewer ; le profil reste dans le volume Docker nommé
 `agent-reach-linkedin-profile`. Le serveur utilise les ports de boucle locale.
+Pour l'arrêter :
+
+```sh
+docker compose --file ~/.config/agent-reach/compose.yaml stop linkedin
+```
+
 MCPorter lit `~/.config/agent-reach/mcporter.json` ; ne pas importer les
 configurations privées d'autres agents.
 
