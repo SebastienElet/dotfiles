@@ -30,7 +30,6 @@ Stow refuses to overwrite conflicting files in your home directory. On `main`,
 
 - [`home/`](home/) mirrors the paths that Stow links into your home directory.
 - [`harness/`](harness/) holds shared agent instructions and skills.
-- [`tooling/`](tooling/) holds two helpers for generating the Herdr skill and checking floating sources.
 
 The [Makefile](Makefile) is the entry point for installation and updates.
 See the [architecture decision records](docs/adr/README.md) for the

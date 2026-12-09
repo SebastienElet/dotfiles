@@ -79,7 +79,7 @@ ici sont les dates d'auteur.
 | [035](035-agents-md-elague-par-mesure.md)              | `AGENTS.md` limité aux conventions utiles et mesurées            | 2026-08 |
 | [036](036-regles-ia-admises-par-ablation.md)           | Règles d'instructions IA admises par ablation marginale          | 2026-08 |
 | [037](037-commentaire-absent-par-defaut.md)            | Commentaire absent par défaut, comptabilisé dans le compte rendu | 2026-08 |
-| [038](038-frontieres-home-harness-tooling.md)          | Frontières `home/`, `harness/` et `tooling/`                     | 2026-08 |
+| [038](038-frontieres-home-harness-tooling.md)          | Frontières `home/` et `harness/`                                 | 2026-08 |
 | [040](040-skills-user-dans-harness.md)                 | Sources et projections des skills user                           | 2026-08 |
 | [041](041-frontiere-automatisation-typescript-rust.md) | Installation et configuration sans tests, outils externalisés    | 2026-08 |
 | [043](043-telemetrie-arnes-minimale-et-bornee.md)      | Retrait d’Arnes et maintien de la mesure indépendante            | 2026-09 |
