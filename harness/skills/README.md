@@ -14,3 +14,9 @@ This directory is the canonical source for user-scoped agent skills.
 | Skill     | Description                                      |
 | --------- | ------------------------------------------------ |
 | `archify` | Generate interactive HTML diagrams with Archify. |
+
+## Ops
+
+| Skill   | Description                                              |
+| ------- | -------------------------------------------------------- |
+| `herdr` | Control Herdr, a terminal multiplexer for coding agents. |

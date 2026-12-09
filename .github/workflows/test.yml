@@ -43,7 +43,6 @@ jobs:
               - 'Brewfile'
               - 'package.json'
               - 'bun.lock'
-              - 'tooling/generate-herdr-skill.ts'
               - 'home/**'
 
   platform:
