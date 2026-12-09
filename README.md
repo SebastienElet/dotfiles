@@ -1,106 +1,39 @@
 # Dotfiles
 
-These dotfiles support macOS only. Linux, containers, and GitHub Codespaces are unsupported.
+A macOS development setup with Fish and Starship in WezTerm, Neovim with LazyVim,
+and Catppuccin themes in WezTerm and Neovim. It includes OrbStack for containers,
+command-line tools such as ripgrep and Lazygit, and shared instructions and skills
+for AI coding agents.
 
-## Install
+## Get started
 
-Homebrew is required.
+On macOS with Homebrew installed, clone the repository into `~/.dotfiles` and run the base install.
 
 ```bash
-cd && \
-  git clone --depth 1 https://github.com/SebastienElet/dotfiles.git .dotfiles && \
-  cd .dotfiles && \
+git clone --depth 1 https://github.com/SebastienElet/dotfiles.git ~/.dotfiles &&
+  cd ~/.dotfiles &&
   make install
 ```
 
-Cloning fails if `~/.dotfiles` already exists and is not empty. For an existing
-checkout, use the manual install below.
+Run the Make targets from `~/.dotfiles`.
 
-## Manual install
+| Command         | What it does                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `make install`  | Installs the packages in [Brewfile](Brewfile) and deploys configuration and agent skills with Stow. |
+| `make optional` | Runs the base install and adds tools and apps from [Brewfile.optional](Brewfile.optional).          |
+| `make update`   | Pulls the latest changes, upgrades installed packages and plugins, and reapplies the configuration. |
 
-```bash
-cd ~/.dotfiles && make install
-```
-
-Install the optional profile with `make optional`.
-
-[Herdr](https://herdr.dev/docs/install/) is optional. Install the agent multiplexer
-with `brew install herdr` on macOS ARM64, using the official Homebrew formula.
-
-Persistent deployments must use the canonical checkout at `~/.dotfiles` as their source.
-For exceptional validation from a worktree, use isolated destinations and invoke only
-Stow with an explicit temporary target; an isolated `HOME` alone
-does not sandbox global installers. If a user link must temporarily target the worktree,
-record its destination and intended canonical source, then run
-`git worktree lock --reason 'temporary deployment source' /absolute/worktree/path`
-before deploying. Keep the lock until the change is integrated into the canonical checkout,
-the affected links are explicitly repointed there, and their resolved targets are verified.
-Only then run `git worktree unlock /absolute/worktree/path` and allow cleanup.
-The plugin does not detect deployed links or copy, repoint, or repair them automatically.
-
-The unused issue launcher and its companion skill have been retired. For an existing installation,
-inspect `herdr plugin list`, then disable and unlink only `dotfiles.issue-worktree` with
-`herdr plugin disable dotfiles.issue-worktree` and `herdr plugin unlink dotfiles.issue-worktree`.
-Remove the `herdr-issue-worktree` skill symlinks under `~/.claude/skills`, `~/.cursor/skills` and
-`~/.agents/skills` only after verifying that they target the retired source. Existing worktrees,
-agent sessions and launcher state are retained; deployment does not perform this removal.
-
-Install [Grok Bot](https://x.ai/bot) independently with
-`brew install --cask grok-bot` (macOS 12 or newer, Apple Silicon
-or Intel), using the official Homebrew `grok-bot` cask.
-
-Install the Node development toolchain independently with `brew install volta && volta install node@$(bun -p "require('./package.json').volta.node") pnpm@12.15.0`.
-
-## AssertLedger
-
-[AssertLedger](https://github.com/hoklims/assertledger) qualifies regression tests against a
-declared fault and neutral control. `make optional` installs it with Cargo on macOS (tag pinned in
-the Makefile). Its executable is `$HOME/.cargo/bin/assertledger`.
-
-Start with
-`"$HOME/.cargo/bin/assertledger" --version` and
-`"$HOME/.cargo/bin/assertledger" doctor /path/to/repository --json`.
-The Git `check` workflow accepts committed dependency-free JavaScript `node:test` regressions;
-Ce workflow ne qualifie pas les suites TypeScript/Bun de ce dépôt. Repository symlinks can
-also cause the static diagnostic to refuse a checkout. Execution requires an explicitly chosen
-backend; installation does not initialize projects or register an MCP server.
-
-## Checks
-
-### Contributing from a worktree
-
-- Add packages to their Brewfile; Bun dependencies belong in `package.json` and `bun.lock`, validated by a frozen install.
-- Change generic skills in [agent-skills](https://github.com/SebastienElet/agent-skills), run its checks, then update the locked Git revision with `bun update @sebastienelet/agent-skills`; repository skills stay in `.agents/skills/`.
-- Change extracted tools in their own repositories ([agent-handoff](https://github.com/SebastienElet/agent-handoff), [agent-experiments](https://github.com/SebastienElet/agent-experiments), [agent-reach-adapter](https://github.com/SebastienElet/agent-reach-adapter), [proof-integrity-review](https://github.com/SebastienElet/proof-integrity-review), [agent-measure](https://github.com/SebastienElet/agent-measure)); run their checks before updating the dotfiles consumer.
-- Resume work with the published `handoff` skill from agent-handoff: it writes a resume prompt; the user or enclosing workflow starts the next session.
-
-Before format, lint or typecheck, stage every new file in the intended change with
-explicit pathspecs (`git add -- path/to/new-file` after replacing the example path).
-Stop if staging fails; refresh the index after subsequent edits before committing.
-
-```bash
-bun install --frozen-lockfile
-luacheck home/.config/nvim --no-unused-args --no-max-line-length --globals vim
-luacheck home/.config/wezterm/wezterm.lua --no-max-line-length
-actionlint
-```
-
-## Architecture decisions
-
-Structural choices — installer, shell, editor, container runtime, agent
-instructions — are recorded as ADRs in [`docs/adr/`](docs/adr/README.md), one
-file per decision, reconstructed from the git history. Only decisions still in
-force are recorded; superseded ones survive as the "Alternatives écartées"
-section of whichever decision replaced them.
-
-Read the relevant ADR before changing one of these choices, and add a new ADR
-when making one.
+Stow refuses to overwrite conflicting files in your home directory. On `main`,
+`make update` can commit and push changes to the agent skills and Neovim lockfiles.
 
 ## Repository layout
 
-Placement follows [ADR-038](docs/adr/038-frontieres-home-harness-tooling.md).
+- [`home/`](home/) mirrors the paths that Stow links into your home directory.
+- [`harness/`](harness/) holds shared agent instructions and skills.
+- [`tooling/`](tooling/) holds two helpers for generating the Herdr skill and checking floating sources.
 
-- `home/` mirrors the destination-relative paths of files deployed under `$HOME`.
-- `harness/` contains instructions and capabilities shared across agent harnesses.
-- `tooling/` contains only the Herdr skill generator and the floating-source checker.
-- Tool-mandated integration paths and repository entry points remain at the root.
+The [Makefile](Makefile) is the entry point for installation and updates.
+See the [architecture decision records](docs/adr/README.md) for the
+[installer design](docs/adr/001-makefile-installateur.md) and
+[repository boundaries](docs/adr/038-frontieres-home-harness-tooling.md).
+The [GitHub Actions workflows](.github/workflows/) define the CI checks.
