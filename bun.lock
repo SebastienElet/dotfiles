@@ -186,7 +186,7 @@
 
     "@sebastienelet/agent-reach-adapter": ["@sebastienelet/agent-reach-adapter@0.0.1", "", { "dependencies": { "zod": "4.6.6" }, "os": "darwin", "cpu": "arm64", "bin": { "agent-reach-adapter": "src/agent-reach.ts" } }, "sha512-U5b54vmOZ4pkPVH7neWNsxcXv61wodcOqDiPTYmv47A1YC9MtnudzOTPKIpQ4d118oQRBryxc9rKYXpr6XDNAQ=="],
 
-    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#68ebaa8", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c", "zod": "4.6.7" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-68ebaa8", "sha512-JELhkImdB1G9ETRXhpWDTeZ5Ohct6g1CK+7SOWrJdrXAX0OBd8g4lifcJvG/g5Zli5vwiipwvttG/dmKCjMbAA=="],
+    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#e6143e9", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c", "zod": "4.6.7" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-e6143e9", "sha512-DqXaMq5ZD4XfhHqXIkKuSinKEOYLjXmcUeF8ARySiVnjMFRiZBbfHqj8VCeYIjA6dXEfeX0L1JR+TGTsLgssgQ=="],
 
     "@sebastienelet/proof-integrity-review": ["@sebastienelet/proof-integrity-review@0.0.1", "", { "optionalDependencies": { "@sebastienelet/proof-integrity-review-darwin-arm64": "0.0.1", "@sebastienelet/proof-integrity-review-linux-x64-gnu": "0.0.1" }, "bin": { "proof-integrity": "bin/proof-integrity.ts" } }, "sha512-7sRwi4fBUgKVWgNV/cCU2SZsHUipV9jY4AQWWtZxl92+9VQ5i8Le8oU9BAMO44gQ6Hb/7k6QfLJd0jAND9EZcw=="],
 
