@@ -28,8 +28,7 @@ Le fichier commence par le frontmatter `description` et `alwaysApply: true`
 requis par les [règles de plugin Cursor](https://cursor.com/docs/plugins/building).
 Les autres lecteurs consomment les instructions comme du Markdown ; ces
 métadonnées ne pilotent pas leur activation. Aucun import n'est nécessaire.
-Le contrôle manuel décrit dans le [guide d'évaluations](../evaluations.md) porte
-uniquement sur la taille du fichier commun, limitée à
+Le contrôle porte uniquement sur la taille du fichier commun, limitée à
 24 000 octets pour éviter la troncature par fichier d'Antigravity. Il ne garantit
 pas le budget total d'une session comprenant des instructions de projet.
 
