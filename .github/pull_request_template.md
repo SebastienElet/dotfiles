@@ -13,5 +13,5 @@
 ## Checklist
 
 - [ ] Changes have been tested locally
-- [ ] Existing documentation remains accurate; any retained guide meets `docs/README.md`
+- [ ] Existing documentation remains accurate
 - [ ] No breaking changes (or documented if necessary)

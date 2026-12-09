@@ -55,8 +55,6 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
    Stow dry-run behavior, or a behavioral Fish oracle). Do not add tests that parse declarations or
    copy inventories. Validation of a full install remains a successful `make` on Sébastien's Mac
    (ADR-023 / ADR-041).
-8. Before adding or updating documentation, apply the repository's `docs/README.md` policy and
-   shared guide template. Return one-off findings in the conversation or PR.
 
 ## Gotchas
 
