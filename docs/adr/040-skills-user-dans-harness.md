@@ -9,6 +9,7 @@
 - **Révision** : 2026-12-07 — déploiement Stow de `handoff` et `proof-integrity-review` depuis leurs paquets.
 - **Révision** : 2026-12-08 — projection Antigravity vers `~/.gemini/config/skills`.
 - **Révision** : 2026-12-08 — `harness/stow/npm-skills` comme répertoire Stow des paquets npm.
+- **Révision** : 2026-12-09 — retrait de la génération de la skill Herdr (#908).
 
 ## Contexte
 
@@ -48,10 +49,11 @@ Séparer les sources par portée :
   ne doit aussi exister dans la collection projet ;
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
 
-`make install` acquiert les paquets Bun avant Stow. Si le binaire `herdr` est disponible,
-`tooling/generate-herdr-skill.ts` régénère sa skill officielle avant le déploiement. Sa source
-reste sous `harness/generated/skills/herdr/`, ignorée par Git. Sans binaire installé, cette étape
-est ignorée et le lien peut rester sans source ; l’installation d’Herdr reste distincte.
+`make install` acquiert les paquets Bun avant Stow. La génération de
+`harness/generated/skills/herdr/SKILL.md` est retirée. Les quatre liens Stow Herdr pointent vers
+`harness/skills/herdr/`. À l’usage, cette skill demande à l’agent de lire la
+[skill embarquée](https://herdr.dev/docs/agent-skill) via `herdr --skill`, qui correspond à la
+version du binaire installé. L’installation de dotfiles peut s’exécuter sans Herdr.
 
 ## Conséquences
 
@@ -64,6 +66,8 @@ est ignorée et le lien peut rester sans source ; l’installation d’Herdr res
   et `bun.lock` suffit ; `make install` restow leurs liens user.
 - Le déplacement d'une skill entre portées migre simultanément sa source, ses
   projections et ses liens déjà installés.
+- Les liens Stow Herdr existants gardent leur point d’entrée sous `home/`. Le fichier généré
+  dans les anciens checkouts peut être supprimé après la mise à jour.
 - Les anciens liens absolus doivent être retirés explicitement avant le premier déploiement.
   Stow conserve les destinations conflictuelles. Les liens relatifs qu’il crée sont ensuite
   réconciliés par `--restow`.

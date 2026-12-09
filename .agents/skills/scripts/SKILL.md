@@ -14,7 +14,7 @@ metadata:
 
 Keep Bash at the process boundary: bootstrap a machine, set environment, and invoke fixed commands
 in a short linear sequence. Use the Makefile for the three install entrypoints, Bun and TypeScript
-for the two retained `tooling/` utilities, and Rust for substantial or system-oriented CLIs in their
+for the remaining `tooling/` utility, and Rust for substantial or system-oriented CLIs in their
 own repositories. Existing complex shell is legacy to reduce, not a pattern for new work.
 
 ## Usage
@@ -54,7 +54,7 @@ $scripts decide whether this shell helper belongs in TypeScript or Rust
    Python, Ruby, or another implementation language inside a Shell heredoc.
 10. For a permitted Bash wrapper in its owning repository, use `#!/usr/bin/env bash`, a descriptive
     extensionless kebab-case name, meaningful non-zero exits, and commands portable to macOS and Linux.
-    Dotfiles `tooling/` keeps only `generate-herdr-skill.ts` and `check-floating-sources.ts`; other
+    Dotfiles `tooling/` keeps only `check-floating-sources.ts`; other
     necessary tools belong in their own repositories under ADR-041.
 11. Preserve the executable bit, run `bash -n` and ShellCheck on the exact file, and exercise the
     wrapper on every platform whose behavior it can change.
