@@ -12,7 +12,6 @@
         "@sebastienelet/agent-skills": "git+https://github.com/SebastienElet/agent-skills.git#main",
         "@sebastienelet/proof-integrity-review": "0.0.1",
         "archify-upstream": "https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz",
-        "zod": "4.6.7",
       },
       "devDependencies": {
         "@cspell/dict-fr-fr": "2.3.2",

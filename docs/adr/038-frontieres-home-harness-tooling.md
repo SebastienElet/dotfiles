@@ -1,4 +1,4 @@
-# ADR-038 — Frontières `home/`, `harness/` et `tooling/`
+# ADR-038 — Frontières `home/` et `harness/`
 
 - **Statut** : accepté
 - **Date** : 2026-08
@@ -6,6 +6,7 @@
 - **Révision des instructions globales** : 2026-12-04 — source unique et liens Stow (#774)
 - **Révision** : 2026-12-07 — réduction de `tooling/` aux deux scripts conservés, décision de Sébastien.
 - **Révision** : 2026-12-08 — contrats harnais (taille AGENTS, evals) dans `check-text.yml`, sans script supplémentaire.
+- **Révision** : 2026-12-09 — retrait de la frontière `tooling/` ([#910](https://github.com/SebastienElet/dotfiles/issues/910)).
 
 ## Contexte
 
@@ -18,20 +19,18 @@ pas les chemins sources. Les ADR-024 et ADR-027 nommaient en revanche `ai/` ;
 leur décision fonctionnelle reste valable, mais cette localisation est
 remplacée ici.
 
-L'[ADR-041](041-frontiere-automatisation-typescript-rust.md) externalise les outils
-nécessaires. Deux scripts restent dans ce dépôt pour la génération de la skill
-Herdr et le contrôle des sources flottantes.
+Le CLI Herdr fournit désormais sa skill et le contrôle des sources flottantes a
+été retiré. Ces changements ont supprimé les deux derniers scripts de `tooling/`.
+([#915](https://github.com/SebastienElet/dotfiles/pull/915), [#917](https://github.com/SebastienElet/dotfiles/pull/917))
 
 ## Décision
 
-Adopter trois frontières :
+Le dépôt organise ses sources selon deux frontières.
 
 1. `home/` contient les artefacts déployés individuellement sous `$HOME` et
-   reproduit leur chemin relatif de destination ;
+   reproduit leur chemin relatif de destination.
 2. `harness/` contient les instructions et capacités partagées entre les
-   agents, dont le fichier global unique `AGENTS.md` ;
-3. `tooling/` ne conserve que `generate-herdr-skill.ts`, appelé par le `Makefile`,
-   et `check-floating-sources.ts`, appelé par `.github/workflows/check-text.yml`.
+   agents, dont le fichier global unique `AGENTS.md`.
 
 La révision du 4 décembre 2026 regroupe les anciens `SOUL.md`, `USER.md` et
 `visual-presentation.md` dans `harness/AGENTS.md`. La source reste sous
@@ -67,11 +66,8 @@ n'est ajouté aux chemins sources.
 - Les chemins de découverte imposés restent des exceptions visibles à la
   racine plutôt que des copies sous `harness/`.
 - Les outils externalisés évoluent et sont vérifiés dans leurs propres dépôts.
-- Les deux scripts conservés s'exécutent avec Bun et Zod, sans chaîne locale
-  de lint, formatage ou vérification des types TypeScript.
-- **Révision 2026-12-08** : le plafond `harness/AGENTS.md` et
-  `validate-evals` / `validate-evidence` tournent dans `check-text.yml` ;
-  aucun troisième script sous `tooling/`.
+- `check-text.yml` contrôle la taille de `harness/AGENTS.md` et appelle les
+  commandes `validate-evals` et `validate-evidence` du paquet `agent-experiments`.
 
 ## Alternatives écartées
 

@@ -38,8 +38,8 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
 2. Put package installs in `Brewfile` or `Brewfile.optional`. Put Bun dependencies in `package.json`
    with exact versions (except `@sebastienelet/agent-skills`, refreshed by `make update`). Never
    introduce a second install graph beside the Makefile.
-3. Keep sources under the existing `home/`, `harness/`, or `tooling/` boundary (ADR-038). Stow
-   deploys `home/` with `--no-folding` and refuses divergent destinations without overwriting them.
+3. Keep deployed configurations under `home/` and shared agent instructions and skills under
+   `harness/` (ADR-038). Stow deploys `home/` with `--no-folding` and refuses conflicting destinations.
 4. Preserve correct destinations silently and reject divergent links or files. Do not extend Fisher,
    Git, or instruction assembly helpers into a general repair mechanism.
 5. Keep workstation installation macOS-only (`install.sh`, Homebrew). Portable checks may run on

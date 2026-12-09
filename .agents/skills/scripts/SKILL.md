@@ -3,7 +3,7 @@ name: scripts
 description: >
   Choose and maintain repository scripting boundaries. Use when adding or editing shell, executable
   helpers, hooks, CI recipes, or script tests. Make sure to use it whenever parsing, validation,
-  fallback, policy, state, or error mapping might be placed in Bash, even outside tooling/.
+  fallback, policy, state, or error mapping might be placed in Bash.
 metadata:
   category: dev
 ---
@@ -12,10 +12,9 @@ metadata:
 
 ## Overview
 
-Keep Bash at the process boundary: bootstrap a machine, set environment, and invoke fixed commands
-in a short linear sequence. Use the Makefile for the three install entrypoints, Bun and TypeScript
-for the remaining `tooling/` utility, and Rust for substantial or system-oriented CLIs in their
-own repositories. Existing complex shell is legacy to reduce, not a pattern for new work.
+Keep Bash at the process boundary for bootstrapping a machine, setting the environment, and invoking
+fixed commands in a short linear sequence. The Makefile provides the installation entry points.
+Necessary tools belong in their own repositories (ADR-041). Reduce complexity when editing legacy Shell.
 
 ## Usage
 
@@ -54,8 +53,6 @@ $scripts decide whether this shell helper belongs in TypeScript or Rust
    Python, Ruby, or another implementation language inside a Shell heredoc.
 10. For a permitted Bash wrapper in its owning repository, use `#!/usr/bin/env bash`, a descriptive
     extensionless kebab-case name, meaningful non-zero exits, and commands portable to macOS and Linux.
-    Dotfiles `tooling/` keeps only `check-floating-sources.ts`; other
-    necessary tools belong in their own repositories under ADR-041.
 11. Preserve the executable bit, run `bash -n` and ShellCheck on the exact file, and exercise the
     wrapper on every platform whose behavior it can change.
 12. For destructive behavior, default to inspection or dry-run and refuse unsafe paths.
@@ -89,8 +86,8 @@ $scripts decide whether this shell helper belongs in TypeScript or Rust
   values; joins evidence; implements fallback, policy, or state; or translates error domains.
 - Never create or extend a custom Shell test framework, duplicate production behavior in a test, or
   embed another implementation language in Shell.
-- Use Bun and TypeScript as the default for small repository-owned utilities that exceed the Shell
-  boundary; require Rust only when its delivery or correctness properties are material.
+- Use Bun and TypeScript for small utilities beyond the Shell boundary in their owning repositories.
+  Use Rust when its delivery or correctness properties are material.
 - In the owning tool repository, test TypeScript behavior with `bun test` and typecheck TypeScript with the
   pinned TypeScript 7 `tsc --noEmit` gate in CI. Never create utilities or tests solely to verify
   declarative file contents; exercise their behavior in use.
