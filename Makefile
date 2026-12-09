@@ -6,16 +6,19 @@ install:
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
 	if command -v herdr >/dev/null 2>&1; then bun --config=/dev/null --no-env-file --no-install tooling/generate-herdr-skill.ts .; fi
 	stow --dir=. --target="$(HOME)" --no-folding home
-	set -e; \
-	for skills_directory in "$(HOME)/.claude/skills" "$(HOME)/.cursor/skills" "$(HOME)/.agents/skills" "$(HOME)/.gemini/config/skills"; do \
-		mkdir -p "$$skills_directory"; \
-		for package in \
-			node_modules/@sebastienelet/agent-skills \
-			node_modules/@sebastienelet/agent-handoff \
-			node_modules/@sebastienelet/proof-integrity-review; do \
-			stow --dir="$$package" --target="$$skills_directory" --restow skills; \
-		done; \
-	done
+	mkdir -p \
+		"$(HOME)/.claude/skills" \
+		"$(HOME)/.cursor/skills" \
+		"$(HOME)/.agents/skills" \
+		"$(HOME)/.gemini/config/skills"
+	stow --dir=harness/stow/npm-skills --target="$(HOME)/.claude/skills" --restow \
+		agent-skills agent-handoff proof-integrity-review
+	stow --dir=harness/stow/npm-skills --target="$(HOME)/.cursor/skills" --restow \
+		agent-skills agent-handoff proof-integrity-review
+	stow --dir=harness/stow/npm-skills --target="$(HOME)/.agents/skills" --restow \
+		agent-skills agent-handoff proof-integrity-review
+	stow --dir=harness/stow/npm-skills --target="$(HOME)/.gemini/config/skills" --restow \
+		agent-skills agent-handoff proof-integrity-review
 
 optional: install
 	brew bundle --file=Brewfile.optional
@@ -31,6 +34,11 @@ update:
 	$(MAKE) install
 	if [ "$$(git branch --show-current)" = main ] && \
 		[ -n "$$(git status --porcelain -- bun.lock)" ]; then \
+		if git status --porcelain | grep -vqE '^.. bun\.lock$$'; then \
+			echo "make update: refusing bun.lock auto-commit while other paths are dirty" >&2; \
+			git status --porcelain >&2; \
+			exit 1; \
+		fi; \
 		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock; \
 		git push; \
 	fi
@@ -51,6 +59,11 @@ update:
 	fi
 	if [ "$$(git branch --show-current)" = main ] && \
 		[ -n "$$(git status --porcelain -- home/.config/nvim/lazy-lock.json)" ]; then \
+		if git status --porcelain | grep -vqE '^.. home/\.config/nvim/lazy-lock\.json$$'; then \
+			echo "make update: refusing lazy-lock auto-commit while other paths are dirty" >&2; \
+			git status --porcelain >&2; \
+			exit 1; \
+		fi; \
 		git commit -m 'chore(nvim): update plugins' -- home/.config/nvim/lazy-lock.json; \
 		git push; \
 	fi
