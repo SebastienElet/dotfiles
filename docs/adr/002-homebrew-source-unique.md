@@ -19,8 +19,8 @@ Les versions exactes sont réservées aux dépendances npm dans `package.json` e
 aux Actions GitHub par SHA avec commentaire de version, et à Node géré par Volta.
 
 Sur macOS ARM64, le Makefile épingle aussi le plugin Herdr de nettoyage des worktrees
-à un tag Git publié dans une release de sources immuable. Herdr compile et enregistre
-le plugin. [Décision de distribution du plugin](https://github.com/SebastienElet/herdr-worktree-cleanup/blob/e451e2559d8b893b3d4e15d52520d8a7611551f4/docs/adr/0001-native-rust-distribution.md)
+à un tag Git publié dans une release de sources immuable.
+[Décision de distribution du plugin](https://github.com/SebastienElet/herdr-worktree-cleanup/blob/e451e2559d8b893b3d4e15d52520d8a7611551f4/docs/adr/0001-native-rust-distribution.md)
 
 ## Conséquences
 

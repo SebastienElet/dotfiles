@@ -4,43 +4,11 @@ HERDR_CLEANUP_SOURCE := SebastienElet/herdr-worktree-cleanup
 HERDR_CLEANUP_REF := refs/tags/v1.0.4
 HERDR_CLEANUP_COMMIT := e451e2559d8b893b3d4e15d52520d8a7611551f4
 
+install: export HERDR_CLEANUP_PLAN = $(herdr_cleanup_plan)
 install:
 	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
 	brew bundle --file=Brewfile
-	@set -eu; if [ "$$(uname -sm)" = "Darwin arm64" ]; then \
-		registry_base=$${XDG_CONFIG_HOME-$$HOME/.config}; \
-		registry="$${registry_base:-.}/herdr/plugins.json"; \
-		registry_count=0; \
-		if [ -e "$$registry" ] || [ -L "$$registry" ]; then \
-			test -f "$$registry"; \
-			registry_count=$$(jq -ser 'if length == 1 and (.[0] | type == "array") \
-				then .[0] | length else error("Invalid Herdr plugin registry") end' "$$registry"); \
-		fi; \
-		registrations=$$(herdr plugin list --json); \
-		plugin=$$(printf '%s\n' "$$registrations" | jq -ce --argjson count "$$registry_count" '\
-			.result.plugins | if type != "array" or length != $$count then error("Herdr could not read the plugin registry") end \
-			| map(select(.plugin_id == "dotfiles.worktree-cleanup")) \
-			| if length == 0 then {} elif length == 1 then .[0] else error("Duplicate Herdr plugin registration") end'); \
-		installed_root=$$(printf '%s\n' "$$plugin" | jq -er \
-			--arg source "$(HERDR_CLEANUP_SOURCE)" --arg ref "$(HERDR_CLEANUP_REF)" \
-			--arg commit "$(HERDR_CLEANUP_COMMIT)" '\
-			if . == {} then "" \
-			elif .source.kind != "github" or .source.subdir != null or \
-				((.source.owner + "/" + .source.repo) | ascii_downcase) != ($$source | ascii_downcase) \
-			then error("Review the existing dotfiles.worktree-cleanup registration before replacing it") \
-			elif .source.requested_ref != $$ref then "" \
-			elif .source.resolved_commit != $$commit then error("The installed tag resolves to an unexpected commit") \
-			elif (.warnings // [] | length) != 0 then "" \
-			elif (.plugin_root | startswith("/")) then .plugin_root else error("Invalid Herdr plugin path") end'); \
-		if [ -z "$$installed_root" ] || [ ! -f "$$installed_root/bin/herdr-worktree-cleanup" ] || \
-			[ ! -x "$$installed_root/bin/herdr-worktree-cleanup" ]; then \
-			printf '%s\n' "$$plugin" | jq -e '. == {} or .enabled == true' >/dev/null || \
-				{ printf '%s\n' 'Enable the Herdr cleanup plugin before reinstalling it.' >&2; exit 1; }; \
-			rustup_prefix=$$(brew --prefix rustup); \
-			PATH="$$rustup_prefix/bin:$$PATH" herdr plugin install "$(HERDR_CLEANUP_SOURCE)" \
-				--ref "$(HERDR_CLEANUP_REF)" --yes; \
-		fi; \
-	fi
+	@$(install_herdr_cleanup)
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
 	stow --dir=. --target="$(HOME)" --no-folding home
 	mkdir -p \
@@ -104,3 +72,52 @@ update:
 		git commit -m 'chore(nvim): update plugins' -- home/.config/nvim/lazy-lock.json; \
 		git push; \
 	fi
+
+define herdr_cleanup_plan
+.result.plugins
+| if type != "array" or length != $$registry_count then
+    error("Herdr could not read the plugin registry")
+  end
+| map(select(.plugin_id == "dotfiles.worktree-cleanup"))
+| if length == 0 then {enabled: true, root: ""}
+  elif length > 1 then error("Duplicate Herdr plugin registration")
+  else .[0] | {enabled, root: (
+    if .source.kind != "github" or .source.subdir != null or
+      ((.source.owner + "/" + .source.repo) | ascii_downcase) != ($$source | ascii_downcase)
+    then error("Review the existing dotfiles.worktree-cleanup registration before replacing it")
+    elif .source.requested_ref != $$ref then ""
+    elif .source.resolved_commit != $$commit then error("The installed tag resolves to an unexpected commit")
+    elif (.warnings // [] | length) != 0 then ""
+    elif (.plugin_root | startswith("/")) then .plugin_root
+    else error("Invalid Herdr plugin path")
+    end
+  )}
+  end
+endef
+
+define install_herdr_cleanup
+set -eu; \
+if [ "$$(uname -sm)" != "Darwin arm64" ]; then exit 0; fi; \
+registry_base=$${XDG_CONFIG_HOME-$$HOME/.config}; \
+registry="$${registry_base:-.}/herdr/plugins.json"; \
+registry_count=0; \
+if [ -e "$$registry" ] || [ -L "$$registry" ]; then \
+	test -f "$$registry"; \
+	registry_count=$$(jq -ser 'if length == 1 and (.[0] | type == "array") \
+		then .[0] | length else error("Invalid Herdr plugin registry") end' "$$registry"); \
+fi; \
+registrations=$$(herdr plugin list --json); \
+plan=$$(printf '%s\n' "$$registrations" | jq -ce \
+	--argjson registry_count "$$registry_count" --arg source "$(HERDR_CLEANUP_SOURCE)" \
+	--arg ref "$(HERDR_CLEANUP_REF)" --arg commit "$(HERDR_CLEANUP_COMMIT)" "$$HERDR_CLEANUP_PLAN"); \
+installed_root=$$(printf '%s\n' "$$plan" | jq -er .root); \
+if [ -n "$$installed_root" ] && [ -f "$$installed_root/bin/herdr-worktree-cleanup" ] && \
+	[ -x "$$installed_root/bin/herdr-worktree-cleanup" ]; then \
+	exit 0; \
+fi; \
+printf '%s\n' "$$plan" | jq -e '.enabled == true' >/dev/null || \
+	{ printf '%s\n' 'Enable the Herdr cleanup plugin before reinstalling it.' >&2; exit 1; }; \
+rustup_prefix=$$(brew --prefix rustup); \
+PATH="$$rustup_prefix/bin:$$PATH" herdr plugin install "$(HERDR_CLEANUP_SOURCE)" \
+	--ref "$(HERDR_CLEANUP_REF)" --yes
+endef
