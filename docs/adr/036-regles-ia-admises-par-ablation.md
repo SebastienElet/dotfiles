@@ -2,7 +2,6 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-12-14 — référence à la skill autonome retirée dans `agent-skills`.
 
 ## Contexte
 
@@ -69,13 +68,6 @@ Le coût mesuré de la formulation retenue est consigné : « that gap is the fi
 produit une expansion de périmètre systématique — diff de 2,5 à 6 fois plus gros que sans la
 règle, jusqu'à un job de CI inventé pour une demande d'une ligne. C'est en tension avec
 « Ampleur d'abord » de `USER.md` et le paragraphe _Scope_ de l'`AGENTS.md` racine.
-
-La skill autonome `code-enforcement` a depuis été
-[retirée d'agent-skills](https://github.com/SebastienElet/agent-skills/commit/26b9c5068a7795982d5e53a75cf7de373b4f0ea9).
-La conception des contrôles relève désormais de `codebase-design`, dans
-`references/controls.md`, distribuée selon l'[ADR-040](040-skills-user-dans-harness.md).
-Les mesures ci-dessus portent sur la formulation historique de `code-enforcement`,
-pas sur cette référence actuelle.
 
 ## Conséquences
 
