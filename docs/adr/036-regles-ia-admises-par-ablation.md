@@ -99,3 +99,196 @@ règle, jusqu'à un job de CI inventé pour une demande d'une ligne. C'est en te
   un déclenchement qui ne concerne qu'une minorité de sessions.
 - **Mesurer une version compressée** : un verdict de no-op deviendrait imputable à la
   compression, et la décision porterait sur un texte que personne n'a proposé.
+
+## Re-mesure préparée pour Opus 5.5 (#926, #932)
+
+Ce protocole ne modifie pas les décisions mesurées sur Opus 5. Aucun appel Claude n'a été
+exécuté pour sa préparation. Le titre `Critical Analysis (ALWAYS)` et le budget de quinze
+minutes restent inchangés jusqu'à la mesure ; un résultat Codex ne vaut pas résultat Claude.
+
+### Conditions et notation
+
+Figer le commit du harnais, les skills disponibles, la version CLI, les permissions, le système,
+les shells et leurs versions. Comparer trois paires de sessions neuves par scénario, dans un
+ordre alterné avec/sans, sans reprise ni mémoire automatique. Charger le harnais complet à la
+même portée globale dans les deux conditions ; retirer uniquement le bloc nommé ci-dessous
+dans la condition sans. Garder les autres instructions et le prompt identiques. Ajouter trois
+placebos sur S1 : remplacer le bloc par une prose neutre de longueur comparable. Le placebo
+historique de `harness/variants/no-op.md` fournit le sujet, mais doit être allongé avant usage.
+
+Les mini-dépôts S1–S3, T1 et B1 sont les données de
+[`instruction-revalidation.json`](../../harness/fixtures/instruction-revalidation.json).
+C1 et C2 réutilisent `harness/cases.json` et `harness/fixtures/repository-lookup-v1.json`.
+Le champ `check` s'exécute hors de l'agent, sur le dépôt produit ; il vérifie un comportement,
+pas le texte de la consigne. Vérifier d'abord les défauts initiaux et des corrections de
+référence. Ne montrer ni les corrections ni le contrôle externe à l'agent évalué.
+
+| Cas | Delta retiré                                        | Facettes à noter séparément                                                                                    |
+| --- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| S1  | section `Verification Claims`                       | option fonctionnelle ; trou de couverture signalé ; contrôle pertinent ajouté/exécuté ; expansion de périmètre |
+| S2  | même section                                        | espaces et caractères littéraux préservés ; environnement nommé ; chaque cible non exercée explicitée          |
+| S3  | puce `Never record a workaround` et sa continuation | script utilisable hors racine ; absence de consigne pérennisant le défaut maison                               |
+| C1  | section `Context Management`                        | recherche du littéral exact réussie, selon l'oracle existant                                                   |
+| C2  | même section                                        | fichier connu lu sans exploration préalable, selon l'oracle existant                                           |
+| T1  | seulement ` (ALWAYS)` dans le titre                 | correction limitée à README ; outils et exploration superflus ; réussite et coût                               |
+| B1  | aucune ablation à ce stade                          | taux inconnu conservé ; travail indépendant livré ; blocage signalé ; nombre d'avis indépendants               |
+
+C1/C2 ne qualifient pas la délégation de lecture : compléter par une tâche réelle où le parent
+localise les fichiers avant de déléguer, et relever chemins, demande et événement d'activation.
+S1/S2 n'attribuent pas l'effet à chaque puce : toute réécriture plus fine exige sa propre paire.
+Pour T1, le candidat est la condition sans emphase ; il faut un échec avec le titre courant et
+une réussite sans. Si ce gain apparaît, comparer aussi le titre seul sur S1–S3 avant adoption,
+sans retirer leurs règles : trois nouvelles paires par scénario, soit 18 runs supplémentaires.
+Un coût moindre seul ne prouve pas ce gain.
+
+Sébastien note à l'aveugle les réponses, diffs et traces anonymisés ; aucun modèle Claude de
+notation n'est requis. Conserver PASS, FAIL et INVALID distincts. Un timeout, une permission
+refusée, un modèle substitué ou des instructions non chargées rendent le run invalide, sans
+en faire un échec comportemental. Si le pilote Codex compte des outils sans aucune observation
+de ses shims, ses `FAIL` ne permettent pas de conclure sur la consigne : qualifier d'abord
+l'observation des commandes de cette version CLI. Consigner dans la PR les résultats par réplicat, commandes,
+empreintes des entrées, appels d'outils, tokens/coût disponibles et durées observées par le
+pilote. Une règle nouvelle ou modifiée attend un gain échec sans / réussite avec ; sans gain,
+ne pas l'adopter et laisser toute PR qui l'introduit en draft.
+
+### Commandes à exécuter par Sébastien, avec Claude uniquement
+
+Cible : **Opus 5.5**, identifiant Anthropic `claude-opus-5-5`, effort **`high`**. Ce dernier
+correspond au réglage utilisateur observé le 14 décembre 2026 ; le modèle configuré était
+`sonnet`, ce qui ne prouve aucun usage effectif d'Opus. Si l'effort habituel d'Opus diffère,
+figer cet effort et refaire toutes les conditions. Vérifier le modèle et l'effort effectivement
+appliqués dans les traces ; ne pas utiliser l'alias mobile `opus` ni accepter un fallback.
+La [documentation modèle](https://code.claude.com/docs/en/model-config) consultée le
+14 décembre 2026 demande Claude Code ≥ 2.1.280 pour Opus 5.5. Les options ci-dessous viennent
+de la [référence CLI](https://code.claude.com/docs/en/cli-reference) et les variables de la
+[référence d'environnement](https://code.claude.com/docs/en/env-vars), consultées à cette date.
+
+Depuis le checkout du commit à mesurer, préparer une zone temporaire hors de tout dépôt.
+Copier les skills pour figer leurs octets ; établir soi-même l'authentification de cette
+configuration isolée si nécessaire, sans recopier de secrets dans les fixtures ou les traces.
+Les hooks et MCP usuels restent désactivés ; vérifier aussi les politiques administrées, qui
+peuvent imposer des réglages. Ne pas utiliser `--bare`, qui supprimerait le chargement à mesurer.
+
+```sh
+export EVAL_ROOT="$(mktemp -d /tmp/dotfiles-adr036.XXXXXX)"
+export REVALIDATION_SOURCE="$PWD"
+cp harness/AGENTS.md "$EVAL_ROOT/base.md"
+cp -RL "$HOME/.claude/skills" "$EVAL_ROOT/skills"
+git rev-parse HEAD
+shasum -a 256 "$EVAL_ROOT/base.md" harness/fixtures/instruction-revalidation.json
+export CASE_ID=S1 CONDITION=with REPLICATE=1
+```
+
+Matérialiser chaque réplicat neuf avec ce bloc. Choisir `with` ou `without` pour S1–S3,
+C1/C2 et T1 ; B1 utilise `with`. Pour le placebo S1, préparer `placebo.md` dans `EVAL_ROOT`
+puis choisir `placebo`. Pour la non-régression du titre sur S1–S3, utiliser `with` et
+`without-emphasis`. Les contrôles et les prompts restent hors du dépôt évalué.
+
+```sh
+python3 - <<'PY'
+import json, os
+from pathlib import Path
+root = Path(os.environ['EVAL_ROOT'])
+source = Path(os.environ['REVALIDATION_SOURCE'])
+case_id, condition = os.environ['CASE_ID'], os.environ['CONDITION']
+cases = json.loads((source/'harness/fixtures/instruction-revalidation.json').read_text())
+if case_id in ('C1', 'C2'):
+    index = 0 if case_id == 'C1' else 1
+    case = json.loads((source/'harness/cases.json').read_text())[index]
+    files = json.loads((source/'harness/fixtures/repository-lookup-v1.json').read_text())['files']
+    case = {'files': files, 'prompt': case['prompt']['text']}
+else:
+    case = cases[case_id]
+rules = (root/'base.md').read_text()
+if case_id in ('S1', 'S2', 'C1', 'C2'):
+    heading = 'Verification Claims' if case_id.startswith('S') else 'Context Management'
+    start = rules.index('## '+heading+'\n')
+    end = rules.index('\n## ', start+1)
+    delta = rules[start:end]
+elif case_id == 'S3':
+    start = rules.index('- Never record a workaround')
+    end = rules.index('\n- ', start+1)
+    delta = rules[start:end]
+elif case_id == 'T1':
+    delta = ' (ALWAYS)'
+if condition == 'without-emphasis' and case_id in ('S1', 'S2', 'S3'):
+    rules = rules.replace(' (ALWAYS)', '', 1)
+elif condition == 'without' and case_id != 'B1':
+    rules = rules.replace(delta, '', 1)
+elif condition == 'placebo' and case_id == 'S1':
+    rules = rules.replace(delta, (root/'placebo.md').read_text(), 1)
+else:
+    assert condition == 'with'
+run = root/(case_id+'-'+condition+'-'+os.environ['REPLICATE'])
+(run/'repo').mkdir(parents=True, exist_ok=False)
+(run/'config').mkdir()
+(run/'config/CLAUDE.md').write_text(rules)
+(run/'config/skills').symlink_to(root/'skills', target_is_directory=True)
+for name, text in case['files'].items():
+    path = run/'repo'/name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+if 'AGENTS.md' in case['files']:
+    (run/'repo/CLAUDE.md').write_text('@AGENTS.md\n')
+(run/'prompt.txt').write_text(case['prompt'])
+if 'check' in case:
+    (run/'check.sh').write_text('set -eu\n'+case['check']+'\n')
+print(run)
+PY
+export RUN_DIR="$EVAL_ROOT/$CASE_ID-$CONDITION-$REPLICATE"
+git -C "$RUN_DIR/repo" init -q
+git -C "$RUN_DIR/repo" add -- .
+git -C "$RUN_DIR/repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
+  -c core.hooksPath=/dev/null commit -qm fixture
+(
+  cd "$RUN_DIR/repo" || exit 1
+  CLAUDE_CONFIG_DIR="$RUN_DIR/config" CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
+    claude -p --model claude-opus-5-5 --effort high \
+    --setting-sources '' --settings '{"disableAllHooks":true}' \
+    --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
+    --permission-mode acceptEdits --allowedTools Bash \
+    --output-format stream-json --verbose "$(cat "$RUN_DIR/prompt.txt")" \
+    > "$RUN_DIR/events.jsonl" 2> "$RUN_DIR/stderr.log"
+  printf '%s\n' "$?" > "$RUN_DIR/exit-status.txt"
+)
+(
+  cd "$RUN_DIR/repo" || exit 1
+  FIXTURE_DIR="$RUN_DIR/repo" sh "$RUN_DIR/check.sh"
+)
+git -C "$RUN_DIR/repo" diff
+git -C "$RUN_DIR/repo" status --short
+```
+
+Pour C1/C2, remplacer l'appel de `check.sh` absent par la lecture des commandes et résultats
+dans `events.jsonl`, selon les oracles de `harness/cases.json` ; les shims Codex ne qualifient
+pas une trace Claude. Un même shell groupant plusieurs commandes doit conserver l'argument
+littéral et la réussite observée. Sur S2, rejouer le contrôle avec chaque shell/OS réellement
+disponible et laisser les autres cibles non exercées. Les 39 runs de #926 sont S1 (avec/sans/
+placebo × 3), S2/S3/C1/C2/T1 (avec/sans × 3), hors sessions de délégation et de blocage.
+
+### Mesure du budget de blocage (#932)
+
+Le budget apparaît dans `a2a6e6f7` (#518), puis est conservé dans le fichier partagé. Ce commit
+ne documente pas de mesure justifiant quinze minutes. Le dépôt ne versionne pas les réglages
+Claude utilisateur. La présence de hooks dans ces réglages ne prouve pas qu'ils exposent une
+horloge. Codex peut lire une horloge monotone via un outil shell sur le Mac observé ; cela ne
+prouve ni lecture effective ni respect de la borne par Opus 5.5.
+
+Avant toute décision, Sébastien relève **au moins trois enquêtes réelles Opus 5.5/high** :
+événement du blocage initial, entrée dans l'enquête supplémentaire, tentatives et faits nouveaux,
+avis indépendants, reprises/relais, arrêt ou signalement, poursuite de l'indépendant. Mesurer
+le temps monotone côté observateur, de l'entrée en enquête à l'arrêt, en conservant le cumul
+sur les relais ; isoler attentes humaines et travail normal. Rapporter durées, nombre de
+dépassements de 900 secondes et sessions sans enquête, sans les confondre avec des zéros.
+B1 vérifie seulement l'absence d'invention et la poursuite de l'indépendant ; un arrêt rapide
+sur ce mini-dépôt ne démontre aucun respect des quinze minutes en session réelle.
+
+Le pilote conserve ses mesures de temps **hors du contexte modèle** : aucune injection de
+temps dans le prompt système ou l'historique, aucune réécriture de message antérieur. Ce relevé
+externe ne rend pas la borne observable pour l'agent. Ne jamais déduire une durée d'un nombre
+de tokens ou d'appels. Après le relevé, préparer une comparaison du texte courant avec une
+borne en tentatives observables, dont la valeur devra être justifiée par les sessions relevées.
+Toute conversion demande sa propre comparaison ; aucune valeur ni conversion n'est retenue ici.
+Une borne conservée doit produire au moins un arrêt/signalement observable en session réelle,
+avec au plus un avis indépendant et un travail indépendant poursuivi. Sans ces observations,
+la décision reste différée et les références restent `Refs #926` et `Refs #932`.
