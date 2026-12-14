@@ -10,6 +10,7 @@
 - **Révision** : 2026-12-08 — projection Antigravity vers `~/.gemini/config/skills`.
 - **Révision** : 2026-12-08 — `harness/stow/npm-skills` comme répertoire Stow des paquets npm.
 - **Révision** : 2026-12-09 — retrait de la génération de la skill Herdr (#908).
+- **Révision** : 2026-12-14 — retrait des projections de `design-taste-frontend` selon l'ADR-029 (#923).
 
 ## Contexte
 
@@ -42,8 +43,8 @@ Séparer les sources par portée :
   `--restow` de ces trois paquets vers chaque répertoire user (Claude, Cursor, Agents,
   Antigravity) ;
 - les sources restent dans les paquets npm ; elles ne restent pas dans `harness/skills/` ;
-- seuls les liens vers les sources particulières — `archify`, `herdr` et
-  `design-taste-frontend` — restent versionnés sous `home/.claude/skills/`,
+- seuls les liens vers les sources particulières — `archify` et `herdr` — restent
+  versionnés sous `home/.claude/skills/`,
   `home/.cursor/skills/`, `home/.agents/skills/` et `home/.gemini/config/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
@@ -54,6 +55,12 @@ Séparer les sources par portée :
 `harness/skills/herdr/`. À l’usage, cette skill demande à l’agent de lire la
 [skill embarquée](https://herdr.dev/docs/agent-skill) via `herdr --skill`, qui correspond à la
 version du binaire installé. L’installation de dotfiles peut s’exécuter sans Herdr.
+
+`design-taste-frontend` provient de `Leonxlnx/taste-skill`, dépendance transitive de
+`@sebastienelet/agent-skills` verrouillée dans `bun.lock`. Elle n'appartient pas au répertoire
+`skills/` de la collection et aucune skill de cette collection ni du harnais local ne l'appelle.
+Ses quatre liens dédiés sont retirés conformément au refus par défaut de l'ADR-029 ;
+le paquet reste acquis par Bun tant que la collection le déclare, sans exposition aux agents.
 
 ## Conséquences
 
@@ -71,6 +78,11 @@ version du binaire installé. L’installation de dotfiles peut s’exécuter sa
 - Les anciens liens absolus doivent être retirés explicitement avant le premier déploiement.
   Stow conserve les destinations conflictuelles. Les liens relatifs qu’il crée sont ensuite
   réconciliés par `--restow`.
+- Les liens Taste déjà installés doivent être retirés explicitement dans les quatre répertoires
+  user, uniquement s'ils pointent vers l'ancienne source dotfiles
+  `node_modules/design-taste-frontend/skills/taste-skill`. Toute destination divergente est conservée.
+  Le retour arrière consiste à restaurer les quatre liens versionnés précédents et relancer
+  `make install`.
 
 ## Alternatives écartées
 
