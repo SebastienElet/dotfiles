@@ -33,13 +33,12 @@ decides when the change lands.
 
 ## Steps
 
-1. **Read the authority.** Read the architecture decision section of the root `AGENTS.md`,
+1. **Read the authority.** Read the root `AGENTS.md`,
    `docs/AGENTS.md`, and `docs/adr/README.md` completely: scope, numbering, language, reliability
    of motivations and index. Where they disagree with this skill, follow them and report the drift.
 2. **Gate the request.** An ADR records a structural decision still in force. Stop with a short
    explanation, writing nothing, when:
-   - the change is routine in the sense of the root `AGENTS.md`, whose examples are a tool target,
-     a lockfile update and a skill edit;
+   - the change is routine: a tool target, a lockfile update or a skill edit;
    - the decision is a proposal, an experiment, or not yet taken.
 
    A withdrawal of a tool or practice gets no new ADR, unless its justification is measured and
@@ -56,7 +55,7 @@ decides when the change lands.
    - _unrelated_.
 
    Before writing, tell the user about every replaced or amended ADR and quote the contradicted
-   passage: the root `AGENTS.md` forbids contradicting an ADR silently. When replaced versus
+   passage: never contradict an ADR silently. When replaced versus
    amended is unclear from the request, ask.
 
 4. **Assign the number and filename.**
@@ -110,14 +109,14 @@ decides when the change lands.
 
 ## Gotchas
 
-- **Filling a gap in the numbering** — the listing shows 020, 030 and 032 free, but they belong to
-  retired decisions on other subjects; reusing one merges two subjects under one number in Git
+- **Filling a gap in the numbering** — absent numbers belong to retired decisions on other
+  subjects; reusing one merges two subjects under one number in Git
   history. Apply the numbering section of `docs/adr/README.md` to the number computed in step 4.
 - **Keeping a replaced ADR with a superseded status** — the index records only decisions in force
   and every ADR carries the same status value, so a second value would be a new convention. Remove
   the replaced file and record its decision among the successor's rejected alternatives.
-- **Choosing a marking silently** — precedents disagree. ADR-039 carries a line naming the decision
-  it replaces, ADR-037 carries none, and ADR-001 and ADR-003 were rewritten in place under their
+- **Choosing a marking silently** — precedents disagree. ADR-037 explains its number reuse in its
+  consequences, and ADR-001 and ADR-003 were rewritten in place under their
   original filename with a revision line; ADR-028 was revised by `50c4c90` without one. Report the
   precedents that apply and let the user choose.
 - **Writing a plausible motivation** — later agents read an ADR as authority, so an invented reason

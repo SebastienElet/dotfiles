@@ -10,6 +10,7 @@
 - **Révision** : 2026-12-08 — projection Antigravity vers `~/.gemini/config/skills`.
 - **Révision** : 2026-12-08 — `harness/stow/npm-skills` comme répertoire Stow des paquets npm.
 - **Révision** : 2026-12-09 — retrait de la génération de la skill Herdr (#908).
+- **Révision** : 2026-12-14 — source Taste clarifiée et exception front selon l'ADR-029 (#923).
 
 ## Contexte
 
@@ -54,6 +55,12 @@ Séparer les sources par portée :
 `harness/skills/herdr/`. À l’usage, cette skill demande à l’agent de lire la
 [skill embarquée](https://herdr.dev/docs/agent-skill) via `herdr --skill`, qui correspond à la
 version du binaire installé. L’installation de dotfiles peut s’exécuter sans Herdr.
+
+`design-taste-frontend` provient de `Leonxlnx/taste-skill`, également requis par
+`@sebastienelet/agent-skills`. Sa déclaration directe à commit exact et son exception
+pour le travail front sont définies par l'[ADR-029](029-pas-de-skills-tierces.md).
+Bun l'acquiert et la verrouille dans `bun.lock` ; les quatre liens versionnés pointent vers
+`node_modules/design-taste-frontend/skills/taste-skill`, hors du répertoire `skills/` de la collection.
 
 ## Conséquences
 
