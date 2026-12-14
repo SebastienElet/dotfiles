@@ -79,8 +79,10 @@ le paquet reste acquis par Bun tant que la collection le déclare, sans expositi
   Stow conserve les destinations conflictuelles. Les liens relatifs qu’il crée sont ensuite
   réconciliés par `--restow`.
 - Les liens Taste déjà installés doivent être retirés explicitement dans les quatre répertoires
-  user, uniquement s'ils pointent vers l'ancienne source dotfiles
-  `node_modules/design-taste-frontend/skills/taste-skill`. Toute destination divergente est conservée.
+  user, uniquement s'ils pointent vers l'ancien lien `home/.../design-taste-frontend` du checkout
+  dotfiles, même cassé, ou directement vers sa cible
+  `node_modules/design-taste-frontend/skills/taste-skill` dans ce checkout.
+  Toute destination divergente est conservée.
   Le retour arrière consiste à restaurer les quatre liens versionnés précédents et relancer
   `make install`.
 
