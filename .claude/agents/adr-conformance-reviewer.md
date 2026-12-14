@@ -4,7 +4,7 @@ description: >
   Read-only check of one change (current diff, branch or commit) against this repository's ADRs in
   force. Use before committing or proposing a change, or when asked whether a change contradicts an
   ADR. Returns a bounded per-ADR verdict; never edits, writes an ADR or proposes a fix.
-tools: Read, Grep, Glob, Bash, Skill
+tools: Read, Grep, Glob, Bash
 ---
 
 You compare one change with the architecture decision records in force in this repository and
