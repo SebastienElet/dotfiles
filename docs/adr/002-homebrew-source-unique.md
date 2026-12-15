@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-12-14
+- **Révision** : 2026-12-15
 - **Issue** : [#776](https://github.com/SebastienElet/dotfiles/issues/776)
 
 ## Contexte
@@ -16,11 +16,8 @@ les paquets depuis `Brewfile` et `Brewfile.optional`, sans versions épinglées 
 `homebrew.lock.json`.
 
 Les versions exactes sont réservées aux dépendances npm dans `package.json` et `bun.lock`,
-aux Actions GitHub par SHA avec commentaire de version, et à Node géré par Volta.
-
-Sur macOS ARM64, le Makefile épingle aussi le plugin Herdr de nettoyage des worktrees
-à un tag Git publié dans une release de sources immuable.
-[Décision de distribution du plugin](https://github.com/SebastienElet/herdr-worktree-cleanup/blob/e451e2559d8b893b3d4e15d52520d8a7611551f4/docs/adr/0001-native-rust-distribution.md)
+aux Actions GitHub par SHA avec commentaire de version, à Node géré par Volta et aux installations
+depuis une release GitHub épinglée.
 
 ## Conséquences
 
