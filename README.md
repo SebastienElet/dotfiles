@@ -23,11 +23,11 @@ Run the Make targets from `~/.dotfiles`.
 | `make optional` | Runs the base install and adds tools and apps from [Brewfile.optional](Brewfile.optional).          |
 | `make update`   | Pulls the latest changes, upgrades installed packages and plugins, and reapplies the configuration. |
 
-On macOS ARM64, `make install` also installs the pinned Herdr worktree cleanup plugin.
+On macOS ARM64, `make optional` installs the pinned Herdr worktree cleanup plugin.
 If you previously linked the npm package, pause worktree closures and record the
 existing link and its enabled state with `herdr plugin list`. With Herdr running,
 remove that link with `herdr plugin unlink dotfiles.worktree-cleanup`,
-then run `make install`. Keep the old npm package available for rollback and
+then run `make optional`. Keep the old npm package available for rollback and
 restore the previous activation state before resuming worktree closures.
 
 Stow refuses to overwrite conflicting files in your home directory. On `main`,
