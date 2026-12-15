@@ -6,6 +6,7 @@ tap "schpet/tap"
 brew "awscli"
 brew "avivsinai/tap/bitbucket-cli", trusted: true
 brew "gnupg"
+brew "herdr" if OS.mac? && Hardware::CPU.arm?
 brew "jesseduffield/lazydocker/lazydocker", trusted: true
 brew "k9s"
 brew "mas"

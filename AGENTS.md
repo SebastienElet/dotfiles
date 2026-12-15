@@ -10,7 +10,7 @@ Low Human, Low Cost. Migration follows in separate PRs. Multi-workflow CI and re
 gates are still present; the single Ubuntu shellcheck/gitleaks workflow under one minute remains
 the [ADR-023](docs/adr/023-ci-lint-et-installation.md) target.
 
-- Keep only `Makefile`, `Brewfile` and `Brewfile.optional` without version pins, configurations under `home/`,
+- Keep only `Makefile`, unpinned `Brewfile` and `Brewfile.optional`, configurations under `home/`,
   minimal `install.sh`, `README`, `package.json` and `bun.lock` for npm dependencies at exact versions,
   `harness/`, `docs/adr/`, one Ubuntu CI workflow (shellcheck/gitleaks, under one minute), and Dependabot for Actions.
 - Makefile is only an entry point with three targets: `install`, `optional`, `update`.
@@ -19,7 +19,7 @@ the [ADR-023](docs/adr/023-ci-lint-et-installation.md) target.
 - Avoid scripts. A necessary tool belongs in its own repository and installs through Brewfile or Makefile.
 - Any other layer (orchestrator, language, lockfile, workflow) requires Sébastien's approval.
 - No installation or configuration tests. Validation is a successful `make` on Sébastien's Mac.
-- Pin exact versions only for npm, Actions and Node through Volta; pin Actions by SHA with a version comment.
+- Follow [ADR-002](docs/adr/002-homebrew-source-unique.md) for permitted exact version pins. Pin Actions by SHA with a version comment.
 - Target about 1,500 lines outside `home/`, excluding generated lockfiles; CI enforcement comes later.
 - Change an ADR only when its decision changes; update the existing ADR instead of creating a replacement.
 - Write commit messages and PR titles in English as Conventional Commits (`type(scope): summary`); PR descriptions may stay in French.

@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-12-01
+- **Révision** : 2026-12-15
 - **Issue** : [#776](https://github.com/SebastienElet/dotfiles/issues/776)
 
 ## Contexte
@@ -16,7 +16,8 @@ les paquets depuis `Brewfile` et `Brewfile.optional`, sans versions épinglées 
 `homebrew.lock.json`.
 
 Les versions exactes sont réservées aux dépendances npm dans `package.json` et `bun.lock`,
-aux Actions GitHub par SHA avec commentaire de version, et à Node géré par Volta.
+aux Actions GitHub par SHA avec commentaire de version, à Node géré par Volta et aux installations
+depuis une release GitHub épinglée.
 
 ## Conséquences
 
