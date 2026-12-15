@@ -26,6 +26,15 @@ Run the Make targets from `~/.dotfiles`.
 Stow refuses to overwrite conflicting files in your home directory. On `main`,
 `make update` can commit and push changes to the agent skills and Neovim lockfiles.
 
+`make install` also installs `agent-browser` at the exact version in `package.json`
+and downloads Chrome for Testing into `~/.agent-browser/browsers`. The CLI reuses
+an already downloaded Chrome version; a newer stable Chrome is downloaded when available.
+Stow exposes the CLI at `~/.local/bin/agent-browser` (on the managed Fish `PATH`)
+and its upstream discovery skill to Codex, Claude Code, Cursor and Antigravity.
+The skill loads version-matched instructions with `agent-browser skills get core`.
+Use this CLI for browser automation; generic web reading keeps the
+[Agent-Reach route](docs/adr/031-lecture-web-agent-reach.md).
+
 ## Repository layout
 
 - [`home/`](home/) mirrors the paths that Stow links into your home directory.

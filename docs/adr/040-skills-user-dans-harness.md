@@ -11,6 +11,7 @@
 - **Révision** : 2026-12-08 — `harness/stow/npm-skills` comme répertoire Stow des paquets npm.
 - **Révision** : 2026-12-09 — retrait de la génération de la skill Herdr (#908).
 - **Révision** : 2026-12-14 — source Taste clarifiée et exception front selon l'ADR-029 (#923).
+- **Révision** : 2026-12-15 — projection de la skill amont agent-browser (#943).
 
 ## Contexte
 
@@ -43,8 +44,8 @@ Séparer les sources par portée :
   `--restow` de ces trois paquets vers chaque répertoire user (Claude, Cursor, Agents,
   Antigravity) ;
 - les sources restent dans les paquets npm ; elles ne restent pas dans `harness/skills/` ;
-- seuls les liens vers les sources particulières — `archify`, `herdr` et
-  `design-taste-frontend` — restent versionnés sous `home/.claude/skills/`,
+- seuls les liens vers les sources particulières — `archify`, `herdr`,
+  `design-taste-frontend` et `agent-browser` — restent versionnés sous `home/.claude/skills/`,
   `home/.cursor/skills/`, `home/.agents/skills/` et `home/.gemini/config/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
@@ -61,6 +62,11 @@ version du binaire installé. L’installation de dotfiles peut s’exécuter sa
 pour le travail front sont définies par l'[ADR-029](029-pas-de-skills-tierces.md).
 Bun l'acquiert et la verrouille dans `bun.lock` ; les quatre liens versionnés pointent vers
 `node_modules/design-taste-frontend/skills/taste-skill`, hors du répertoire `skills/` de la collection.
+
+`agent-browser` suit ce déploiement par quatre liens vers
+`node_modules/agent-browser/skills/agent-browser`. La skill de découverte et les
+instructions servies par `agent-browser skills get core` proviennent du même paquet
+que la CLI épinglée ; son exception tierce est définie par l'[ADR-029](029-pas-de-skills-tierces.md).
 
 ## Conséquences
 

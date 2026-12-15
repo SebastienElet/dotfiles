@@ -4,6 +4,7 @@ install:
 	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
 	brew bundle --file=Brewfile
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
+	node_modules/.bin/agent-browser install
 	stow --dir=. --target="$(HOME)" --no-folding home
 	mkdir -p \
 		"$(HOME)/.claude/skills" \

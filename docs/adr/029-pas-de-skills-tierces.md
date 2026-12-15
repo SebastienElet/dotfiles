@@ -3,6 +3,7 @@
 - **Statut** : accepté
 - **Date** : 2026-05
 - **Révision** : 2026-12-14 — exception Taste pour le travail front de Sébastien (#923).
+- **Révision** : 2026-12-15 — exception agent-browser pour l'automatisation de navigateur (#943).
 - **Commits** : `e43f299`, `265f17e`, `39530c3`, `1ecef61`
 
 ## Contexte
@@ -26,6 +27,16 @@ directement dans `package.json` au commit exact
 `12af471f627f866411b4bd785b19646d3672784c`, également requis par
 `@sebastienelet/agent-skills` et verrouillé dans `bun.lock`. Ses quatre projections user
 sont conservées selon l'[ADR-040](040-skills-user-dans-harness.md).
+
+`agent-browser` est une exception pour l'automatisation de navigateur demandée dans
+[#943](https://github.com/SebastienElet/dotfiles/issues/943). Bun acquiert la CLI à
+version exacte depuis `package.json` et `bun.lock`. Stow projette directement sa
+skill amont `skills/agent-browser` vers les quatre agents, sans copie ni deuxième
+installateur de skills. Ce point d'entrée charge `agent-browser skills get core`,
+dont les instructions correspondent à la CLI installée. Aucune instruction n'est
+ajoutée à `harness/AGENTS.md` sans mesure selon l'[ADR-036](036-regles-ia-admises-par-ablation.md).
+Le parcours de lecture web générique reste celui de l'[ADR-031](031-lecture-web-agent-reach.md) ;
+cette exception n'en fait pas un recours navigateur.
 
 ## Conséquences
 
