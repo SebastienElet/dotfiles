@@ -11,8 +11,8 @@ not here.
 - The exception covers prose only. Identifiers, commands, file paths, API names, commit hashes and
   quoted commit bodies stay verbatim.
 - Do not translate an existing document to satisfy this rule.
-- This file and any other agent-instruction file stay in English, being an interface rather than
-  reasoning.
+- This file and any other agent-instruction file under `docs/` stay in English, being an interface
+  rather than reasoning.
 
 ## Architecture Decisions
 
