@@ -2,9 +2,21 @@
 
 install:
 	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
+	@test "$$(uname -sm)" = "Darwin arm64" || { echo "Arana requires macOS ARM64." >&2; exit 1; }
 	brew bundle --file=Brewfile
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
 	node_modules/.bin/agent-browser install
+	@set -eu; \
+		archive=$$(mktemp); \
+		trap 'rm -f "$$archive"' EXIT HUP INT TERM; \
+		curl --fail --silent --show-error --location --connect-timeout 10 --max-time 60 \
+			https://github.com/mevarx/Arana/releases/download/v0.3.3/arana-macos-arm64.zip -o "$$archive"; \
+		printf '%s  %s\n' 709cc30b07334aeaa6fbb212d6a222902ba892252d5b7a60e8a6fc8aac1dbc03 "$$archive" | shasum -a 256 -c -; \
+		arana_dir="$(HOME)/.local/share/arana/0.3.3"; \
+		mkdir -p "$$arana_dir/bin" "$(HOME)/.local/bin"; \
+		unzip -qo "$$archive" -d "$$arana_dir"; \
+		mv "$$arana_dir/arana" "$$arana_dir/agent-reach" "$$arana_dir/bin/"; \
+		stow --dir="$$arana_dir" --target="$(HOME)/.local/bin" --no-folding bin
 	stow --dir=. --target="$(HOME)" --no-folding home
 	mkdir -p \
 		"$(HOME)/.claude/skills" \
@@ -19,6 +31,14 @@ install:
 		agent-skills agent-handoff proof-integrity-review
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.gemini/config/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review
+	@if command -v codex >/dev/null 2>&1; then \
+		codex plugin marketplace add "$(HOME)/.local/share/arana/0.3.3" && \
+		codex plugin add arana@arana; \
+	fi
+	@if command -v claude >/dev/null 2>&1; then \
+		claude plugin marketplace add "$(HOME)/.local/share/arana/0.3.3" && \
+		claude plugin install arana@arana; \
+	fi
 
 optional: install
 	brew bundle --file=Brewfile.optional
