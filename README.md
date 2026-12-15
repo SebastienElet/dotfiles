@@ -32,6 +32,9 @@ Stow refuses to overwrite conflicting files in your home directory. On `main`,
 - [`harness/`](harness/) holds shared agent instructions and skills.
 
 The [Makefile](Makefile) is the entry point for installation and updates.
+Bun installs the agent packages declared in [`package.json`](package.json) using
+[`bun.lock`](bun.lock). The lock retains their required transitive dependencies,
+including Zod; dotfiles does not use Zod directly.
 See the [architecture decision records](docs/adr/README.md) for the
 [installer design](docs/adr/001-makefile-installateur.md) and
 [repository boundaries](docs/adr/038-frontieres-home-harness-tooling.md).
