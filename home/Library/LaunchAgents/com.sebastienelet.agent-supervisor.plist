@@ -8,7 +8,7 @@
     <array>
         <string>/bin/sh</string>
         <string>-c</string>
-        <string>export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; exec "$HOME/.cargo/bin/agent-supervisor" run --dry-run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
+        <string>export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; exec /opt/homebrew/bin/agent-supervisor run --dry-run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

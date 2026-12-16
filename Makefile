@@ -3,13 +3,6 @@
 install:
 	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
 	brew bundle --file=Brewfile
-	@if [ "$${GITHUB_ACTIONS:-false}" != true ]; then \
-		export PATH="$$(brew --prefix rustup)/bin:$$PATH"; \
-		rustup toolchain install 1.98.1 --profile minimal && \
-		cargo +1.98.1 install --locked --config net.git-fetch-with-cli=true \
-			--git ssh://git@github.com/SebastienElet/agent-supervisor.git \
-			--rev 822de498f7cd23006db53e7822e503e89f8ea8a8 agent-supervisor; \
-	fi
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
 	node_modules/.bin/agent-browser install
 	stow --dir=. --target="$(HOME)" --no-folding home

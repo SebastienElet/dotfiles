@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2026-08
-- **Révision** : 2026-12-16
+- **Révision** : 2026-12-15
 - **Issue** : [#776](https://github.com/SebastienElet/dotfiles/issues/776)
 
 ## Contexte
@@ -17,8 +17,7 @@ les paquets depuis `Brewfile` et `Brewfile.optional`, sans versions épinglées 
 
 Les versions exactes sont réservées aux dépendances npm dans `package.json` et `bun.lock`,
 aux Actions GitHub par SHA avec commentaire de version, à Node géré par Volta et aux installations
-depuis une release GitHub ou une révision Git épinglée. Le Makefile installe ainsi
-`agent-supervisor` depuis un commit exact tant que l'outil ne publie pas de release.
+depuis une release GitHub épinglée.
 
 ## Conséquences
 
