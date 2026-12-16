@@ -48,18 +48,3 @@ See the [architecture decision records](docs/adr/README.md) for the
 [installer design](docs/adr/001-makefile-installateur.md) and
 [repository boundaries](docs/adr/038-frontieres-home-harness-tooling.md).
 The [GitHub Actions workflows](.github/workflows/) define the CI checks.
-
-## ADR reviewer
-
-The repository-scoped `adr-conformance-reviewer` has separate definitions for
-[Claude Code](.claude/agents/adr-conformance-reviewer.md) and
-[Codex](.codex/agents/adr-conformance-reviewer.toml).
-[Claude Code](https://code.claude.com/docs/en/sub-agents#write-subagent-files)
-uses the Markdown body as its prompt;
-[Codex](https://developers.openai.com/codex/subagents/#custom-agent-file-schema)
-requires a `developer_instructions` string in TOML. Neither documented agent format
-provides a shared prompt-file include.
-
-Prompt duplication is retained for both consumers ([#953](https://github.com/SebastienElet/dotfiles/issues/953)).
-Synchronization remains manual, with a risk of drift, to avoid adding a generator
-or a CI content comparison to this configuration repository.
