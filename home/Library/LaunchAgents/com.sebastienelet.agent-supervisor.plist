@@ -8,7 +8,15 @@
     <array>
         <string>/bin/sh</string>
         <string>-c</string>
-        <string>export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; exec /opt/homebrew/bin/agent-supervisor run --dry-run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
+        <string>export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+for log in "$HOME/Library/Logs/agent-supervisor.json" "$HOME/Library/Logs/agent-supervisor.err"; do
+    [ -f "$log" ] || continue
+    size=$(wc -c &lt;"$log") || exit
+    if [ "$size" -gt 5242880 ]; then
+        mv -f "$log" "$log.1" || exit
+    fi
+done
+exec /opt/homebrew/bin/agent-supervisor run --dry-run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
