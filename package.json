@@ -10,9 +10,9 @@
     "@sebastienelet/agent-experiments": "0.0.1",
     "@sebastienelet/agent-handoff": "0.0.3",
     "@sebastienelet/agent-measure": "0.0.1",
-    "@sebastienelet/agent-reach-adapter": "0.0.1",
     "@sebastienelet/agent-skills": "git+https://github.com/SebastienElet/agent-skills.git#main",
     "@sebastienelet/proof-integrity-review": "0.0.1",
+    "agent-browser": "0.45.1",
     "archify-upstream": "https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz",
     "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c"
   },

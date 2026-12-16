@@ -26,12 +26,24 @@ Run the Make targets from `~/.dotfiles`.
 Stow refuses to overwrite conflicting files in your home directory. On `main`,
 `make update` can commit and push changes to the agent skills and Neovim lockfiles.
 
+`make install` also installs `agent-browser` at the exact version in `package.json`
+and downloads Chrome for Testing into `~/.agent-browser/browsers`. The CLI reuses
+an already downloaded Chrome version; a newer stable Chrome is downloaded when available.
+Stow exposes the CLI at `~/.local/bin/agent-browser` (on the managed Fish `PATH`)
+and its upstream discovery skill to Codex, Claude Code, Cursor and Antigravity.
+The skill loads version-matched instructions with `agent-browser skills get core`.
+Use this CLI for browser automation; generic web reading keeps the
+[Agent-Reach route](docs/adr/031-lecture-web-agent-reach.md).
+
 ## Repository layout
 
 - [`home/`](home/) mirrors the paths that Stow links into your home directory.
 - [`harness/`](harness/) holds shared agent instructions and skills.
 
 The [Makefile](Makefile) is the entry point for installation and updates.
+Bun installs the agent packages declared in [`package.json`](package.json) using
+[`bun.lock`](bun.lock). The lock retains their required transitive dependencies,
+including Zod; dotfiles does not use Zod directly.
 See the [architecture decision records](docs/adr/README.md) for the
 [installer design](docs/adr/001-makefile-installateur.md) and
 [repository boundaries](docs/adr/038-frontieres-home-harness-tooling.md).

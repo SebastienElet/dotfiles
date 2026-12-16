@@ -59,7 +59,7 @@ validation and workflow.
 
 ## Web Fetching
 
-Use the Agent-Reach skill for web reading. If it is unavailable or cannot retrieve the requested
+Use the Arana skill for web reading. If it is unavailable or cannot retrieve the requested
 content, report the limitation. Keep private or sensitive resources out of hosted readers.
 
 ## Verification Claims
@@ -82,14 +82,6 @@ content, report the limitation. Keep private or sensitive resources out of hoste
   guarantee. State what is held today, and gate every promise on a named end-to-end
   check that runs. This requirement never authorizes a mirror gate; weaken the claim when no
   behaviorally relevant oracle exists.
-
-- **Observe assertion capabilities before replay.** An assertion that reads an environment API
-  (resident memory, clocks, filesystem) requires an observed availability boolean or stable digest
-  in the executor witness and replay fingerprint; image/runtime identity alone is insufficient.
-  For RSS, set `residentMemoryAvailable` only when the read returns a positive safe integer;
-  absent, invalid or throwing reads mean false. Hash the capability, never the volatile measurement.
-  Missing or non-true capability disables replay: execute fresh, preserve the assertions and report
-  the uncovered prerequisite (`resident memory measurement` for RSS).
 
 ## Code Style
 
@@ -181,6 +173,7 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   Stop demandé : ni signalement ni relance.
 - **Livraison.** Défaut et cause racine dans la même PR sauf règle du dépôt ou
   changement sans lien. Découpage des tâches distinct de celui des PR.
+  Sur GitHub, la description de la PR contient `Closes #NNN` pour chaque issue traitée.
 - **Documentation.** Documents durables, concis, à jour ; audits et validations
   ponctuels dans la conversation ou la PR.
 - **Relais.** Faits, contraintes et pistes invalidées sans préécrire la solution.

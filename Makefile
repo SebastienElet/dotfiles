@@ -4,6 +4,7 @@ install:
 	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
 	brew bundle --file=Brewfile
 	if [ -f package.json ]; then bun install --frozen-lockfile; fi
+	node_modules/.bin/agent-browser install
 	stow --dir=. --target="$(HOME)" --no-folding home
 	mkdir -p \
 		"$(HOME)/.claude/skills" \
@@ -18,9 +19,21 @@ install:
 		agent-skills agent-handoff proof-integrity-review
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.gemini/config/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review
+	@if command -v codex >/dev/null 2>&1; then \
+		codex plugin marketplace add "$$(brew --prefix arana@0.3.3)/share/arana@0.3.3" && \
+		codex plugin add arana@arana; \
+	fi
+	@if command -v claude >/dev/null 2>&1; then \
+		claude plugin marketplace add "$$(brew --prefix arana@0.3.3)/share/arana@0.3.3" && \
+		claude plugin install arana@arana; \
+	fi
 
 optional: install
 	brew bundle --file=Brewfile.optional
+	@if [ "$$(uname -sm)" = "Darwin arm64" ]; then \
+		PATH="$$(brew --prefix rustup)/bin:$$PATH" herdr plugin install \
+			SebastienElet/herdr-worktree-cleanup --ref refs/tags/v1.0.4 --yes; \
+	fi
 	cargo install --locked --git https://github.com/hoklims/assertledger --tag v3.7.0 assertledger
 
 update:
