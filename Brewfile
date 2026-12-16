@@ -1,3 +1,5 @@
+tap "sebastienelet/tap"
+
 brew "bottom"
 brew "broot"
 brew "bun"
@@ -13,6 +15,7 @@ brew "neovim"
 brew "procs"
 brew "ripgrep"
 brew "rustup"
+brew "sebastienelet/tap/arana@0.3.3", trusted: true
 brew "starship"
 brew "stow"
 brew "tmux"

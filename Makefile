@@ -19,6 +19,14 @@ install:
 		agent-skills agent-handoff proof-integrity-review
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.gemini/config/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review
+	@if command -v codex >/dev/null 2>&1; then \
+		codex plugin marketplace add "$$(brew --prefix arana@0.3.3)/share/arana@0.3.3" && \
+		codex plugin add arana@arana; \
+	fi
+	@if command -v claude >/dev/null 2>&1; then \
+		claude plugin marketplace add "$$(brew --prefix arana@0.3.3)/share/arana@0.3.3" && \
+		claude plugin install arana@arana; \
+	fi
 
 optional: install
 	brew bundle --file=Brewfile.optional

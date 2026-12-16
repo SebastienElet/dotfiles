@@ -59,7 +59,7 @@ validation and workflow.
 
 ## Web Fetching
 
-Use the Agent-Reach skill for web reading. If it is unavailable or cannot retrieve the requested
+Use the Arana skill for web reading. If it is unavailable or cannot retrieve the requested
 content, report the limitation. Keep private or sensitive resources out of hosted readers.
 
 ## Verification Claims
