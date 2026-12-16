@@ -53,10 +53,16 @@ règle, pas de la présence d'un fichier d'instructions supplémentaire.
 
 ## Décision
 
-Les deux règles à déclenchement permanent sont écrites dans `harness/AGENTS.md` : leur retrait
+À l'admission initiale, les deux règles à déclenchement permanent sont écrites dans `harness/AGENTS.md` : leur retrait
 change le comportement. La règle sur le code qui refuse ne l'est pas : son déclenchement est
 conditionnel, elle devient la skill `code-enforcement`, qui ne coûte que sa description en
 contexte et que les deux agents découvrent par divulgation progressive.
+
+L'inventaire de [#952](https://github.com/SebastienElet/dotfiles/issues/952) ne conserve que la
+puce « Name the environment », inchangée depuis cette mesure au bloc. Les formulations
+courantes sur la couverture et les contournements ont été réécrites depuis la mesure ; elles
+sont retirées faute d'ablation de ces variantes. Les résultats historiques restent valables
+pour les textes et l'environnement mesurés ; ce retrait ne démontre pas leur inefficacité.
 
 Une skill que personne ne charge étant du poids mort, son déclenchement est mesuré à son tour :
 sur une demande de garde côté client qui n'emploie aucun mot du vocabulaire de la skill, quatre

@@ -3,6 +3,7 @@
 - **Statut** : accepté
 - **Date** : 2026-08
 - **Révision** : 2026-12-04 — portées conservées dans un fichier global unique (#774)
+- **Révision** : 2026-12-16 — retrait des consignes sans mécanisme ni ablation probante (#952)
 - **Commits** : `3005717` (#47)
 
 ## Contexte
@@ -20,18 +21,19 @@ un fichier commun pour supprimer les imports et l'assemblage.
 
 ## Décision
 
-`harness/AGENTS.md` contient les conventions transverses, l'identité (langue,
-registre, priorités), les biais et attentes de travail, puis les préférences
-visuelles. Les sections issues de `SOUL.md` et `USER.md` conservent leurs titres
-et leur texte. Ce fichier global vaut pour tous les projets ; l'`AGENTS.md`
-racine de chaque dépôt porte ses règles locales.
+`harness/AGENTS.md` porte les instructions transverses retenues. L'inventaire
+de #952 retire les consignes d'identité, de travail et de présentation sans
+mécanisme d'application ni ablation probante. Les anciennes sections
+`SOUL.md` et `USER.md` disparaissent ; la réunion des sources n'impose pas de
+conserver leur contenu. Ce fichier global vaut pour tous les projets ;
+l'`AGENTS.md` racine de chaque dépôt porte ses règles locales.
 
 Les anciens fichiers séparés sont supprimés. Le déploiement suit
 l'[ADR-024 révisée](024-instructions-ia-versionnees.md).
 
 ## Conséquences
 
-- Voix et préférences s'appliquent hors de ce dépôt.
+- Les instructions globales retenues s'appliquent hors de ce dépôt.
 - Une contradiction se tranche par la portée de l'instruction concernée.
 - Un seul fichier global à maintenir, distinct des règles locales des dépôts.
 
