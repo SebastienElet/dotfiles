@@ -25,6 +25,9 @@ Before implementing any request:
 - If an ADR itself appears wrong, do not repair it opportunistically. Propose a minimal
   issue naming the ADR, the proven contradiction and its impact; leave the investigation
   and correction to a fresh agent/session after validation.
+- Before writing a custom script or mechanism, check whether a native system tool or an
+  already installed tool covers the need, and use it when it does. Preferring a small helper
+  over a new dependency does not justify reimplementing an existing tool.
 - Before compensating in owned code for an assumed behavior of an external dependency,
   verify its current official documentation and the local configuration.
 - Cite a source by its status, not its title: a proposal is not authority, and a dated
