@@ -175,7 +175,10 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   changement sans lien. Découpage des tâches distinct de celui des PR.
   Sur GitHub, la description de la PR contient `Closes #NNN` pour chaque issue traitée.
 - **Documentation.** Documents durables, concis, à jour ; audits et validations
-  ponctuels dans la conversation ou la PR.
+  ponctuels dans la conversation ou la PR. Le README racine présente le dépôt et son
+  installation : n’y ajoutez pas de documentation d’outil ou de comportement, sauf demande
+  explicite de l’issue de modifier le README. Les détails d’usage restent dans la description
+  de la PR ou dans le README du dépôt de l’outil.
 - **Relais.** Faits, contraintes et pistes invalidées sans préécrire la solution.
   Environ 60 % de contexte visible signale de préparer la suite.
 
