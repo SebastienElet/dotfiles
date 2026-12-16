@@ -35,6 +35,36 @@ The skill loads version-matched instructions with `agent-browser skills get core
 Use this CLI for browser automation; generic web reading keeps the
 [Agent-Reach route](docs/adr/031-lecture-web-agent-reach.md).
 
+## Agent supervisor
+
+`make install` builds `agent-supervisor` from the exact Git revision in the Makefile
+with Rust 1.98.1 and deploys its LaunchAgent with Stow. The job monitors
+`SebastienElet/agent-supervisor` in `--dry-run` mode, without sending webhooks.
+It runs at login and every 120 seconds while the Mac is awake. Missed intervals
+during sleep or an active pass are skipped. The CLI's exclusive lock also excludes
+manual passes using the same state directory and mode.
+
+Load the job after installation, or unload it before reloading a changed plist:
+
+```sh
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.sebastienelet.agent-supervisor.plist"
+launchctl print "gui/$(id -u)/com.sebastienelet.agent-supervisor"
+launchctl bootout "gui/$(id -u)/com.sebastienelet.agent-supervisor"
+```
+
+The latest report is `~/Library/Logs/agent-supervisor.json`; failures go to
+`~/Library/Logs/agent-supervisor.err`. Each pass replaces these logs. Read the
+last persisted pass time (UTC) even if the latest attempt failed:
+
+```sh
+plutil -extract updated_at raw -o - "$HOME/.local/state/agent-supervisor/dry-run/state.json"
+```
+
+The job needs working `herdr`, `codexbar` and authenticated `gh` commands.
+Installing the private source also requires GitHub SSH access. GitHub Actions
+skips this private installation; verify it on the personal Mac.
+Live webhook delivery remains a separate configuration decision.
+
 ## Repository layout
 
 - [`home/`](home/) mirrors the paths that Stow links into your home directory.
