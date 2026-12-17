@@ -9,8 +9,19 @@
         <string>/bin/sh</string>
         <string>-c</string>
         <string>export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+secret_file="$HOME/.config/agent-supervisor/webhook-secret"
+if [ ! -f "$secret_file" ] || [ ! -r "$secret_file" ] || [ "$(/usr/bin/stat -f '%Lp' "$secret_file")" != 600 ]; then
+    printf '%s\n' "agent-supervisor: webhook secret file must be a readable regular file with mode 600: $secret_file" &gt;&amp;2
+    exit 1
+fi
+if ! AGENT_SUPERVISOR_WEBHOOK_SECRET=$(/bin/cat "$secret_file") || [ -z "$AGENT_SUPERVISOR_WEBHOOK_SECRET" ]; then
+    printf '%s\n' "agent-supervisor: failed to read a non-empty webhook secret from $secret_file" &gt;&amp;2
+    exit 1
+fi
+export AGENT_SUPERVISOR_WEBHOOK_SECRET
+export AGENT_SUPERVISOR_WEBHOOK_URL=https://api2.cursor.sh/automations/webhook/b68e01cf-0108-58e8-9efb-c066910ef096
 /usr/sbin/newsyslog -r -s -d "$HOME" -f "$HOME/.config/agent-supervisor/newsyslog.conf" || exit
-exec /opt/homebrew/bin/agent-supervisor run --dry-run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
+exec /opt/homebrew/bin/agent-supervisor run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
