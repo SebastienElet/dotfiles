@@ -30,7 +30,11 @@ if ! AGENT_SUPERVISOR_WEBHOOK_URL=$(/bin/cat "$url_file") || [ -z "$AGENT_SUPERV
 fi
 export AGENT_SUPERVISOR_WEBHOOK_URL
 /usr/sbin/newsyslog -r -s -d "$HOME" -f "$HOME/.config/agent-supervisor/newsyslog.conf" || exit
-exec /opt/homebrew/bin/agent-supervisor run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"</string>
+if [ ! -e "$HOME/.config/agent-supervisor/sources.json" ]; then
+    exec /opt/homebrew/bin/agent-supervisor run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"
+else
+    exec /opt/homebrew/bin/agent-supervisor run --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"
+fi</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
