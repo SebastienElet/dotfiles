@@ -1,7 +1,7 @@
 {
   "CopilotChat.nvim": { "branch": "main", "commit": "2b7da97d655416462d4d5c38d0eb1f1eacc900a2" },
   "LazyVim": { "branch": "main", "commit": "855de2264b7522ee0946c75127acc2ddca674e1b" },
-  "SchemaStore.nvim": { "branch": "main", "commit": "1d0f91de33e3c508cd872129332704a4201d262c" },
+  "SchemaStore.nvim": { "branch": "main", "commit": "9af67c7f3b059857c51b0d663c0d6eb8182e8b94" },
   "auto-dark-mode.nvim": { "branch": "main", "commit": "2b16a24c202892e61fca7df4d2d7c4c872a44165" },
   "blink-copilot": { "branch": "main", "commit": "7ad8209b2f880a2840c94cdcd80ab4dc511d4f39" },
   "blink.cmp": { "branch": "main", "commit": "78336bc89ee5365633bcf754d93df01678b5c08f" },
@@ -30,7 +30,7 @@
   "nui.nvim": { "branch": "main", "commit": "10fc361835c856ba4233ef5ea135b919bf3dce97" },
   "nvim-lint": { "branch": "master", "commit": "232133d6aac0863e839abd81260c37da4c03f051" },
   "nvim-lspconfig": { "branch": "master", "commit": "69e09c3172550c5c345ebdde6e57e9967733c0d9" },
-  "nvim-treesitter": { "branch": "main", "commit": "ac130d8d0b6bbcd7e1bb77c350790739557b224b" },
+  "nvim-treesitter": { "branch": "main", "commit": "76b73e307f1f1f207780457cbdf94107dabbd01a" },
   "nvim-treesitter-textobjects": { "branch": "main", "commit": "5c7b0263797dfd1bd6202f2b219f3b53a80b2187" },
   "nvim-ts-autotag": { "branch": "main", "commit": "dbecc3dacf47cfb6a68c444fc2243034986a61ee" },
   "persistence.nvim": { "branch": "main", "commit": "b20b2a7887bd39c1a356980b45e03250f3dce49c" },
