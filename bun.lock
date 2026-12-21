@@ -15,7 +15,7 @@
         "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c",
       },
       "devDependencies": {
-        "@cspell/dict-fr-fr": "2.3.2",
+        "@cspell/dict-fr-fr": "2.3.3",
         "cspell": "10.7.0",
         "prettier": "3.10.3",
       },
@@ -94,7 +94,7 @@
 
     "@cspell/dict-fonts": ["@cspell/dict-fonts@4.0.6", "", {}, "sha512-aR/0csY01dNb0A1tw/UmN9rKgHruUxsYsvXu6YlSBJFu60s26SKr/k1o4LavpHTQ+lznlYMqAvuxGkE4Flliqw=="],
 
-    "@cspell/dict-fr-fr": ["@cspell/dict-fr-fr@2.3.2", "", {}, "sha512-cPNjlavSiMfH/bB/Zl5GEF+94s6C77mdvghvVsclco1Ly0VWN3EpH5L9EE3bDGLDpE7m9EnYfRs8TOfZugGrUg=="],
+    "@cspell/dict-fr-fr": ["@cspell/dict-fr-fr@2.3.3", "", {}, "sha512-Z4zwH+aD9gSXVal73GuovdIANmDCFsXA3w1NHXtv3/4QKvGeeVPfzQr2h60m/r1EdLhylGraixky5EmHVf8ozg=="],
 
     "@cspell/dict-fsharp": ["@cspell/dict-fsharp@1.1.1", "", {}, "sha512-imhs0u87wEA4/cYjgzS0tAyaJpwG7vwtC8UyMFbwpmtw+/bgss+osNfyqhYRyS/ehVCWL17Ewx2UPkexjKyaBA=="],
 

@@ -17,7 +17,7 @@
     "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c"
   },
   "devDependencies": {
-    "@cspell/dict-fr-fr": "2.3.2",
+    "@cspell/dict-fr-fr": "2.3.3",
     "cspell": "10.7.0",
     "prettier": "3.10.3"
   }
