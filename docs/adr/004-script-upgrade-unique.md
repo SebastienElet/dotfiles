@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-07
+- **Révision** : 2026-12-23
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -26,6 +26,11 @@ skills user pour `claude`, `cursor` et `codex` selon l’[ADR-040](040-skills-us
 Si la branche courante est `main` et que `bun.lock` a changé, la cible
 committe ce seul fichier (`chore(deps): update agent-skills lock`) puis le
 pousse vers `origin`.
+
+Si `~/.local/bin/agent-supervisor` est un lien symbolique vers un binaire local
+`.../target/release/agent-supervisor`, la cible vérifie que le dépôt source est
+propre sur `main`, lance `git pull --ff-only` puis reconstruit le binaire avec
+`cargo build --release --locked`.
 
 La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
 `claude update` puis `claude plugin update -y` pour chaque plugin installé
