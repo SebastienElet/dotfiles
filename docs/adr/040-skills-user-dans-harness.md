@@ -12,6 +12,7 @@
 - **Révision** : 2026-12-09 — retrait de la génération de la skill Herdr (#908).
 - **Révision** : 2026-12-14 — source Taste clarifiée et exception front selon l'ADR-029 (#923).
 - **Révision** : 2026-12-15 — projection de la skill amont agent-browser (#943).
+- **Révision** : 2026-12-23 — projection Gemini CLI vers `~/.gemini/skills`.
 
 ## Contexte
 
@@ -42,11 +43,11 @@ Séparer les sources par portée :
 - `harness/stow/npm-skills/` regroupe en paquets Stow (liens vers les `skills/` des paquets Bun)
   `agent-skills`, `agent-handoff` et `proof-integrity-review` ; `make install` fait un
   `--restow` de ces trois paquets vers chaque répertoire user (Claude, Cursor, Agents,
-  Antigravity) ;
+  Gemini CLI, Antigravity) ;
 - les sources restent dans les paquets npm ; elles ne restent pas dans `harness/skills/` ;
 - seuls les liens vers les sources particulières — `archify`, `herdr`,
   `design-taste-frontend` et `agent-browser` — restent versionnés sous `home/.claude/skills/`,
-  `home/.cursor/skills/`, `home/.agents/skills/` et `home/.gemini/config/skills/` ;
+  `home/.cursor/skills/`, `home/.agents/skills/`, `home/.gemini/skills/` et `home/.gemini/config/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
