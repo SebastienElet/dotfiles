@@ -10,12 +10,15 @@ install:
 		"$(HOME)/.claude/skills" \
 		"$(HOME)/.cursor/skills" \
 		"$(HOME)/.agents/skills" \
+		"$(HOME)/.gemini/skills" \
 		"$(HOME)/.gemini/config/skills"
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.claude/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.cursor/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.agents/skills" --restow \
+		agent-skills agent-handoff proof-integrity-review
+	stow --dir=harness/stow/npm-skills --target="$(HOME)/.gemini/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review
 	stow --dir=harness/stow/npm-skills --target="$(HOME)/.gemini/config/skills" --restow \
 		agent-skills agent-handoff proof-integrity-review

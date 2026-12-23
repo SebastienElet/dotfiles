@@ -21,7 +21,7 @@ allégées dans #774.
 
 Les instructions globales vivent dans `harness/AGENTS.md`. Des liens relatifs
 versionnés sous `home/` exposent cette source à Codex, Claude Code, Grok Build,
-Antigravity et au plugin local Cursor. Stow déploie ces liens sans générer de
+Gemini CLI, Antigravity et au plugin local Cursor. Stow déploie ces liens sans générer de
 fichier ([ADR-003](003-deploiement-par-symlinks.md)).
 
 Le fichier commence par le frontmatter `description` et `alwaysApply: true`
