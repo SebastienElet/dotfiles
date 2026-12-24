@@ -57,35 +57,6 @@ update:
 		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock; \
 		git push; \
 	fi
-	if [ -L "$(HOME)/.local/bin/agent-supervisor" ]; then \
-		set -e; \
-		target=$$(readlink "$(HOME)/.local/bin/agent-supervisor"); \
-		case "$$target" in \
-			/*) ;; \
-			*) target="$(HOME)/.local/bin/$$target" ;; \
-		esac; \
-		case "$$target" in \
-			*/target/release/agent-supervisor) repo=$${target%/target/release/agent-supervisor} ;; \
-			*) echo "make update: unexpected agent-supervisor symlink target: $$target" >&2; exit 1 ;; \
-		esac; \
-		if [ ! -e "$$repo/.git" ] || [ ! -f "$$repo/Cargo.toml" ]; then \
-			echo "make update: agent-supervisor checkout not found: $$repo" >&2; \
-			exit 1; \
-		fi; \
-		branch=$$(git -C "$$repo" branch --show-current); \
-		if [ "$$branch" != main ]; then \
-			echo "make update: refusing to update agent-supervisor outside main branch ($$branch)" >&2; \
-			exit 1; \
-		fi; \
-		if [ -n "$$(git -C "$$repo" status --porcelain)" ]; then \
-			echo "make update: refusing to rebuild agent-supervisor with dirty checkout in $$repo" >&2; \
-			git -C "$$repo" status --porcelain >&2; \
-			exit 1; \
-		fi; \
-		git -C "$$repo" pull --ff-only; \
-		rustup_bin="$$(brew --prefix rustup)/bin"; \
-		(cd "$$repo" && PATH="$$rustup_bin:$$PATH" cargo build --release --locked); \
-	fi
 	if command -v mas >/dev/null 2>&1; then mas upgrade; fi
 	if command -v claude >/dev/null 2>&1; then \
 		set -e; \
