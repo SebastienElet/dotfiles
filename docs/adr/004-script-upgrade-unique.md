@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-23
+- **Révision** : 2026-12-24
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -27,10 +27,12 @@ Si la branche courante est `main` et que `bun.lock` a changé, la cible
 committe ce seul fichier (`chore(deps): update agent-skills lock`) puis le
 pousse vers `origin`.
 
-Si `~/.local/bin/agent-supervisor` est un lien symbolique vers un binaire local
-`.../target/release/agent-supervisor`, la cible vérifie que le dépôt source est
-propre sur `main`, lance `git pull --ff-only` puis reconstruit le binaire avec
-`cargo build --release --locked`.
+La mise à jour d'un binaire local `agent-supervisor` compilé depuis son dépôt
+source ne relève pas de `make update`, afin de préserver la frontière de
+l'[ADR-001](001-makefile-installateur.md) et de
+l'[ADR-041](041-frontiere-automatisation-typescript-rust.md) : elle est portée
+nativement par `agent-supervisor` via l'option `[global.self_update]` dans
+`workflows.toml` ([#997](https://github.com/SebastienElet/dotfiles/issues/997)).
 
 La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
 `claude update` puis `claude plugin update -y` pour chaque plugin installé
@@ -57,5 +59,10 @@ l'[ADR-008](008-lockfile-plugins-versionne.md).
 
 ## Alternatives écartées
 
-- Mise à jour automatique planifiée : perte de contrôle sur le moment où
-  l'environnement de travail change.
+- Mise à jour automatique planifiée de l'environnement complet : perte de
+  contrôle sur le moment où l'environnement de travail change (le mécanisme
+  optionnel `[global.self_update]` d'`agent-supervisor` reste activé à la
+  demande et borné à ce seul binaire local).
+- Reconstruction du dépôt local `agent-supervisor` dans `make update` :
+  duplique la logique native d'`agent-supervisor` et ajoute de la politique
+  Shell dans le point d'entrée `Makefile`.
