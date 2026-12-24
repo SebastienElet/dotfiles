@@ -178,11 +178,14 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   changement sans lien. Découpage des tâches distinct de celui des PR.
   Sur GitHub, la description de la PR contient toujours `Closes #NNN` pour chaque issue traitée
   (jamais `Refs #NNN`, même si une vérification post-fusion reste à observer).
-- **Documentation.** Documents durables, concis, à jour ; audits et validations
-  ponctuels dans la conversation ou la PR. Le README racine présente le dépôt et son
-  installation : n’y ajoutez pas de documentation d’outil ou de comportement, sauf demande
-  explicite de l’issue de modifier le README. Les détails d’usage restent dans la description
-  de la PR ou dans le README du dépôt de l’outil.
+- **Documentation.** Documents durables, courts et denses : ne pas paraphraser ce qui se
+  lit déjà dans le dépôt (code, `--help`, configuration, CI, tests) — y renvoyer. Audits et
+  validations ponctuels restent dans la conversation ou la PR. Le README racine présente le
+  dépôt et son installation : n’y ajoutez pas de documentation d’outil ou de comportement,
+  sauf demande explicite de l’issue de modifier le README. Les détails d’usage restent dans
+  la description de la PR ou dans le README du dépôt de l’outil. Un README modifié reste une
+  porte d’entrée brève (quoi, comment, schéma ou démarrage rapide si utile, liens vers
+  `--help` et `docs/`) ; un ajout ciblé tient en quelques lignes.
 - **Relais.** Faits, contraintes et pistes invalidées sans préécrire la solution.
   Environ 60 % de contexte visible signale de préparer la suite.
 
