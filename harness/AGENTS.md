@@ -176,7 +176,8 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   Stop demandé : ni signalement ni relance.
 - **Livraison.** Défaut et cause racine dans la même PR sauf règle du dépôt ou
   changement sans lien. Découpage des tâches distinct de celui des PR.
-  Sur GitHub, la description de la PR contient `Closes #NNN` pour chaque issue traitée.
+  Sur GitHub, la description de la PR contient toujours `Closes #NNN` pour chaque issue traitée
+  (jamais `Refs #NNN`, même si une vérification post-fusion reste à observer).
 - **Documentation.** Documents durables, concis, à jour ; audits et validations
   ponctuels dans la conversation ou la PR. Le README racine présente le dépôt et son
   installation : n’y ajoutez pas de documentation d’outil ou de comportement, sauf demande
