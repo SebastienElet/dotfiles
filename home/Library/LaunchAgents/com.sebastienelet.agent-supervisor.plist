@@ -30,7 +30,7 @@ if ! AGENT_SUPERVISOR_WEBHOOK_URL=$(/bin/cat "$url_file") || [ -z "$AGENT_SUPERV
 fi
 export AGENT_SUPERVISOR_WEBHOOK_URL
 /usr/sbin/newsyslog -r -s -d "$HOME" -f "$HOME/.config/agent-supervisor/newsyslog.conf" || exit
-if [ ! -e "$HOME/.config/agent-supervisor/sources.json" ]; then
+if [ ! -e "$HOME/.config/agent-supervisor/sources.toml" ] &amp;&amp; [ ! -e "$HOME/.config/agent-supervisor/sources.json" ]; then
     exec agent-supervisor run --repo SebastienElet/agent-supervisor --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"
 else
     exec agent-supervisor run --state-dir "$HOME/.local/state/agent-supervisor" --json &gt;&gt;"$HOME/Library/Logs/agent-supervisor.json" 2&gt;&gt;"$HOME/Library/Logs/agent-supervisor.err"
