@@ -16,7 +16,7 @@ brew "procs"
 brew "ripgrep"
 brew "rustup"
 brew "sebastienelet/tap/arana@0.3.3", trusted: true
-brew "sebastienelet/tap/agent-supervisor@0.4.1", trusted: true, args: ["overwrite"], link: :overwrite
+brew "sebastienelet/tap/agent-supervisor@0.5.0", trusted: true, args: ["overwrite"], link: :overwrite
 brew "starship"
 brew "stow"
 brew "tmux"
