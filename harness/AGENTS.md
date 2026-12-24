@@ -177,18 +177,14 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
 - **Livraison.** Défaut et cause racine dans la même PR sauf règle du dépôt ou
   changement sans lien. Découpage des tâches distinct de celui des PR.
   Sur GitHub, la description de la PR contient `Closes #NNN` pour chaque issue traitée.
-- **Documentation.** Documents durables, concis, à jour ; audits et validations
-  ponctuels dans la conversation ou la PR. Le README racine présente le dépôt et son
-  installation : n’y ajoutez pas de documentation d’outil ou de comportement, sauf demande
-  explicite de l’issue de modifier le README. Les détails d’usage restent dans la description
-  de la PR ou dans le README du dépôt de l’outil. Quand la modification d’un `README.md` est
-  explicitement demandée, en faire une porte d’entrée concise qu’un humain ou un agent lit en
-  entier : présenter d’abord ce que fait le projet et comment il fonctionne (visuel ou schéma,
-  installation et démarrage rapide si utile), puis renvoyer vers `--help`, les sources ou
-  `docs/` plutôt que de dupliquer ce qui est déjà lisible dans le dépôt (inventaire de commandes
-  `--help`, architecture interne des modules/crates, inventaire des tests, workflows CI ou
-  Dependabot, détails d’implémentation comme appels système/API, lints ou constantes internes).
-  Limiter un ajout ciblé à quelques lignes dans la structure existante.
+- **Documentation.** Documents durables, courts et denses : ne pas paraphraser ce qui se
+  lit déjà dans le dépôt (code, `--help`, configuration, CI, tests) — y renvoyer. Audits et
+  validations ponctuels restent dans la conversation ou la PR. Le README racine présente le
+  dépôt et son installation : n’y ajoutez pas de documentation d’outil ou de comportement,
+  sauf demande explicite de l’issue de modifier le README. Les détails d’usage restent dans
+  la description de la PR ou dans le README du dépôt de l’outil. Un README modifié reste une
+  porte d’entrée brève (quoi, comment, schéma ou démarrage rapide si utile, liens vers
+  `--help` et `docs/`) ; un ajout ciblé tient en quelques lignes.
 - **Relais.** Faits, contraintes et pistes invalidées sans préécrire la solution.
   Environ 60 % de contexte visible signale de préparer la suite.
 
