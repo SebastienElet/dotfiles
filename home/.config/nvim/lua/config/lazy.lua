@@ -11,6 +11,19 @@ require("lazy").setup({
   spec = {
     -- add LazyVim and import its plugins
     { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+    { import = "lazyvim.plugins.extras.ai.copilot" },
+    { import = "lazyvim.plugins.extras.ai.copilot-chat" },
+    { import = "lazyvim.plugins.extras.formatting.prettier" },
+    { import = "lazyvim.plugins.extras.lang.docker" },
+    { import = "lazyvim.plugins.extras.lang.git" },
+    { import = "lazyvim.plugins.extras.lang.json" },
+    { import = "lazyvim.plugins.extras.lang.markdown" },
+    { import = "lazyvim.plugins.extras.lang.prisma" },
+    { import = "lazyvim.plugins.extras.lang.sql" },
+    { import = "lazyvim.plugins.extras.lang.terraform" },
+    { import = "lazyvim.plugins.extras.lang.typescript" },
+    { import = "lazyvim.plugins.extras.linting.eslint" },
+    { import = "lazyvim.plugins.extras.lsp.none-ls" },
     -- import/override with your plugins
     { import = "plugins" },
   },
@@ -25,8 +38,8 @@ require("lazy").setup({
   },
   checker = {
     enabled = true,
-    notify = false,     -- Désactive les notifications automatiques (voir avec :Lazy)
-    frequency = 86400,  -- Vérifie une fois par jour (en secondes)
+    notify = false, -- Désactive les notifications automatiques (voir avec :Lazy)
+    frequency = 86400, -- Vérifie une fois par jour (en secondes)
   },
   performance = {
     rtp = {

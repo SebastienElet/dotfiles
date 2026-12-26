@@ -25,8 +25,7 @@ Examples:
 ## Steps
 
 1. Inspect the existing owner and nearby patterns before editing:
-   - startup and LazyVim: `home/.config/nvim/init.lua`, `home/.config/nvim/lua/config/lazy.lua`,
-     `home/.config/nvim/lazyvim.json`
+   - startup and LazyVim: `home/.config/nvim/init.lua`, `home/.config/nvim/lua/config/lazy.lua`
    - editor behavior: `home/.config/nvim/lua/config/{options,keymaps,autocmds}.lua`
    - plugins and generated pins: `home/.config/nvim/lua/plugins/`,
      `home/.config/nvim/lazy-lock.json`
