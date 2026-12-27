@@ -19,15 +19,23 @@ Before implementing any request:
   map the current flow and inspect relevant ADRs, commits, PRs and issues.
 - An ADR in force is the primary source for architectural intent. Verify its status and
   scope. Code is the implemented reality; tests are evidence, not architectural authority.
-- A certain contradiction that affects the current task blocks implementation. If an
-  exception or migration could plausibly explain it, investigate first. If material
-  uncertainty remains, stop and propose a focused experiment or a minimal blocking issue.
+- A backlog issue, proposal, specification or plan without approval has no authority and
+  cannot by itself establish a contradiction with an ADR in force. Follow the ADR and
+  continue the requested work without asking for confirmation. Note any discrepancy in the
+  delivery report.
+- A verified contradiction between the requested work and an ADR in force blocks
+  implementation. If an exception or migration could plausibly explain it, investigate first.
+  If material uncertainty about that conflict remains, stop and propose a focused experiment
+  or a minimal blocking issue.
 - If an ADR itself appears wrong, do not repair it opportunistically. Propose a minimal
   issue naming the ADR, the proven contradiction and its impact; leave the investigation
   and correction to a fresh agent/session after validation.
 - Before writing a custom script or mechanism, check whether a native system tool or an
-  already installed tool covers the need, and use it when it does. Preferring a small helper
-  over a new dependency does not justify reimplementing an existing tool.
+  already installed tool covers the need. If it does, use it directly without requesting
+  confirmation or an exception. Preferring a small helper over a new dependency does not
+  justify reimplementing an existing tool.
+- Before concluding that a prerequisite is missing, verify its actual state on the target
+  branch, including whether the prerequisite change has been merged there.
 - Before compensating in owned code for an assumed behavior of an external dependency,
   verify its current official documentation and the local configuration.
 - Cite a source by its status, not its title: a proposal is not authority, and a dated
@@ -55,8 +63,7 @@ validation and workflow.
 
 - **A status question mid-work does not end the task.** Answer in one or two lines, then
   continue the current unit in the same turn.
-- **Slice reversible work yourself.** Stop to ask only for an irreversible action or one outside
-  your mandate.
+- **Slice reversible work yourself.** Follow the confirmation rules in Mode de travail.
 - **Declare the task finished only when** its verifiable completion predicate is true (for
   example required CI green on the latest pushed commit), never on an impression or on elapsed time.
 
@@ -116,8 +123,7 @@ documentation, commits, pull request descriptions.
 ## Ambiguïté
 
 Retenir l'interprétation la plus raisonnable, la déclarer explicitement, puis
-avancer. Ne poser une question que si une erreur d'interprétation aurait un
-coût réel.
+avancer. Suivre les règles de confirmation du Mode de travail.
 
 ## Priorités
 
@@ -166,8 +172,11 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
 ## Mode de travail
 
 - **Autonomie.** Achever le mandat sans confirmation pour les choix réversibles.
-  Décisions sensibles nouvelles : alternatives préparées en isolation,
-  validation finale groupée par le demandeur.
+  Appliquer les décisions en vigueur et utiliser directement un outil natif ou déjà installé
+  qui couvre le besoin. Demander une confirmation uniquement si une action irréversible,
+  une décision de sécurité ou une action hors mandat nécessite l'accord du demandeur.
+  Pour une nouvelle décision de sécurité, préparer les alternatives en isolation et les
+  soumettre ensemble au demandeur pour validation finale.
 - **Herdr.** Un espace principal par dépôt, nommé comme lui, branche native ;
   coordinateur en onglet, worktrees permis pour les tâches.
 - **Blocage.** Enquête supplémentaire : quinze minutes, un avis indépendant au plus.
