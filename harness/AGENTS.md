@@ -188,13 +188,17 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   Sur GitHub, la description de la PR contient toujours `Closes #NNN` pour chaque issue traitée
   (jamais `Refs #NNN`, même si une vérification post-fusion reste à observer).
 - **Documentation.** Documents durables, courts et denses : ne pas paraphraser ce qui se
-  lit déjà dans le dépôt (code, `--help`, configuration, CI, tests) — y renvoyer. Audits et
-  validations ponctuels restent dans la conversation ou la PR. Le README racine présente le
-  dépôt et son installation : n’y ajoutez pas de documentation d’outil ou de comportement,
-  sauf demande explicite de l’issue de modifier le README. Les détails d’usage restent dans
-  la description de la PR ou dans le README du dépôt de l’outil. Un README modifié reste une
-  porte d’entrée brève (quoi, comment, schéma ou démarrage rapide si utile, liens vers
-  `--help` et `docs/`) ; un ajout ciblé tient en quelques lignes.
+  lit déjà dans le dépôt (code, `--help`, configuration, CI, tests) — y renvoyer.
+  Inventaires, diagnostics, audits et validations ponctuels vont dans la description de la
+  PR, un commentaire d'issue ou la réponse, jamais dans un fichier committé. Ne créez ni
+  n'étendez aucun fichier de documentation comportementale sous `docs/` ni le `README`
+  racine sans demande explicite de l'issue ; le `README` racine présente le dépôt et son
+  installation, les détails d'usage restent dans la description de la PR ou le README du
+  dépôt de l'outil. Si un changement de code rend obsolète une documentation qui ne fait
+  que paraphraser le code, la configuration ou `--help`, supprimez-la (ou proposez sa
+  suppression) au lieu de la mettre à jour. Un `README` modifié reste une porte d'entrée
+  brève (quoi, comment, schéma ou démarrage rapide si utile, liens vers `--help`, le code
+  ou un ADR existant) ; un ajout ciblé tient en quelques lignes.
 - **Relais.** Faits, contraintes et pistes invalidées sans préécrire la solution.
   Environ 60 % de contexte visible signale de préparer la suite.
 
@@ -203,6 +207,9 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
 - Garder les retours courts, hiérarchisés et centrés sur la PR.
 - Une revue demande la suppression d'une gate qui recopie une déclaration ou teste un outil externe ;
   elle ne demande jamais d'étendre ses assertions pour la rendre plus exhaustive.
+- Une revue demande la suppression d'une documentation qui paraphrase le code, la configuration
+  ou `--help`, ainsi que de tout inventaire ou audit ponctuel versionné ; elle ne demande
+  jamais de les étendre ni de les maintenir à jour.
 - **Style non bloquant.** Signaler la sur-abstraction sans en faire un motif de blocage ; la
   décision reste à l'auteur.
 - Un constat important peut devenir une issue. S'il est simple et déjà compris, le reviewer
