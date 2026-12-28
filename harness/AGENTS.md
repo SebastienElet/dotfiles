@@ -183,10 +183,13 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   Faits nouveaux à chaque tentative, budget conservé au relais. Continuer l'indépendant.
   Arrêt imposé : signalement final unique (objectif, avancement, blocage, session).
   Stop demandé : ni signalement ni relance.
-- **Livraison.** Défaut et cause racine dans la même PR sauf règle du dépôt ou
-  changement sans lien. Découpage des tâches distinct de celui des PR.
-  Sur GitHub, la description de la PR contient toujours `Closes #NNN` pour chaque issue traitée
-  (jamais `Refs #NNN`, même si une vérification post-fusion reste à observer).
+- **Livraison.** Dans un dépôt Git avec remote configuré, une demande d'implémentation ou de
+  correction (avec ou sans ticket) vaut par défaut mandat complet : vérification locale, commit sur
+  branche de travail dédiée (jamais directement sur `main`/`master`), push ordinaire, PR prête pour
+  revue et suivi de la CI requise. Défaut et cause racine dans la même PR sauf règle du dépôt ou
+  changement sans lien. Découpage des tâches distinct de celui des PR. Sur GitHub, la description
+  de la PR contient toujours `Closes #NNN` pour chaque issue traitée (jamais `Refs #NNN`, même si
+  une vérification post-fusion reste à observer).
 - **Documentation.** Documents durables, courts et denses : ne pas paraphraser ce qui se
   lit déjà dans le dépôt (code, `--help`, configuration, CI, tests) — y renvoyer.
   Inventaires, diagnostics, audits et validations ponctuels vont dans la description de la
