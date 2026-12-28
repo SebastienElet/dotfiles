@@ -27,7 +27,7 @@
   "none-ls.nvim": { "branch": "main", "commit": "838f6f9df491bf0d3e5afc91866a052ed5d6e680" },
   "nui.nvim": { "branch": "main", "commit": "a2ef3bb6d871dc920af900fd653b8338f3339920" },
   "nvim-lint": { "branch": "master", "commit": "232133d6aac0863e839abd81260c37da4c03f051" },
-  "nvim-lspconfig": { "branch": "master", "commit": "939c577a95facce0fb82abf6d2ee61a791a94a7b" },
+  "nvim-lspconfig": { "branch": "master", "commit": "d74c816c4917a3b752adb68b24f82c3900088705" },
   "nvim-treesitter": { "branch": "main", "commit": "8ba77e79d8d734ac2184bfee0aaff397d3eb7f49" },
   "nvim-treesitter-textobjects": { "branch": "main", "commit": "34c0fd669f59b4e4f3d5d0e35989007cce9d7a4c" },
   "nvim-ts-autotag": { "branch": "main", "commit": "1d0a655cbb22cfd01d489bf95e990b40d075b477" },
