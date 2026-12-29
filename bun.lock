@@ -9,7 +9,7 @@
         "@sebastienelet/agent-handoff": "0.0.3",
         "@sebastienelet/agent-measure": "0.0.1",
         "@sebastienelet/agent-skills": "git+https://github.com/SebastienElet/agent-skills.git#main",
-        "@sebastienelet/proof-integrity-review": "0.0.2",
+        "@sebastienelet/proof-integrity-review": "0.0.3",
         "agent-browser": "0.45.1",
         "archify-upstream": "https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz",
         "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c",
@@ -200,11 +200,11 @@
 
     "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#bc5c129", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-bc5c129", "sha512-7EZ0F20+VIutr4fVoHzBZVbnR40mJig2OWzzcyYoqOSo+6GFB+JkNwiulEL/taMZ3Q8PqX7god4SRpnF1JF7wA=="],
 
-    "@sebastienelet/proof-integrity-review": ["@sebastienelet/proof-integrity-review@0.0.2", "", { "optionalDependencies": { "@sebastienelet/proof-integrity-review-darwin-arm64": "0.0.2", "@sebastienelet/proof-integrity-review-linux-x64-gnu": "0.0.2" }, "bin": { "proof-integrity": "bin/proof-integrity.ts" } }, "sha512-ql3gxCILG/9baEZWaG03YdiGuHSTdkO8S51KMZB2DDmNrlgd01KIUGSxkSuwJfyi9rUiZmlhpkwS/+WHp5T2Yw=="],
+    "@sebastienelet/proof-integrity-review": ["@sebastienelet/proof-integrity-review@0.0.3", "", { "optionalDependencies": { "@sebastienelet/proof-integrity-review-darwin-arm64": "0.0.3", "@sebastienelet/proof-integrity-review-linux-x64-gnu": "0.0.3" }, "bin": { "proof-integrity": "bin/proof-integrity.ts" } }, "sha512-4jenFEL6xujI8aufvNYgEb16fTgx10wYtHBEvw+A6ll405kK1YSouiJsQiFzBtI0vJivshq5Css5ed/m40Lcaw=="],
 
-    "@sebastienelet/proof-integrity-review-darwin-arm64": ["@sebastienelet/proof-integrity-review-darwin-arm64@0.0.2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-bow0Rep1k01L0wZFXOIQQDLelaT6eQR9y/V64o6xs1i3jNoOQ7AUpbPFRQDp1fYuuH5SswBkIKg99FE/+UXtVg=="],
+    "@sebastienelet/proof-integrity-review-darwin-arm64": ["@sebastienelet/proof-integrity-review-darwin-arm64@0.0.3", "", { "os": "darwin", "cpu": "arm64" }, "sha512-ShobzMAd6C4nhnJTgHo6ucJsyJ1/4Cdls8oVPJXOslPZjG7StCysKqZ+RUrHIdzSOT1Ne51fd/bB8QQ3oAReaA=="],
 
-    "@sebastienelet/proof-integrity-review-linux-x64-gnu": ["@sebastienelet/proof-integrity-review-linux-x64-gnu@0.0.2", "", { "os": "linux", "cpu": "x64" }, "sha512-xzQrR2I6K6gXZcc+5WLa3OiSvsFIeBRrANa91DOdRCi5qYdUb1uhxKbeNDfhZbMNgtZQ/w8ZQsobEuG7BNiuPg=="],
+    "@sebastienelet/proof-integrity-review-linux-x64-gnu": ["@sebastienelet/proof-integrity-review-linux-x64-gnu@0.0.3", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-fQioIxMEoz+/QmVpeITPT7RBzLv4rSh/PyTPi2tp2r+jKbMrZ+CKMTuXu3AgU3fWxGg7dN/YLwECgcY+aDsJ4w=="],
 
     "@streetsidesoftware/auto-resolve-map": ["@streetsidesoftware/auto-resolve-map@1.0.0", "", {}, "sha512-Qwc4Ep06Rh0pFLv4h6vGZUkUAnpw89IQc4a3MDr0meaaT2J8jLN+D+gv2zQZJAuHl22wNg8cp9gGmpk1NhFm0w=="],
 
