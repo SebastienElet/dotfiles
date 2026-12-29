@@ -43,25 +43,19 @@ return {
         return missing
       end
 
-      local function ensure_installed()
-        local missing = missing_tools()
-        if #missing == 0 then
-          return
-        end
-        if require("mason-core.platform").is_headless then
-          require("mason.api.command").MasonInstall(missing)
-          return
-        end
-        for _, tool in ipairs(missing) do
-          mr.get_package(tool):install()
-        end
-      end
-
-      if require("mason-core.platform").is_headless then
+      local is_headless = require("mason-core.platform").is_headless
+      if is_headless then
         mr.refresh()
-        ensure_installed()
+        local missing = missing_tools()
+        if #missing > 0 then
+          require("mason.api.command").MasonInstall(missing)
+        end
       else
-        mr.refresh(ensure_installed)
+        mr.refresh(function()
+          for _, tool in ipairs(missing_tools()) do
+            mr.get_package(tool):install()
+          end
+        end)
       end
     end,
   },
