@@ -239,6 +239,13 @@ Signaler systématiquement les cas limites et conséquences non voulues du chang
 3. **Dépendance de trop** — si quelques dizaines de lignes sans cas limites sérieux suffisent,
    proposer d'abord cette option. Pour l'orchestration de promesses, vérifier si les primitives
    natives suffisent avant `p-limit`, `p-map`, `p-queue` ou équivalent.
+4. **Verrous et processus** — vérifier la durée des opérations longues sous verrou exclusif face à
+   l'intervalle d'exécution, et l'arrêt de l'ensemble des processus enfants avec des outils natifs.
+5. **Persistance** — vérifier la rétention des données persistantes et l'atomicité des écritures
+   sur plusieurs fichiers.
+6. **Cible publiée** — vérifier l'exécution des tests sur la plateforme réellement publiée.
+7. **Chaîne d'approvisionnement** — vérifier protection de branche, audit des dépendances et mise à
+   jour automatique lorsqu'un changement peut être fusionné ou installé automatiquement.
 
 ## Expériences en cours
 
