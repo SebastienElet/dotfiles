@@ -3,7 +3,7 @@
 install:
 	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required. Install it from https://brew.sh." >&2; exit 1; }
 	brew bundle --file=Brewfile
-	if [ -f package.json ]; then bun install --frozen-lockfile; fi
+	bun install --frozen-lockfile
 	node_modules/.bin/agent-browser install
 	stow --dir=. --target="$(HOME)" --no-folding home
 	mkdir -p \
@@ -47,15 +47,17 @@ update:
 	HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup
 	if [ -f package.json ] && command -v bun >/dev/null 2>&1; then bun update @sebastienelet/agent-skills; fi
 	$(MAKE) install
-	if [ "$$(git branch --show-current)" = main ] && \
-		[ -n "$$(git status --porcelain -- bun.lock)" ]; then \
-		if git status --porcelain | grep -vqE '^.. bun\.lock$$'; then \
+	set -e; \
+	branch=$$(git branch --show-current); \
+	lock_status=$$(git status --porcelain -- bun.lock); \
+	if [ "$$branch" = main ] && [ -n "$$lock_status" ]; then \
+		other=$$(git status --porcelain -- ':!bun.lock'); \
+		if [ -n "$$other" ]; then \
 			echo "make update: refusing bun.lock auto-commit while other paths are dirty" >&2; \
 			git status --porcelain >&2; \
 			exit 1; \
 		fi; \
-		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock; \
-		git push; \
+		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock && git push; \
 	fi
 	if command -v mas >/dev/null 2>&1; then mas upgrade; fi
 	if command -v claude >/dev/null 2>&1; then \
@@ -72,13 +74,15 @@ update:
 	if command -v nvim >/dev/null 2>&1; then \
 		nvim --headless "+Lazy! sync" "+Lazy load mason.nvim" +qa; \
 	fi
-	if [ "$$(git branch --show-current)" = main ] && \
-		[ -n "$$(git status --porcelain -- home/.config/nvim/lazy-lock.json)" ]; then \
-		if git status --porcelain | grep -vqE '^.. home/\.config/nvim/lazy-lock\.json$$'; then \
+	set -e; \
+	branch=$$(git branch --show-current); \
+	lock_status=$$(git status --porcelain -- home/.config/nvim/lazy-lock.json); \
+	if [ "$$branch" = main ] && [ -n "$$lock_status" ]; then \
+		other=$$(git status --porcelain -- ':!home/.config/nvim/lazy-lock.json'); \
+		if [ -n "$$other" ]; then \
 			echo "make update: refusing lazy-lock auto-commit while other paths are dirty" >&2; \
 			git status --porcelain >&2; \
 			exit 1; \
 		fi; \
-		git commit -m 'chore(nvim): update plugins' -- home/.config/nvim/lazy-lock.json; \
-		git push; \
+		git commit -m 'chore(nvim): update plugins' -- home/.config/nvim/lazy-lock.json && git push; \
 	fi
