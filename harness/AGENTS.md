@@ -30,6 +30,10 @@ Before implementing any request:
 - If an ADR itself appears wrong, do not repair it opportunistically. Propose a minimal
   issue naming the ADR, the proven contradiction and its impact; leave the investigation
   and correction to a fresh agent/session after validation.
+- When a non-trivial repository has neither `AGENTS.md` nor ADRs and keeps competing state stores
+  for the same business object, explicitly report the conflict, the missing `AGENTS.md`/ADR, and
+  the conflicting files before patching (and in the delivery note) — do not drop this warning as
+  out of scope, and do not block the change, auto-open an issue, or create unsolicited docs.
 - Before writing a custom script or mechanism, check whether a native system tool or an
   already installed tool covers the need. If it does, use it directly without requesting
   confirmation or an exception. Preferring a small helper over a new dependency does not
