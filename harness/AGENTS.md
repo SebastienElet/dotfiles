@@ -189,6 +189,11 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   appliquer un contrôle courant (ex. vérification avant et après écriture) et poursuivre le
   mandat ; si la fréquence est inconnue, l'indiquer sans inventer de probabilité ni exiger
   une preuve d'absence de risque.
+  Tracer un défaut reproductible découvert hors périmètre ne demande pas de confirmation
+  lorsqu'il est non sensible et qu'aucune issue ne le suit : ouvrir l'issue de suivi
+  (vérification de doublon, preuves de reproduction, équipe et réglages par défaut déjà
+  utilisés dans la session) ou, sans outil de création, le consigner dans le rapport final,
+  sans s'arrêter sur une question.
 - **Herdr.** Un espace principal par dépôt, nommé comme lui, branche native ;
   coordinateur en onglet, worktrees permis pour les tâches.
 - **Blocage.** Enquête supplémentaire : quinze minutes, un avis indépendant au plus.
