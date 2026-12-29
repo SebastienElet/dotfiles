@@ -1,7 +1,7 @@
 {
   "CopilotChat.nvim": { "branch": "main", "commit": "2b7da97d655416462d4d5c38d0eb1f1eacc900a2" },
   "LazyVim": { "branch": "main", "commit": "3160cd5e6ad979e7da9130e5b96e32e25ace771b" },
-  "SchemaStore.nvim": { "branch": "main", "commit": "a3f6efeeab25a8123f7fb1f09af0caefdfefa8f9" },
+  "SchemaStore.nvim": { "branch": "main", "commit": "9653e27aa10ea31111e265f17702a9ccc8db7a0e" },
   "auto-dark-mode.nvim": { "branch": "main", "commit": "2b16a24c202892e61fca7df4d2d7c4c872a44165" },
   "blink-copilot": { "branch": "main", "commit": "7ad8209b2f880a2840c94cdcd80ab4dc511d4f39" },
   "blink.cmp": { "branch": "main", "commit": "78336bc89ee5365633bcf754d93df01678b5c08f" },
