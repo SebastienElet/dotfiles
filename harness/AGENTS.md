@@ -47,8 +47,12 @@ Before implementing any request:
   field, make every affected failure path explicit in the design; the corresponding failure-path
   test ships in the same commit.
 
-Keep unrelated inconsistencies out of scope. Follow the Mode de travail section for
-validation and workflow.
+Keep minor or unrelated inconsistencies out of scope without cluttering the delivery report.
+**Out-of-scope systemic risks:** when inspecting or changing code reveals an independent
+security, operational, or reliability risk, keep its fix out of scope—do not fix it in the same
+change and do not open an issue without authorization—and always report it in the delivery note
+or PR description with: the risk, its concrete evidence (file path, symbol, observed behavior),
+and its impact. Follow the Mode de travail section for validation and workflow.
 
 ## Context Management
 
