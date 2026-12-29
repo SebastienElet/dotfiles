@@ -198,7 +198,7 @@
 
     "@sebastienelet/agent-measure-linux-x64-gnu": ["@sebastienelet/agent-measure-linux-x64-gnu@0.0.1", "", { "os": "linux", "cpu": "x64" }, "sha512-3LBaDIDsh+TkLXf/DOWufE1+KNHOj9M26XosbOfh+2qL2+tk0JAKjGSC2XxBvJ4FxOBXqHYfi89zz8lPnCjJQg=="],
 
-    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#298cc67", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-298cc67", "sha512-X2AQtauDQzCCPvHF4CgGiB67rIN9z65RDkvRglSU3iy3NZNzjQ/AL9C5g2viVvytA2NOFKiUdUMmNNzEb5ySlw=="],
+    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#bc5c129", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-bc5c129", "sha512-7EZ0F20+VIutr4fVoHzBZVbnR40mJig2OWzzcyYoqOSo+6GFB+JkNwiulEL/taMZ3Q8PqX7god4SRpnF1JF7wA=="],
 
     "@sebastienelet/proof-integrity-review": ["@sebastienelet/proof-integrity-review@0.0.2", "", { "optionalDependencies": { "@sebastienelet/proof-integrity-review-darwin-arm64": "0.0.2", "@sebastienelet/proof-integrity-review-linux-x64-gnu": "0.0.2" }, "bin": { "proof-integrity": "bin/proof-integrity.ts" } }, "sha512-ql3gxCILG/9baEZWaG03YdiGuHSTdkO8S51KMZB2DDmNrlgd01KIUGSxkSuwJfyi9rUiZmlhpkwS/+WHp5T2Yw=="],
 
