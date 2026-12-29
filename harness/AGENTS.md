@@ -183,6 +183,12 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   une décision de sécurité ou une action hors mandat nécessite l'accord du demandeur.
   Pour une nouvelle décision de sécurité, préparer les alternatives en isolation et les
   soumettre ensemble au demandeur pour validation finale.
+  Pour une opération bornée et réversible déjà autorisée, sans écritures concurrentes
+  observées ni conséquence grave et difficile à réparer, ne pas traiter un risque de
+  concurrence résiduel comme un veto : évaluer plausibilité, impact et coût de récupération,
+  appliquer un contrôle courant (ex. vérification avant et après écriture) et poursuivre le
+  mandat ; si la fréquence est inconnue, l'indiquer sans inventer de probabilité ni exiger
+  une preuve d'absence de risque.
 - **Herdr.** Un espace principal par dépôt, nommé comme lui, branche native ;
   coordinateur en onglet, worktrees permis pour les tâches.
 - **Blocage.** Enquête supplémentaire : quinze minutes, un avis indépendant au plus.
