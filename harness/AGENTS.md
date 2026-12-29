@@ -165,9 +165,8 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
 - Logs structurés et contextualisés, sans `console.log` ni bruit ; préférer
   CLI, handler ou worker supporté au one-shot. Réglage ponctuel : commandes,
   sans script committé.
-- Production : migration progressive ; hors production sans usages, réécriture
-  cohérente acceptable. Coordonner les auteurs actifs. Compatibilité stricte
-  pour les consommateurs déployés indépendamment.
+- Coordonner les auteurs actifs. Compatibilité stricte pour les consommateurs
+  déployés indépendamment.
 
 ## Mode de travail
 
@@ -190,6 +189,11 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   changement sans lien. Découpage des tâches distinct de celui des PR. Sur GitHub, la description
   de la PR contient toujours `Closes #NNN` pour chaque issue traitée (jamais `Refs #NNN`, même si
   une vérification post-fusion reste à observer).
+- **Stabilisation et migration.** Pour planifier ou rédiger une série d'issues visant à stabiliser
+  ou refondre un système en usage, ordonner les étapes et leurs dépendances ainsi : corrections P0
+  de sécurité et de stabilité → contrats externes réels vérifiés → nouveau chemin en observation
+  puis pilote avec retour arrière testé → suppression de l'ancien chemin. Hors production et sans
+  usage, une réécriture cohérente reste acceptable.
 - **Documentation.** Documents durables, courts et denses : ne pas paraphraser ce qui se
   lit déjà dans le dépôt (code, `--help`, configuration, CI, tests) — y renvoyer.
   Inventaires, diagnostics, audits et validations ponctuels vont dans la description de la
