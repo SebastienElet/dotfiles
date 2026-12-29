@@ -95,7 +95,13 @@ content, report the limitation. Keep private or sensitive resources out of hoste
 
 ## Code Style
 
-- Prefer names and structure that express intent directly.
+- Prefer names and structure that express intent directly. When a change retires or contradicts a
+  business concept, an internal module or symbol whose name still encodes that retired concept is
+  a misleading name invalidated by the change, not an unrelated refactor or style preference:
+  rename it in the same change when the internal surface is bounded and scope is not explicitly
+  locked; if the requester explicitly locks scope to specific files or symbols, or the rename
+  would cross an external contract, respect that boundary, explicitly flag the obsolete name in
+  the delivery note and propose a follow-up rename or dedicated issue.
 - **Write no comment.** One is admissible only when it records a fact living outside the file
   — upstream defect, protocol quirk, deliberate deviation — and names that fact. Doc comments
   a project's tooling requires are out of scope.
