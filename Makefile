@@ -35,7 +35,7 @@ optional: install
 	brew bundle --file=Brewfile.optional
 	@if [ "$$(uname -sm)" = "Darwin arm64" ]; then \
 		PATH="$$(brew --prefix rustup)/bin:$$PATH" herdr plugin install \
-			SebastienElet/herdr-worktree-cleanup --ref refs/tags/v1.0.4 --yes; \
+			SebastienElet/herdr-worktree-cleanup --ref refs/tags/v1.1.0 --yes; \
 	fi
 	cargo install --locked --git https://github.com/hoklims/assertledger --tag v3.18.0 assertledger
 

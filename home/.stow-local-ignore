@@ -4,4 +4,3 @@
 ^/\.config/fish/conf\.d/fzf\.fish$
 ^/\.config/fish/functions/(_fzf.*|fzf_configure_bindings|fisher)\.fish$
 ^/\.config/fish/completions$
-^/\.local/share/herdr-worktree-cleanup$
