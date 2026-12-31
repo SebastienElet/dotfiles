@@ -58,7 +58,13 @@ update:
 		fi; \
 		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock && git push; \
 	fi
-	if command -v mas >/dev/null 2>&1; then mas upgrade; fi
+	if command -v mas >/dev/null 2>&1; then \
+		set -e; \
+		outdated_json=$$(mas outdated --json); \
+		upgradable_ids=$$(printf '%s\n' "$$outdated_json" | \
+			jq -r 'select(.receiptIsVPPLicensed != true) | .adamID'); \
+		if [ -n "$$upgradable_ids" ]; then mas upgrade $$upgradable_ids; fi; \
+	fi
 	if command -v claude >/dev/null 2>&1; then \
 		set -e; \
 		claude update; \
