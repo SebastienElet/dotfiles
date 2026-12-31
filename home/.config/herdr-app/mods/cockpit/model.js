@@ -7,6 +7,8 @@ export const TABS = [
   { id: "prs", label: "PRs" },
 ];
 
+export const TEMPLATES = ["agy", "codex", "claude"];
+
 export const CATEGORY_ORDER = ["decision", "human_action", "validation", "external_wait"];
 
 export const CATEGORY_META = {
@@ -14,6 +16,15 @@ export const CATEGORY_META = {
   human_action: { id: "human_action", label: "Actions humaines", actionable: true },
   validation: { id: "validation", label: "Validations", actionable: true },
   external_wait: { id: "external_wait", label: "Attentes externes", actionable: false },
+};
+
+export const DELIVERY_RANK = {
+  none: 0,
+  sending: 2,
+  stale: 3,
+  uncertain: 3,
+  sent: 4,
+  applied: 5,
 };
 
 export const SOURCE_ICONS = {
@@ -66,6 +77,16 @@ export function parseState(text) {
   }
 }
 
+export function mergeDeliveryState(serverState, localRecord) {
+  const server = serverState || "none";
+  if (!localRecord) return server;
+  if (localRecord.state === "sending" && server === "none") return "sending";
+  if (server === "applied" || localRecord.state === "applied") return "applied";
+  const serverRank = DELIVERY_RANK[server] ?? 0;
+  const localRank = DELIVERY_RANK[localRecord.state] ?? 0;
+  return localRank >= serverRank ? localRecord.state : server;
+}
+
 export function runById(state) {
   const map = new Map();
   for (const run of state?.runs ?? []) {
@@ -85,25 +106,72 @@ export function isLostRun(run, liveTerminalIds, hcOk) {
 }
 
 export function isSourceDown(state, repo, kind) {
-  const repoSources = state?.sources?.repos?.[repo];
-  if (!repoSources) return false;
-  const entry = repoSources[kind];
+  const entry = state?.sources?.repos?.[repo]?.[kind];
   return Boolean(entry && entry.ok === false);
 }
 
 export function isReviewActionable(review) {
   if (!review || review.is_draft) return false;
-  if (!review.verdict) return true;
-  return review.verdict.sha !== review.head_sha;
+  return !review.verdict || review.verdict.sha !== review.head_sha;
 }
 
-export function buildViewModel(state, liveTerminals, nowMs) {
-  if (!state) return null;
-  const liveIds = new Set(
-    (liveTerminals ?? [])
-      .filter((t) => t && t.state !== "finished" && typeof t.address === "string")
-      .map((t) => t.address),
+export function launchBlockReason(vm, { repo, sourceKind, blockedBy = [], activeRun = null }) {
+  if (!vm) return "État indisponible";
+  if (vm.stale) return "État obsolète (> 15 min)";
+  if (vm.hcDown) return "Herdr Core indisponible";
+  if (vm.state.paused) return "Pause active";
+  if (isSourceDown(vm.state, repo, sourceKind)) return "Source en erreur";
+  if (blockedBy.length > 0) return `Dépendance ouverte (${blockedBy.length})`;
+  if (activeRun && (activeRun.state === "active" || activeRun.state === "launching" || activeRun.state === "reserved")) {
+    return "Déjà en cours";
+  }
+  const cap = vm.state.capacity;
+  if ((cap?.active ?? 0) >= (cap?.max_active ?? 0)) {
+    return `Cap ce Mac atteint (${cap?.active ?? 0}/${cap?.max_active ?? 0})`;
+  }
+  const repoCap = cap?.repos?.[repo];
+  if (repoCap && repoCap.active >= repoCap.max_active) {
+    return `Cap ${shortRepo(repo)} atteint (${repoCap.active}/${repoCap.max_active})`;
+  }
+  return null;
+}
+
+export function buildPromptPreview(templateText, kind, target) {
+  const base =
+    templateText ??
+    (kind === "review"
+      ? "Relisez la pull request #{{pr.number}} du dépôt {{repo}} au commit `{{pr.head_sha}}`.\nTitre : {{pr.title}} ({{pr.url}})."
+      : kind === "fix"
+        ? "Corrigez la pull request #{{pr.number}} du dépôt {{repo}} sur la branche {{branch}} (`{{pr.head_sha}}`).\nChecks : {{ci.failing_checks}}."
+        : "Implémentez {{ticket.key}} dans {{repo}} sur la branche {{branch}}.\nTitre : {{ticket.title}} ({{ticket.url}}).");
+  const vars = {
+    repo: target.repo ?? "",
+    branch: target.branch ?? "auto",
+    "ticket.key": target.key ?? "",
+    "ticket.title": target.title ?? "",
+    "ticket.url": target.url ?? "",
+    "pr.number": target.number != null ? String(target.number) : "",
+    "pr.title": target.title ?? "",
+    "pr.url": target.url ?? "",
+    "pr.head_sha": target.head_sha ?? "",
+    "ci.failing_checks": target.failing_checks ?? "voir la forge",
+    result_path: "~/.local/state/herdr-cockpit/runs/<run_id>.json",
+    verdict_path: "~/.local/state/herdr-cockpit/verdicts/<run_id>.json",
+  };
+  return base.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, name) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : match,
   );
+}
+
+export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}) {
+  if (!state) return null;
+  const liveMap = new Map();
+  for (const term of liveTerminals ?? []) {
+    if (term && term.state !== "finished" && typeof term.address === "string") {
+      liveMap.set(term.address, term);
+    }
+  }
+  const liveIds = new Set(liveMap.keys());
   const hcSource = state.sources?.hc ?? { ok: false, observed_at: null, error: "hc inconnu" };
   const hcDown = hcSource.ok === false;
   const inboxSource = state.sources?.inbox ?? { ok: false, observed_at: null, error: null };
@@ -112,11 +180,30 @@ export function buildViewModel(state, liveTerminals, nowMs) {
   const stale = !Number.isFinite(generatedMs) || ageMs > STALE_MS;
 
   const runs = runById(state);
+  const pinnedIds = new Set((state.queue ?? []).filter((entry) => entry.pinned).map((entry) => entry.work_id));
   const lostRuns = (state.runs ?? []).filter((r) => isLostRun(r, liveIds, !hcDown));
-  const interventions = (state.interventions ?? []).map((item) => ({
-    ...item,
-    terminalMissing: Boolean(item.terminal_id && !hcDown && !liveIds.has(item.terminal_id)),
-  }));
+  const interventions = (state.interventions ?? []).map((item) => {
+    const term = item.terminal_id ? liveMap.get(item.terminal_id) : null;
+    const termStatus = term?.status ?? null;
+    const localDel = localDeliveries[item.fingerprint];
+    const delivery = mergeDeliveryState(item.delivery, localDel);
+    const blockedTerminal =
+      termStatus === "blocked" || termStatus === "auth" || termStatus === "trust" || termStatus === "error";
+    return {
+      ...item,
+      delivery,
+      terminalMissing: Boolean(item.terminal_id && !hcDown && !liveIds.has(item.terminal_id)),
+      blockedTerminal,
+      canInlineReply: Boolean(
+        item.origin === "agent" &&
+          item.terminal_id &&
+          !hcDown &&
+          liveIds.has(item.terminal_id) &&
+          !blockedTerminal &&
+          delivery !== "applied",
+      ),
+    };
+  });
 
   const actionableInterventions = interventions.filter(
     (item) => CATEGORY_META[item.category]?.actionable && item.delivery !== "applied",
@@ -136,25 +223,11 @@ export function buildViewModel(state, liveTerminals, nowMs) {
     const repoTracker = (state.tickets ?? []).find((tk) => tk.repo === repo)?.tracker;
     if (entry?.forge?.ok === false) {
       const iconKey = repoForge ?? (String(entry.forge.error ?? "").includes("bkt") ? "bitbucket" : "github");
-      failedSources.push({
-        id: `forge:${repo}`,
-        kind: "forge",
-        iconKey,
-        repo,
-        label: `Forge · ${shortRepo(repo)}`,
-        ...entry.forge,
-      });
+      failedSources.push({ id: `forge:${repo}`, kind: "forge", iconKey, repo, label: `Forge · ${shortRepo(repo)}`, ...entry.forge });
     }
     if (entry?.tracker?.ok === false) {
       const iconKey = repoTracker ?? (String(entry.tracker.error ?? "").includes("linear") ? "linear" : "github");
-      failedSources.push({
-        id: `tracker:${repo}`,
-        kind: "tracker",
-        iconKey,
-        repo,
-        label: `Tracker · ${shortRepo(repo)}`,
-        ...entry.tracker,
-      });
+      failedSources.push({ id: `tracker:${repo}`, kind: "tracker", iconKey, repo, label: `Tracker · ${shortRepo(repo)}`, ...entry.tracker });
     }
   }
 
@@ -167,6 +240,7 @@ export function buildViewModel(state, liveTerminals, nowMs) {
     inboxSource,
     failedSources,
     runs,
+    pinnedIds,
     lostRuns,
     liveIds,
     interventions,
@@ -184,11 +258,7 @@ export function pickNextFocusTarget(vm) {
   for (const category of CATEGORY_ORDER) {
     if (!CATEGORY_META[category].actionable) continue;
     const match = vm.interventions.find(
-      (item) =>
-        item.category === category &&
-        item.delivery !== "applied" &&
-        item.terminal_id &&
-        vm.liveIds.has(item.terminal_id),
+      (item) => item.category === category && item.delivery !== "applied" && item.terminal_id && vm.liveIds.has(item.terminal_id),
     );
     if (match) return { kind: "terminal", terminal: match.terminal_id, tab: "arbitrer" };
   }
