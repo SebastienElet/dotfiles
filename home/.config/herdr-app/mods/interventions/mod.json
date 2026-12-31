@@ -1,0 +1,19 @@
+{
+  "name": "interventions",
+  "version": "0.1.0",
+  "focusable": true,
+  "palette": [
+    {
+      "command": "toggle",
+      "label": "Interventions: Afficher ou masquer le panneau"
+    },
+    {
+      "command": "refresh",
+      "label": "Interventions: Actualiser les sources"
+    },
+    {
+      "command": "focus-next",
+      "label": "Interventions: Rejoindre la prochaine demande urgente"
+    }
+  ]
+}
