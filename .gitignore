@@ -7,6 +7,8 @@ home/.config/fish/functions/fisher.fish
 home/.config/fish/completions
 home/.config/fish/conf.d/fzf.fish
 home/.config/fish/fish_variables
+home/.config/herdr-app/mods/**/gpui-kit.d.ts
+home/.config/herdr-app/mods/**/jsconfig.json
 .DS_Store
 
 # Temporary working files

@@ -5,7 +5,9 @@ install:
 	brew bundle --file=Brewfile
 	bun install --frozen-lockfile
 	node_modules/.bin/agent-browser install
-	stow --dir=. --target="$(HOME)" --no-folding home
+	stow --dir=. --target="$(HOME)" --no-folding --ignore='^\.config/herdr-app/mods(/|$$)' home
+	mkdir -p "$(HOME)/.config/herdr-app/mods"
+	stow --dir=home/.config/herdr-app --target="$(HOME)/.config/herdr-app/mods" --restow mods
 	mkdir -p \
 		"$(HOME)/.claude/skills" \
 		"$(HOME)/.cursor/skills" \
