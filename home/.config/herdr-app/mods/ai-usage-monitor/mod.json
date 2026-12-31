@@ -1,0 +1,87 @@
+{
+  "place": "none",
+  "title": "AI Usage",
+  "focusable": true,
+  "overlay": {
+    "kind": "window",
+    "key": "ai-usage-monitor",
+    "keep": true,
+    "width": 480,
+    "height": 580
+  },
+  "palette": [
+    {
+      "title": "AI Usage: Toggle Side Panel (All Tabs)",
+      "command": "layout.toggle",
+      "args": {
+        "id": "ai-usage-panel"
+      },
+      "group": "Usage",
+      "words": "antigravity quota tokens credits claude grok codex opencode subscription panel drawer heatmap"
+    },
+    {
+      "title": "AI Usage: Toggle Floating Window",
+      "command": "mod.open",
+      "args": {
+        "name": "ai-usage-monitor"
+      },
+      "group": "Usage",
+      "words": "antigravity quota tokens credits claude grok codex opencode subscription overlay heatmap"
+    },
+    {
+      "title": "AI Usage: Open Split Pane (Right)",
+      "command": "pane.split",
+      "args": {
+        "direction": "right",
+        "mod": "ai-usage-monitor"
+      },
+      "group": "Usage",
+      "words": "antigravity quota tokens credits claude grok codex subscription"
+    },
+    {
+      "title": "AI Usage: Open Split Pane (Down)",
+      "command": "pane.split",
+      "args": {
+        "direction": "down",
+        "mod": "ai-usage-monitor"
+      },
+      "group": "Usage",
+      "words": "antigravity quota tokens credits claude grok codex subscription"
+    },
+    {
+      "title": "AI Usage: Open in New Tab",
+      "command": "tab.new",
+      "args": {
+        "name": "AI Usage",
+        "mod": "ai-usage-monitor"
+      },
+      "group": "Usage",
+      "words": "antigravity quota tokens credits claude grok codex subscription"
+    },
+    {
+      "title": "AI Usage: Refresh All Providers",
+      "command": "ai-usage-monitor.refresh",
+      "group": "Usage",
+      "words": "reload quota usage update sync"
+    },
+    {
+      "title": "AI Usage: Copy Summary",
+      "command": "ai-usage-monitor.copy",
+      "group": "Usage",
+      "words": "clipboard quota usage status text wrapped"
+    },
+    {
+      "title": "AI Usage: Settings & Profiles",
+      "command": "tab.new",
+      "args": {
+        "name": "AI Usage Settings",
+        "mod": "ai-usage-monitor",
+        "props": {
+          "settings": true
+        }
+      },
+      "group": "Usage",
+      "words": "preferences alerts notifications profiles accounts bar panel setup webhook prices budget"
+    }
+  ]
+}
