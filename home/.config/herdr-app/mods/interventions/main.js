@@ -710,6 +710,12 @@ function collectUnavailableSources({ machines, supervisor, github, linear, inbox
   return issues;
 }
 
+function githubSignalRepo(sig, saved) {
+  const match = /^gh-(?:ci|pr|ci-wait):([^:]*):/.exec(sig?.signalId ?? "");
+  if (match) return match[1] || null;
+  return saved?.refs?.spaceName ?? null;
+}
+
 export function buildInterventionsView({
   terminals = [],
   agents = [],
@@ -801,17 +807,56 @@ export function buildInterventionsView({
     });
   }
 
+  const localCoreUnavailable = machines.some((m) => m.name === null && m.layout === "unavailable");
+  const supervisorRefreshed = Boolean(
+    supervisor?.data
+    && !supervisor.error
+    && supervisor.data.observations_available !== false
+    && supervisor.data.planning_inputs_available !== false,
+  );
+  const inboxRefreshed = Boolean(inbox && !inbox.error && Array.isArray(inbox.items));
+  const githubRefreshed = Boolean(github && !github.error && Array.isArray(github.prs));
+  const refreshedGithubRepos = githubRefreshed
+    ? new Set([github.repo, ...github.prs.map((p) => p?.repository)].filter(Boolean))
+    : new Set();
+
+  const isSavedSignalResolved = (sig, saved) => {
+    if (sig.source === "github") {
+      if (!githubRefreshed) return false;
+      const repo = githubSignalRepo(sig, saved);
+      return repo ? refreshedGithubRepos.has(repo) : true;
+    }
+    if (sig.source === "agent-supervisor") return supervisorRefreshed;
+    if (sig.source === "inbox") return inboxRefreshed;
+    if (sig.source === "hc") {
+      if (localCoreUnavailable) return false;
+      const termAddr = saved.refs?.terminal;
+      if (!termAddr || !liveTerminals.has(termAddr)) return false;
+      const st = terminalStatus(liveTerminals.get(termAddr));
+      if (st === "working" || st === "idle" || st === "done" || st === "blocked" || st === "error") return true;
+      return st === null && saved.terminalSnapshot?.kind === "dialog" && typeof screenChecks?.[termAddr] === "string";
+    }
+    return false;
+  };
+
   for (const saved of persistedState?.openItems ?? []) {
     if (!saved?.id || itemsById.has(saved.id) || !isLocalTarget(saved)) continue;
     const del = deliveries[saved.id] ?? saved.delivery ?? null;
     if (del?.state === "applied" || saved.dismissed) continue;
     if (saved.category === "external_wait") continue;
-    const st = terminalStatus(liveTerminals.get(saved.refs?.terminal));
-    if (st === "working" || st === "idle" || st === "done") continue;
-    if ((st === "blocked" || st === "error") && saved.signals?.every((s) => s.source === "hc")) continue;
+    const savedSignals = Array.isArray(saved.signals) ? saved.signals : [];
+    const remainingSignals = savedSignals.length > 0
+      ? savedSignals.filter((sig) => !isSavedSignalResolved(sig, saved))
+      : savedSignals;
+    if (savedSignals.length > 0 && remainingSignals.length === 0) continue;
+    if (savedSignals.length === 0) {
+      const st = terminalStatus(liveTerminals.get(saved.refs?.terminal));
+      if (st === "working" || st === "idle" || st === "done") continue;
+    }
     const createdAt = saved.createdAt ?? nowMs;
     itemsById.set(saved.id, {
       ...saved,
+      signals: remainingSignals,
       delivery: del,
       persistedOnly: true,
       waitCost: computeWaitCost(
@@ -904,6 +949,81 @@ export const DELIVERY_LABELS = {
   uncertain: "Incertaine",
   stale: "Obsolète",
 };
+
+const DELIVERY_STATE_RANK = {
+  [DELIVERY_STATES.PENDING]: 1,
+  [DELIVERY_STATES.SENDING]: 2,
+  [DELIVERY_STATES.STALE]: 3,
+  [DELIVERY_STATES.UNCERTAIN]: 3,
+  [DELIVERY_STATES.SENT]: 4,
+  [DELIVERY_STATES.APPLIED]: 5,
+};
+
+export function pickNewerDelivery(current, incoming) {
+  if (!current) return incoming ?? null;
+  if (!incoming) return current;
+  const currentAt = Number(current.updatedAt) || 0;
+  const incomingAt = Number(incoming.updatedAt) || 0;
+  if (incomingAt > currentAt) return incoming;
+  if (currentAt > incomingAt) return current;
+  const currentRank = DELIVERY_STATE_RANK[current.state] ?? 0;
+  const incomingRank = DELIVERY_STATE_RANK[incoming.state] ?? 0;
+  if (incomingRank > currentRank) return incoming;
+  return current;
+}
+
+export function mergeDeliveries(currentDeliveries = {}, incomingDeliveries = {}) {
+  const merged = {};
+  const keys = new Set([
+    ...Object.keys(currentDeliveries ?? {}),
+    ...Object.keys(incomingDeliveries ?? {}),
+  ]);
+  for (const key of keys) {
+    const chosen = pickNewerDelivery(currentDeliveries?.[key], incomingDeliveries?.[key]);
+    if (chosen) merged[key] = chosen;
+  }
+  return Object.fromEntries(
+    Object.entries(merged)
+      .sort((a, b) => (Number(b[1]?.updatedAt) || 0) - (Number(a[1]?.updatedAt) || 0))
+      .slice(0, MAX_DELIVERIES),
+  );
+}
+
+export function recoverInterruptedDeliveries(persistedState, nowMs = Date.now()) {
+  if (!persistedState || typeof persistedState !== "object") {
+    return { state: persistedState, recoveredCount: 0 };
+  }
+  const deliveries = persistedState.deliveries;
+  if (!deliveries || typeof deliveries !== "object") {
+    return { state: persistedState, recoveredCount: 0 };
+  }
+  let recoveredCount = 0;
+  const nextDeliveries = {};
+  for (const [id, record] of Object.entries(deliveries)) {
+    if (record && (record.state === DELIVERY_STATES.SENDING || record.state === DELIVERY_STATES.SENT)) {
+      recoveredCount += 1;
+      nextDeliveries[id] = {
+        ...record,
+        state: DELIVERY_STATES.UNCERTAIN,
+        detail: "Envoi interrompu avant confirmation : vérifiez la CLI puis confirmez le renvoi si nécessaire.",
+        updatedAt: Math.max(nowMs, (Number(record.updatedAt) || 0) + 1),
+      };
+    } else {
+      nextDeliveries[id] = record;
+    }
+  }
+  if (recoveredCount === 0) {
+    return { state: persistedState, recoveredCount: 0 };
+  }
+  return {
+    state: {
+      ...persistedState,
+      updatedAt: Math.max(nowMs, (Number(persistedState.updatedAt) || 0) + 1),
+      deliveries: nextDeliveries,
+    },
+    recoveredCount,
+  };
+}
 
 export function snapshotFingerprint(item) {
   const snap = item?.terminalSnapshot;
@@ -1044,22 +1164,34 @@ export async function executeReply({
       return { ok: false, route: item.replyRoute, record, detail: record.detail };
     }
     await runners.saveDelivery(makeRecord(DELIVERY_STATES.SENDING, "Transmission à Agent Supervisor…"));
-    const res = await runners.resumeSupervisor(decisionId, trimmed);
-    const record = res.code === 0
-      ? makeRecord(DELIVERY_STATES.APPLIED, "Reprise enregistrée dans Agent Supervisor.")
-      : makeRecord(DELIVERY_STATES.UNCERTAIN, res.stderr || res.stdout || `Échec resume-review (exit ${res.code})`);
-    await runners.saveDelivery(record);
-    return { ok: res.code === 0, route: item.replyRoute, record, detail: record.detail };
+    try {
+      const res = await runners.resumeSupervisor(decisionId, trimmed);
+      const record = res.code === 0
+        ? makeRecord(DELIVERY_STATES.APPLIED, "Reprise enregistrée dans Agent Supervisor.")
+        : makeRecord(DELIVERY_STATES.UNCERTAIN, res.stderr || res.stdout || `Échec resume-review (exit ${res.code})`);
+      await runners.saveDelivery(record);
+      return { ok: res.code === 0, route: item.replyRoute, record, detail: record.detail };
+    } catch (err) {
+      const record = makeRecord(DELIVERY_STATES.UNCERTAIN, `Erreur de transport Agent Supervisor : ${oneLine(err?.message ?? err, 160)}`);
+      await runners.saveDelivery(record);
+      return { ok: false, route: item.replyRoute, record, detail: record.detail };
+    }
   }
 
   if (item.replyRoute === "inbox_resolve") {
     await runners.saveDelivery(makeRecord(DELIVERY_STATES.SENDING, "Enregistrement de la décision…"));
-    const res = await runners.resolveInbox(item, trimmed);
-    const record = res.ok
-      ? makeRecord(DELIVERY_STATES.APPLIED, "Décision enregistrée.")
-      : makeRecord(DELIVERY_STATES.UNCERTAIN, res.error || "Échec d’enregistrement local.");
-    await runners.saveDelivery(record);
-    return { ok: res.ok, route: item.replyRoute, record, detail: record.detail };
+    try {
+      const res = await runners.resolveInbox(item, trimmed);
+      const record = res.ok
+        ? makeRecord(DELIVERY_STATES.APPLIED, "Décision enregistrée.")
+        : makeRecord(DELIVERY_STATES.UNCERTAIN, res.error || "Échec d’enregistrement local.");
+      await runners.saveDelivery(record);
+      return { ok: res.ok, route: item.replyRoute, record, detail: record.detail };
+    } catch (err) {
+      const record = makeRecord(DELIVERY_STATES.UNCERTAIN, `Erreur d’enregistrement local : ${oneLine(err?.message ?? err, 160)}`);
+      await runners.saveDelivery(record);
+      return { ok: false, route: item.replyRoute, record, detail: record.detail };
+    }
   }
 
   if (item.replyRoute === "hc_send") {
@@ -1085,7 +1217,14 @@ export async function executeReply({
     };
 
     await runners.saveDelivery(makeRecord(DELIVERY_STATES.SENDING, "Transmission vers la CLI…"));
-    const sendRes = await runners.hcSend(addr, trimmed, { force: before.status === "blocked" });
+    let sendRes;
+    try {
+      sendRes = await runners.hcSend(addr, trimmed, { force: before.status === "blocked" });
+    } catch (err) {
+      const record = makeRecord(DELIVERY_STATES.UNCERTAIN, `Erreur de transport hc send : ${oneLine(err?.message ?? err, 160)}`);
+      await runners.saveDelivery(record);
+      return { ok: false, route: item.replyRoute, record, detail: record.detail };
+    }
     if (sendRes.code !== 0) {
       const detail = sendRes.stderr || sendRes.stdout || `Échec hc send (exit ${sendRes.code})`;
       const record = makeRecord(DELIVERY_STATES.UNCERTAIN, detail);
@@ -1099,7 +1238,18 @@ export async function executeReply({
     });
     await runners.saveDelivery(sentRecord);
 
-    const after = await runners.observeTerminal(addr, before);
+    let after;
+    try {
+      after = await runners.observeTerminal(addr, before);
+    } catch (err) {
+      const record = makeRecord(
+        DELIVERY_STATES.UNCERTAIN,
+        `Erreur d’observation du terminal : ${oneLine(err?.message ?? err, 160)}`,
+        { sentAt: sentRecord.sentAt, sentTurn: before.turn },
+      );
+      await runners.saveDelivery(record);
+      return { ok: false, route: item.replyRoute, record, detail: record.detail };
+    }
     const verdict = classifyTerminalObservation(before, after, sendRes.parsed);
     const finalRecord = makeRecord(verdict.state, verdict.detail, { sentAt: sentRecord.sentAt, sentTurn: before.turn });
     await runners.saveDelivery(finalRecord);
@@ -1174,6 +1324,14 @@ export class SourceCollector {
     this.linearCache = { at: 0, value: { ok: true, error: null } };
     this.stateDirReady = false;
     this.lastStateRaw = null;
+    this.stateWriteQueue = Promise.resolve();
+    this.startupRecovered = false;
+  }
+
+  withStateLock(fn) {
+    const task = this.stateWriteQueue.then(fn, fn);
+    this.stateWriteQueue = task.then(() => undefined, () => undefined);
+    return task;
   }
 
   async ensureStateDir() {
@@ -1183,57 +1341,133 @@ export class SourceCollector {
   }
 
   async readPersistedState() {
-    if (checking()) return { state: null, error: null };
+    if (checking()) return { state: null, raw: null, error: null };
     try {
       const raw = await readTextFile(STATE_PATH());
       this.lastStateRaw = raw;
-      if (!raw) return { state: null, error: null };
+      if (!raw) return { state: null, raw: null, error: null };
       const parsed = parseJson(raw);
       if (!parsed || typeof parsed !== "object") {
-        return { state: null, error: "state.json illisible (JSON invalide)" };
+        return { state: null, raw, error: "state.json illisible (JSON invalide)" };
       }
-      return { state: parsed, error: null };
+      return { state: parsed, raw, error: null };
     } catch (err) {
-      return { state: null, error: String(err) };
+      return { state: null, raw: null, error: String(err) };
     }
   }
 
-  async writePersistedState(nextState) {
-    if (checking()) return { ok: true, error: null };
+  async writeMergedStateLocked(nextState, { expectedRaw, baseState, directDelivery } = {}) {
     try {
       await this.ensureStateDir();
-      const serialized = `${JSON.stringify(nextState, null, 2)}\n`;
-      if (serialized === this.lastStateRaw) return { ok: true, error: null };
-      try {
-        await writeTextFile(STATE_PATH(), serialized, this.lastStateRaw);
-        this.lastStateRaw = serialized;
-        return { ok: true, error: null };
-      } catch {
-        const freshRaw = await readTextFile(STATE_PATH());
-        const fresh = freshRaw ? parseJson(freshRaw) : null;
+
+      const applyMerge = (freshState) => {
+        let incomingDeliveries = nextState.deliveries ?? {};
+        let savedRecord = directDelivery ?? null;
+        if (directDelivery) {
+          const existing = freshState?.deliveries?.[directDelivery.itemId] ?? null;
+          if (existing && (Number(directDelivery.updatedAt) || 0) <= (Number(existing.updatedAt) || 0)) {
+            savedRecord = { ...directDelivery, updatedAt: (Number(existing.updatedAt) || 0) + 1 };
+          }
+          incomingDeliveries = { ...incomingDeliveries, [savedRecord.itemId]: savedRecord };
+        }
         const merged = {
           ...nextState,
-          deliveries: { ...(fresh?.deliveries ?? {}), ...(nextState.deliveries ?? {}) },
+          deliveries: mergeDeliveries(freshState?.deliveries, incomingDeliveries),
         };
-        const mergedRaw = `${JSON.stringify(merged, null, 2)}\n`;
-        await writeTextFile(STATE_PATH(), mergedRaw, freshRaw);
-        this.lastStateRaw = mergedRaw;
-        return { ok: true, error: null };
+        return { merged, savedRecord };
+      };
+
+      const attemptWrite = async (freshRaw, freshState) => {
+        const { merged, savedRecord } = applyMerge(freshState);
+        const serialized = `${JSON.stringify(merged, null, 2)}\n`;
+        if (serialized === freshRaw) {
+          this.lastStateRaw = freshRaw;
+          return { ok: true, state: merged, raw: freshRaw, record: savedRecord, error: null };
+        }
+        await writeTextFile(STATE_PATH(), serialized, freshRaw);
+        this.lastStateRaw = serialized;
+        return { ok: true, state: merged, raw: serialized, record: savedRecord, error: null };
+      };
+
+      let freshRaw = expectedRaw;
+      let freshState = baseState;
+      if (freshRaw === undefined || freshState === undefined || freshRaw !== this.lastStateRaw) {
+        const freshRead = await this.readPersistedState();
+        if (freshRead.error && freshRead.raw != null) {
+          return { ok: false, state: null, raw: freshRead.raw, record: null, error: freshRead.error };
+        }
+        freshRaw = freshRead.raw;
+        freshState = freshRead.state;
+      }
+
+      try {
+        return await attemptWrite(freshRaw, freshState);
+      } catch {
+        const retryRead = await this.readPersistedState();
+        if (retryRead.error && retryRead.raw != null) {
+          return { ok: false, state: null, raw: retryRead.raw, record: null, error: retryRead.error };
+        }
+        return await attemptWrite(retryRead.raw, retryRead.state);
       }
     } catch (err) {
-      return { ok: false, error: String(err) };
+      return { ok: false, state: null, raw: null, record: null, error: String(err) };
     }
+  }
+
+  async recoverInterruptedDeliveries(nowMs = Date.now()) {
+    if (checking()) return { ok: true, recoveredCount: 0, state: null, raw: null, error: null };
+    return this.withStateLock(async () => {
+      const read = await this.readPersistedState();
+      if (read.error) return { ok: false, recoveredCount: 0, state: null, raw: read.raw, error: read.error };
+      this.startupRecovered = true;
+      if (!read.state) return { ok: true, recoveredCount: 0, state: null, raw: read.raw, error: null };
+      const { state: recovered, recoveredCount } = recoverInterruptedDeliveries(read.state, nowMs);
+      if (recoveredCount === 0) {
+        return { ok: true, recoveredCount: 0, state: read.state, raw: read.raw, error: null };
+      }
+      const write = await this.writeMergedStateLocked(recovered, { expectedRaw: read.raw, baseState: read.state });
+      return { ...write, recoveredCount };
+    });
+  }
+
+  async writePersistedState(nextState, expectedRaw) {
+    if (checking()) return { ok: true, state: nextState, raw: null, record: null, error: null };
+    return this.withStateLock(() => this.writeMergedStateLocked(nextState, { expectedRaw }));
   }
 
   async saveDelivery(record) {
-    const { state } = await this.readPersistedState();
-    const base = state ?? { schema: 1, updatedAt: Date.now(), openItems: [], deliveries: {} };
-    const next = {
-      ...base,
-      updatedAt: Date.now(),
-      deliveries: { ...(base.deliveries ?? {}), [record.itemId]: record },
-    };
-    return this.writePersistedState(next);
+    if (checking()) return { ok: true, state: null, raw: null, record, error: null };
+    return this.withStateLock(async () => {
+      const read = await this.readPersistedState();
+      if (read.error && read.raw != null) {
+        return { ok: false, state: null, raw: read.raw, record: null, error: read.error };
+      }
+      const base = read.state ?? { schema: 1, updatedAt: Date.now(), openItems: [], deliveries: {} };
+      const next = {
+        ...base,
+        updatedAt: Date.now(),
+        deliveries: { ...(base.deliveries ?? {}), [record.itemId]: record },
+      };
+      return this.writeMergedStateLocked(next, {
+        expectedRaw: read.raw,
+        baseState: read.state,
+        directDelivery: record,
+      });
+    });
+  }
+
+  async dismissOpenItem(itemId) {
+    if (checking()) return { ok: true, state: null, raw: null, record: null, error: null };
+    return this.withStateLock(async () => {
+      const read = await this.readPersistedState();
+      if (!read.state) return { ok: !read.error, state: null, raw: read.raw, record: null, error: read.error };
+      const next = {
+        ...read.state,
+        updatedAt: Date.now(),
+        openItems: (read.state.openItems ?? []).filter((x) => x.id !== itemId),
+      };
+      return this.writeMergedStateLocked(next, { expectedRaw: read.raw, baseState: read.state });
+    });
   }
 
   async readInbox() {
@@ -1435,7 +1669,7 @@ export class SourceCollector {
     const uniqueCwds = new Set([...local.panes.map((p) => p.cwd), ...local.spaces.map((s) => s.folder)].filter(Boolean));
 
     const [persisted, inbox, screenChecks, supervisor, github, linear, repoEntries] = await Promise.all([
-      this.readPersistedState(),
+      this.startupRecovered ? this.readPersistedState() : this.recoverInterruptedDeliveries(),
       this.readInbox(),
       this.collectUnreportedScreens(terminals),
       this.collectSupervisor(),
@@ -1447,6 +1681,7 @@ export class SourceCollector {
     const repoByCwd = Object.fromEntries(repoEntries.filter(([, repo]) => Boolean(repo)));
     return {
       persistedState: persisted.state,
+      stateRaw: persisted.raw,
       stateError: persisted.error,
       inbox,
       screenChecks,
@@ -1513,11 +1748,13 @@ export default class Interventions extends View {
 
     this.foldedSections = new Set();
     this.expandedSignals = new Set();
+    this.dismissedIds = new Set();
     this.replyingId = null;
     this.busyId = null;
     this.feedback = {};
     this.snapshot = null;
     this.loading = false;
+    this.refreshPending = false;
     this.badged = null;
     this.polling = false;
 
@@ -1579,7 +1816,11 @@ export default class Interventions extends View {
   }
 
   refresh(cx) {
-    if (checking() || this.loading) return;
+    if (checking()) return;
+    if (this.loading) {
+      this.refreshPending = true;
+      return;
+    }
     this.loading = true;
     cx.notify();
     const allSpaces = spaces();
@@ -1598,12 +1839,36 @@ export default class Interventions extends View {
           activeSpace,
           activeCwd,
         });
+        const existingDeliveries = this.snapshot?.persistedState?.deliveries;
+        if (existingDeliveries) {
+          const basePersisted = collected.persistedState ?? { schema: 1, updatedAt: Date.now(), openItems: [], deliveries: {} };
+          collected.persistedState = {
+            ...basePersisted,
+            deliveries: mergeDeliveries(existingDeliveries, basePersisted.deliveries),
+          };
+        }
+        if (this.dismissedIds.size > 0 && collected.persistedState?.openItems) {
+          collected.persistedState = {
+            ...collected.persistedState,
+            openItems: collected.persistedState.openItems.filter((x) => !this.dismissedIds.has(x.id)),
+          };
+        }
         this.snapshot = collected;
         const view = this.computeModel(collected);
-        await this.collector.writePersistedState(view.nextPersistedState);
+        const writeRes = await this.collector.writePersistedState(view.nextPersistedState, collected.stateRaw);
+        if (writeRes?.ok && writeRes.state) {
+          for (const id of [...this.dismissedIds]) {
+            if (!writeRes.state.openItems?.some((x) => x.id === id)) this.dismissedIds.delete(id);
+          }
+          this.snapshot = { ...collected, persistedState: writeRes.state, stateRaw: writeRes.raw };
+          this.computeModel(this.snapshot);
+        }
       } finally {
         this.loading = false;
+        const rerun = this.refreshPending;
+        this.refreshPending = false;
         cx.notify();
+        if (rerun) this.refresh(cx);
       }
     });
   }
@@ -1662,14 +1927,17 @@ export default class Interventions extends View {
     this.feedback[item.id] = "Traitement en cours…";
     cx.notify();
 
-    const deliveries = this.snapshot?.persistedState?.deliveries ?? {};
-
     cx.spawn(async (cx) => {
       try {
+        const freshRead = await this.collector.readPersistedState();
+        const latestDeliveries = mergeDeliveries(
+          this.snapshot?.persistedState?.deliveries,
+          freshRead?.state?.deliveries,
+        );
         const result = await executeReply({
           item,
           answer,
-          deliveries,
+          deliveries: latestDeliveries,
           allowRetry,
           runners: {
             focusTerminal: async (target) => this.focusItemTarget(target),
@@ -1679,11 +1947,12 @@ export default class Interventions extends View {
             resumeSupervisor: runSupervisorResume,
             resolveInbox: (target, text) => this.collector.resolveInboxItem(target, text),
             saveDelivery: async (record) => {
-              await this.collector.saveDelivery(record);
-              if (this.snapshot?.persistedState) {
-                this.snapshot.persistedState.deliveries = {
-                  ...(this.snapshot.persistedState.deliveries ?? {}),
-                  [record.itemId]: record,
+              const saveRes = await this.collector.saveDelivery(record);
+              const savedRecord = saveRes?.record ?? record;
+              if (this.snapshot) {
+                this.snapshot.persistedState = saveRes?.state ?? {
+                  ...(this.snapshot.persistedState ?? { schema: 1, updatedAt: Date.now(), openItems: [], deliveries: {} }),
+                  deliveries: mergeDeliveries(this.snapshot.persistedState?.deliveries, { [savedRecord.itemId]: savedRecord }),
                 };
               }
               cx.notify();
@@ -1708,14 +1977,12 @@ export default class Interventions extends View {
 
   dismissPersistedItem(item, cx) {
     if (checking()) return;
+    this.dismissedIds.add(item.id);
     cx.spawn(async (cx) => {
-      const { state } = await this.collector.readPersistedState();
-      if (!state) return;
-      const next = {
-        ...state,
-        openItems: (state.openItems ?? []).filter((x) => x.id !== item.id),
-      };
-      await this.collector.writePersistedState(next);
+      const res = await this.collector.dismissOpenItem(item.id);
+      if (res?.ok && res.state && this.snapshot) {
+        this.snapshot.persistedState = res.state;
+      }
       this.refresh(cx);
       cx.notify();
     });
@@ -1734,7 +2001,7 @@ export default class Interventions extends View {
       .child(text);
     if (id) el = el.id(id);
     if (onClick) {
-      el = el.cursor_pointer().hover((s) => s.opacity(0.85)).on_click(onClick);
+      el = el.cursor_pointer().hover((s) => s.opacity(0.85)).on_click((_e, cx) => onClick(cx));
     }
     return el;
   }
@@ -1752,7 +2019,7 @@ export default class Interventions extends View {
       .font_medium()
       .bg(disabled ? t.raised : primary ? t.solid : t.raised)
       .text_color(disabled ? t.dim : primary ? t.solid_foreground : t.foreground)
-      .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(onClick))
+      .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click((_e, cx) => onClick(cx)))
       .child(label);
   }
 
