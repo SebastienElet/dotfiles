@@ -25,5 +25,6 @@ brew "zoxide"
 cask "codex"
 cask "font-jetbrains-mono-nerd-font"
 cask "helium-browser"
+cask "herdr-app" if OS.mac? && Hardware::CPU.arm?
 cask "orbstack"
 cask "wezterm@nightly"
