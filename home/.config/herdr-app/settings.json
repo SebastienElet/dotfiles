@@ -3,7 +3,7 @@
     "light": "catppuccin-latte",
     "dark": "catppuccin-mocha"
   },
-  "zoom": 1.0,
+  "zoom": 0.9,
   "sounds": {
     "enabled": false
   },
