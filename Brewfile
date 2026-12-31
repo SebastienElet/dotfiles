@@ -17,6 +17,7 @@ brew "ripgrep"
 brew "rustup"
 brew "sebastienelet/tap/arana@0.3.3", trusted: true
 brew "sebastienelet/tap/agent-supervisor@0.5.0", trusted: true, args: ["overwrite"], link: :overwrite
+brew "sebastienelet/tap/herdr-cockpit", trusted: true if OS.mac? && Hardware::CPU.arm?
 brew "starship"
 brew "stow"
 brew "tmux"
