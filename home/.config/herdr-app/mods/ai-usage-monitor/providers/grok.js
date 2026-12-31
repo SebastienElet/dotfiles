@@ -97,6 +97,7 @@ export const grokProvider = {
   name: "Grok",
   shortName: "Grok",
   subtitle: "xAI / Grok Build",
+  optional: true,
   implemented: true,
   commandHint: "grok usage --json & whoami",
   launchCmd: ["grok"],
