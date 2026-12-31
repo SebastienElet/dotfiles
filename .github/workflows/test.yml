@@ -80,12 +80,6 @@ jobs:
         run: |
           git ls-files -z '*.fish' | xargs -0 -n1 fish --no-execute
           git ls-files -z '*.fish' | xargs -0 fish_indent --check
-      - name: Run Fish tests
-        if: needs.changes.outputs.fish == 'true'
-        run: |
-          fish --no-config home/.config/fish/tests/git_main_branch_test.fish
-          fish --no-config home/.config/fish/tests/path_test.fish
-          fish --no-config home/.config/fish/tests/runtime_state_test.fish
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: runner.os == 'macOS' && needs.changes.outputs.smoke == 'true'
         with:

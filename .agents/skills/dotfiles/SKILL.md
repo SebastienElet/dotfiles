@@ -55,9 +55,9 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
    redirect the affected links there, verify their resolved targets, then unlock it. Herdr cleanup
    does not discover or repair deployed links.
 7. Validate declarative changes with the tool's native check (for example `brew bundle check`,
-   Stow dry-run behavior, or a behavioral Fish oracle). Do not add tests that parse declarations or
-   copy inventories. Validation of a full install remains a successful `make` on Sébastien's Mac
-   (ADR-023 / ADR-041).
+   Stow dry-run behavior, `fish --no-execute`, or `fish_indent --check`). Never add installation or
+   configuration tests, extend an existing test suite, or add a test step in CI. Validation remains
+   a successful `make` on Sébastien's Mac (ADR-023 manual smoke / ADR-041).
 
 ## Gotchas
 
@@ -79,5 +79,6 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
 - Never delete or overwrite a divergent symlink destination as an implicit installation repair.
 - Never run installation with global side effects from a worktree or fixture HOME.
 - Preserve macOS installation boundaries and every existing Linux check affected by the change.
-- Keep package inventories canonical and use native oracles instead of declaration mirror tests.
+- Keep package inventories canonical and use native syntax/configuration checks instead of
+  installation or configuration tests.
 - Do not create `moon.yml`, call `moon`, or document Moon as the install owner.
