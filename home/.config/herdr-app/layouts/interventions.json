@@ -1,5 +1,6 @@
 {
   "id": "root",
+  "toast": "silent-toast",
   "type": "row",
   "options": {
     "pane_gaps": {
