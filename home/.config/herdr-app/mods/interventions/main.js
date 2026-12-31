@@ -85,9 +85,21 @@ export function formatDuration(ms) {
   return `${Math.floor(hours / 24)}j`;
 }
 
-export function machineOfAddress(address) {
-  if (typeof address !== "string" || !address.includes("/")) return "local";
-  return address.split("/")[0] || "local";
+function isLocalId(id) {
+  return typeof id === "string" && id.length > 0 && !id.includes("/");
+}
+
+function isLocalTarget(item) {
+  const refs = item.refs ?? item;
+  return (refs.machine == null || refs.machine === "local")
+    && [refs.terminal, refs.pane, refs.space, item.terminalSnapshot?.address].every((id) => id == null || isLocalId(id));
+}
+
+function localLayout(spaces, panes) {
+  const localSpaces = spaces.filter((s) => s.machine === null && isLocalId(s.id));
+  const tabs = new Set(localSpaces.flatMap((s) => s.tabs.map((t) => t.id)));
+  const localPanes = panes.filter((p) => tabs.has(p.tab) && isLocalId(p.terminal));
+  return { spaces: localSpaces, panes: localPanes };
 }
 
 export function normalizeWorkKey(raw) {
@@ -213,9 +225,8 @@ function extractTerminalSignals({ terminals, agents, spaces, panes, screenChecks
     const report = terminalReport(term);
     const agent = agentMap.get(term.address) ?? null;
     const ctx = findWorktreeContext(term, spaces, panes, repoByCwd);
-    const machine = machineOfAddress(term.address);
     const causeFromBranch = parseWorkKeyFromBranch(ctx.branch, ctx.repoName);
-    const causeKey = causeFromBranch ?? `terminal:${machine}/${term.address}`;
+    const causeKey = causeFromBranch ?? `terminal:local/${term.address}`;
     const sinceMs = term.status_ms ?? agent?.since ?? term.created_ms ?? nowMs;
     const msg = oneLine(report?.msg ?? "", 220);
 
@@ -251,7 +262,7 @@ function extractTerminalSignals({ terminals, agents, spaces, panes, screenChecks
           kind,
         },
         refs: {
-          machine,
+          machine: "local",
           ticket: null,
           worktree: ctx.cwd,
           branch: ctx.branch,
@@ -291,7 +302,7 @@ function extractTerminalSignals({ terminals, agents, spaces, panes, screenChecks
           kind: "error",
         },
         refs: {
-          machine,
+          machine: "local",
           ticket: null,
           worktree: ctx.cwd,
           branch: ctx.branch,
@@ -333,7 +344,7 @@ function extractTerminalSignals({ terminals, agents, spaces, panes, screenChecks
             kind: "dialog",
           },
           refs: {
-            machine,
+            machine: "local",
             ticket: null,
             worktree: ctx.cwd,
             branch: ctx.branch,
@@ -535,19 +546,17 @@ function extractGithubSignals(github, nowMs) {
   return signals;
 }
 
-function extractInboxSignals(inbox, terminals, nowMs) {
+function extractInboxSignals(inbox, nowMs) {
   const signals = [];
   if (!Array.isArray(inbox?.items)) return signals;
-  const liveSet = new Set(terminals.filter((t) => t.state === "live").map((t) => t.address));
 
   for (const entry of inbox.items) {
-    if (!entry || entry.resolved) continue;
+    if (!entry || entry.resolved || !isLocalTarget(entry)) continue;
     const category = CATEGORY_META[entry.category] ? entry.category : "decision";
     const causeKey = normalizeWorkKey(entry.causeKey ?? entry.ticket?.key ?? entry.cause) ?? `inbox:${entry.id}`;
     const questionKey = entry.questionKey ?? `inbox-q:${entry.id}:${hashText(entry.question ?? entry.title)}`;
-    const hasLiveTerminal = Boolean(entry.terminal && liveSet.has(entry.terminal));
     const replyRoute = entry.replyRoute
-      ?? (category === "validation" ? "cli_focus" : hasLiveTerminal ? "hc_send" : "inbox_resolve");
+      ?? (category === "validation" ? "cli_focus" : entry.terminal ? "hc_send" : "inbox_resolve");
 
     signals.push({
       signalId: `inbox:${entry.id}`,
@@ -562,9 +571,9 @@ function extractInboxSignals(inbox, terminals, nowMs) {
       priority: entry.priority ?? "P2",
       createdAt: Date.parse(entry.createdAt ?? "") || Number(entry.createdAt) || nowMs,
       replyRoute,
-      terminalSnapshot: hasLiveTerminal ? entry.terminalSnapshot ?? null : null,
+      terminalSnapshot: entry.terminalSnapshot ?? null,
       refs: {
-        machine: entry.machine ?? machineOfAddress(entry.terminal),
+        machine: "local",
         ticket: entry.ticket ?? null,
         worktree: entry.worktree ?? null,
         branch: entry.branch ?? null,
@@ -635,7 +644,6 @@ function mergeRefs(signals) {
   };
   for (const s of signals) {
     const r = s.refs ?? {};
-    if (r.machine && r.machine !== "local") merged.machine = r.machine;
     if (!merged.ticket && r.ticket) merged.ticket = r.ticket;
     if (!merged.worktree && r.worktree) merged.worktree = r.worktree;
     if (!merged.branch && r.branch) merged.branch = r.branch;
@@ -659,31 +667,11 @@ function computeWaitCost(createdAt, priority, directCount, indirectCount, nowMs)
   return parts.join(" · ");
 }
 
-function collectUnavailableSources({ machines, hcMachines, supervisor, github, linear, inbox, stateError, nowMs }) {
+function collectUnavailableSources({ machines, supervisor, github, linear, inbox, stateError, nowMs }) {
   const issues = [];
 
-  for (const m of machines ?? []) {
-    if (m.layout === "unavailable") {
-      issues.push({
-        id: `machine:${m.name ?? "local"}`,
-        source: m.name ? `Machine ${m.name}` : "Herdr Core local",
-        reason: "Layout ou core indisponible",
-      });
-    }
-  }
-
-  for (const m of hcMachines ?? []) {
-    if (m.temporary) continue;
-    if (m.state && m.state !== "connected") {
-      const id = `machine:${m.name}`;
-      if (!issues.some((x) => x.id === id)) {
-        issues.push({
-          id,
-          source: `Machine ${m.name}`,
-          reason: m.state === "needs_login" ? "Authentification SSH requise (hc machine login)" : `État : ${m.state}`,
-        });
-      }
-    }
+  if (machines.some((m) => m.name === null && m.layout === "unavailable")) {
+    issues.push({ id: "machine:local", source: "Herdr Core", reason: "Indisponible sur ce Mac" });
   }
 
   if (supervisor?.error) {
@@ -728,7 +716,6 @@ export function buildInterventionsView({
   spaces = [],
   panes = [],
   machines = [],
-  hcMachines = [],
   screenChecks = {},
   repoByCwd = {},
   supervisor = null,
@@ -739,11 +726,12 @@ export function buildInterventionsView({
   stateError = null,
   nowMs = Date.now(),
 } = {}) {
+  const localTerminals = terminals.filter((t) => isLocalId(t.address));
   const rawSignals = [
-    ...extractTerminalSignals({ terminals, agents, spaces, panes, screenChecks, repoByCwd, nowMs }),
+    ...extractTerminalSignals({ terminals: localTerminals, agents, ...localLayout(spaces, panes), screenChecks, repoByCwd, nowMs }),
     ...extractSupervisorSignals(supervisor, nowMs),
     ...extractGithubSignals(github, nowMs),
-    ...extractInboxSignals(inbox, terminals, nowMs),
+    ...extractInboxSignals(inbox, nowMs),
   ];
 
   const dependencyMap = computeDependencyImpact(supervisor?.data?.plan?.items ?? [], github?.edges ?? []);
@@ -755,6 +743,7 @@ export function buildInterventionsView({
   const groups = new Map();
 
   for (const sig of rawSignals) {
+    if (!isLocalTarget(sig)) continue;
     const groupKey = sig.questionKey ? `${sig.causeKey}::${sig.questionKey}` : sig.causeKey;
     if (!groups.has(groupKey)) groups.set(groupKey, []);
     groups.get(groupKey).push(sig);
@@ -763,7 +752,7 @@ export function buildInterventionsView({
   const deliveries = persistedState?.deliveries && typeof persistedState.deliveries === "object"
     ? { ...persistedState.deliveries }
     : {};
-  const liveTerminalIds = new Set(terminals.filter((t) => t.state === "live").map((t) => t.address));
+  const liveTerminals = new Map(localTerminals.filter((t) => t.state === "live").map((t) => [t.address, t]));
   const itemsById = new Map();
 
   for (const [groupKey, signals] of groups.entries()) {
@@ -813,16 +802,13 @@ export function buildInterventionsView({
   }
 
   for (const saved of persistedState?.openItems ?? []) {
-    if (!saved?.id || itemsById.has(saved.id)) continue;
+    if (!saved?.id || itemsById.has(saved.id) || !isLocalTarget(saved)) continue;
     const del = deliveries[saved.id] ?? saved.delivery ?? null;
     if (del?.state === "applied" || saved.dismissed) continue;
     if (saved.category === "external_wait") continue;
-    const termAlive = Boolean(saved.refs?.terminal && liveTerminalIds.has(saved.refs.terminal));
-    if (saved.refs?.terminal && termAlive) {
-      const liveTerm = terminals.find((t) => t.address === saved.refs.terminal);
-      const st = terminalStatus(liveTerm);
-      if (st === "working" || st === "idle" || st === "done") continue;
-    }
+    const st = terminalStatus(liveTerminals.get(saved.refs?.terminal));
+    if (st === "working" || st === "idle" || st === "done") continue;
+    if ((st === "blocked" || st === "error") && saved.signals?.every((s) => s.source === "hc")) continue;
     const createdAt = saved.createdAt ?? nowMs;
     itemsById.set(saved.id, {
       ...saved,
@@ -835,13 +821,14 @@ export function buildInterventionsView({
         saved.unblocksIndirect?.length ?? 0,
         nowMs,
       ),
-      summary: saved.refs?.terminal && !termAlive
-        ? `${saved.summary ? `${saved.summary} · ` : ""}Terminal fermé (attente conservée)`
-        : saved.summary,
     });
   }
 
-  const allItems = [...itemsById.values()].sort((a, b) => {
+  const allItems = [...itemsById.values()].map((item) => ({
+    ...item,
+    replyRoute: item.replyRoute === "hc_send" && !item.terminalSnapshot ? "cli_focus" : item.replyRoute,
+    terminalUnavailable: Boolean(item.refs?.terminal && !liveTerminals.has(item.refs.terminal)),
+  })).sort((a, b) => {
     const pDiff = (PRIORITY_WEIGHT[a.priority] ?? 9) - (PRIORITY_WEIGHT[b.priority] ?? 9);
     if (pDiff !== 0) return pDiff;
     return a.createdAt - b.createdAt;
@@ -858,7 +845,6 @@ export function buildInterventionsView({
 
   const unavailableSources = collectUnavailableSources({
     machines,
-    hcMachines,
     supervisor,
     github,
     linear,
@@ -886,7 +872,7 @@ export function buildInterventionsView({
     openItems: allItems
       .filter((item) => item.category !== "external_wait")
       .slice(0, MAX_PERSISTED_ITEMS)
-      .map(({ delivery: _d, ...rest }) => rest),
+      .map(({ delivery: _d, terminalUnavailable: _u, ...rest }) => rest),
     deliveries: trimmedDeliveries,
   };
 
@@ -936,13 +922,16 @@ export function snapshotFingerprint(item) {
 
 export function checkFreshness(item, freshTerminal) {
   const snap = item?.terminalSnapshot;
-  if (!snap) return { ok: true, reason: null };
   if (!freshTerminal || freshTerminal.state !== "live") {
     return { ok: false, reason: "Le terminal n’est plus actif." };
   }
-  const freshState = typeof freshTerminal.status === "string"
-    ? freshTerminal.status
-    : freshTerminal.status?.state ?? null;
+  if (freshTerminal.address !== item.refs.terminal || snap?.address !== freshTerminal.address) {
+    return { ok: false, reason: "Le terminal ne correspond plus à la demande." };
+  }
+  const freshState = terminalStatus(freshTerminal);
+  if (freshState === "blocked" && (snap.kind !== "question" || terminalReport(freshTerminal)?.kind !== "question")) {
+    return { ok: false, reason: "Validation à effectuer directement dans la CLI." };
+  }
   const freshMsg = freshTerminal.status?.msg ?? freshTerminal.report?.msg ?? "";
   const freshMs = freshTerminal.status_ms ?? null;
   const freshTurn = freshTerminal.turn ?? 0;
@@ -1012,13 +1001,17 @@ export async function executeReply({
 }) {
   const fingerprint = snapshotFingerprint(item);
 
+  if (!isLocalTarget(item)) {
+    return { ok: false, route: item.replyRoute, record: null, detail: "Cette demande ne concerne pas ce Mac." };
+  }
+
   if (item.replyRoute === "cli_focus") {
-    await runners.focusTerminal(item);
+    const joined = await runners.focusTerminal(item);
     return {
-      ok: true,
+      ok: joined,
       route: "cli_focus",
       record: null,
-      detail: "Terminal focalisé pour action directe.",
+      detail: joined ? "Terminal focalisé pour action directe." : "Terminal indisponible sur ce Mac.",
     };
   }
 
@@ -1267,8 +1260,10 @@ export class SourceCollector {
       const list = Array.isArray(parsed?.items) ? parsed.items : [];
       const targetSignal = item.signals?.find((s) => s.source === "inbox")?.signalId ?? "";
       const targetId = targetSignal.replace(/^inbox:/, "");
+      const target = list.find((entry) => entry && String(entry.id) === targetId && isLocalTarget(entry) && !entry.resolved);
+      if (!target) return { ok: false, error: "Demande locale introuvable ou déjà résolue." };
       const updated = list.map((entry) =>
-        String(entry.id) === targetId
+        entry === target
           ? { ...entry, resolved: true, answer, resolvedAt: new Date().toISOString() }
           : entry,
       );
@@ -1280,23 +1275,11 @@ export class SourceCollector {
     }
   }
 
-  async collectHcMachines() {
-    if (checking()) return [];
-    try {
-      const res = await hc(["machine", "ls", "--json"]);
-      if (res.code !== 0) return [];
-      const parsed = parseJson(res.stdout);
-      return Array.isArray(parsed?.machines) ? parsed.machines : [];
-    } catch {
-      return [];
-    }
-  }
-
   async collectUnreportedScreens(terminals) {
     if (checking()) return {};
     const checks = {};
     const candidates = terminals
-      .filter((t) => t.state === "live" && (t.status == null || t.status?.state == null))
+      .filter((t) => isLocalId(t.address) && t.state === "live" && terminalStatus(t) === null)
       .slice(0, 8);
     await Promise.all(
       candidates.map(async (t) => {
@@ -1324,21 +1307,20 @@ export class SourceCollector {
     }
   }
 
-  async resolveRepoForCwd(cwd, machine = null) {
+  async resolveRepoForCwd(cwd) {
     if (checking() || !cwd) return null;
-    const key = `${machine ?? ""}|${cwd}`;
-    if (this.repoCache.has(key)) return this.repoCache.get(key);
+    if (this.repoCache.has(cwd)) return this.repoCache.get(cwd);
     try {
-      const res = await exec("git", ["remote", "get-url", "origin"], { cwd, on: machine, timeout: 4000 });
+      const res = await exec("git", ["remote", "get-url", "origin"], { cwd, timeout: 4000 });
       if (res.code !== 0) {
-        this.repoCache.set(key, null);
+        this.repoCache.set(cwd, null);
         return null;
       }
       const url = res.stdout.trim();
       const match = /github\.com[:/]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/i.exec(url);
       const repo = match ? match[1] : null;
       if (this.repoCache.size > 60) this.repoCache.clear();
-      this.repoCache.set(key, repo);
+      this.repoCache.set(cwd, repo);
       return repo;
     } catch {
       return null;
@@ -1358,11 +1340,10 @@ export class SourceCollector {
   }
 
   async collectGithubForSpace(activeSpace, activeCwd) {
-    if (checking()) return { repo: null, prs: [], edges: [], error: null };
+    if (checking() || activeSpace?.machine !== null) return { repo: null, prs: [], edges: [], error: null };
     const cwd = activeCwd || activeSpace?.folder;
-    const machine = activeSpace?.machine ?? null;
     if (!cwd) return { repo: null, prs: [], edges: [], error: null };
-    const repo = await this.resolveRepoForCwd(cwd, machine);
+    const repo = await this.resolveRepoForCwd(cwd);
     if (!repo) return { repo: null, prs: [], edges: [], error: null };
 
     const cached = this.ghCache.get(repo);
@@ -1414,7 +1395,7 @@ export class SourceCollector {
           isMine: Boolean(login && pr.author?.login === login),
           reviewRequestedFromMe: Boolean(login && reviewers.includes(login)),
           statusCheckRollup: contexts,
-          machine: machine ?? "local",
+          machine: "local",
           worktree: cwd,
         };
       });
@@ -1450,26 +1431,17 @@ export class SourceCollector {
   }
 
   async collectAll({ terminals, spaces, panes, activeSpace, activeCwd }) {
-    const uniqueCwds = new Map();
-    for (const p of panes) {
-      if (p.cwd && !uniqueCwds.has(p.cwd)) {
-        const sp = spaces.find((s) => s.tabs?.some((t) => t.id === p.tab));
-        uniqueCwds.set(p.cwd, sp?.machine ?? null);
-      }
-    }
-    for (const s of spaces) {
-      if (s.folder && !uniqueCwds.has(s.folder)) uniqueCwds.set(s.folder, s.machine ?? null);
-    }
+    const local = localLayout(spaces, panes);
+    const uniqueCwds = new Set([...local.panes.map((p) => p.cwd), ...local.spaces.map((s) => s.folder)].filter(Boolean));
 
-    const [persisted, inbox, hcMachines, screenChecks, supervisor, github, linear, repoEntries] = await Promise.all([
+    const [persisted, inbox, screenChecks, supervisor, github, linear, repoEntries] = await Promise.all([
       this.readPersistedState(),
       this.readInbox(),
-      this.collectHcMachines(),
       this.collectUnreportedScreens(terminals),
       this.collectSupervisor(),
       this.collectGithubForSpace(activeSpace, activeCwd),
       this.checkLinearHealth(),
-      Promise.all([...uniqueCwds.entries()].slice(0, 12).map(async ([cwd, m]) => [cwd, await this.resolveRepoForCwd(cwd, m)])),
+      Promise.all([...uniqueCwds].slice(0, 12).map(async (cwd) => [cwd, await this.resolveRepoForCwd(cwd)])),
     ]);
 
     const repoByCwd = Object.fromEntries(repoEntries.filter(([, repo]) => Boolean(repo)));
@@ -1477,7 +1449,6 @@ export class SourceCollector {
       persistedState: persisted.state,
       stateError: persisted.error,
       inbox,
-      hcMachines,
       screenChecks,
       supervisor,
       github,
@@ -1501,12 +1472,13 @@ export async function hcSendTerminal(address, text, { force = false } = {}) {
   return { ...res, parsed: parseJson(res.stdout) };
 }
 
-export async function observeTerminalTransition(address, before, maxWaitMs = 6000) {
+export async function observeTerminalTransition(address, before, sleep, maxWaitMs = 6000) {
   const deadline = Date.now() + maxWaitMs;
   let last = null;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await sleep(600);
     last = await hcGetTerminal(address);
+    if (last?.address !== address) return null;
     if (!last || last.state !== "live") return last;
     const state = typeof last.status === "string" ? last.status : last.status?.state ?? null;
     if ((last.turn ?? 0) > (before?.turn ?? 0)) return last;
@@ -1574,17 +1546,12 @@ export default class Interventions extends View {
   startPolling(cx) {
     if (this.polling || checking()) return;
     this.polling = true;
-    const loop = () => {
-      cx.timer.after(POLL_MS, (cx) => {
-        if (window()?.visible === false) {
-          this.polling = false;
-          return;
-        }
-        this.refresh(cx);
-        loop();
-      });
-    };
-    loop();
+    cx.timer.after(POLL_MS, (cx) => {
+      this.polling = false;
+      if (window()?.visible === false) return;
+      this.startPolling(cx);
+      this.refresh(cx);
+    });
   }
 
   computeModel(collected = this.snapshot) {
@@ -1594,7 +1561,6 @@ export default class Interventions extends View {
       spaces: spaces(),
       panes: panes(),
       machines: machines(),
-      hcMachines: collected?.hcMachines ?? [],
       screenChecks: collected?.screenChecks ?? {},
       repoByCwd: collected?.repoByCwd ?? {},
       supervisor: collected?.supervisor ?? null,
@@ -1617,9 +1583,9 @@ export default class Interventions extends View {
     this.loading = true;
     cx.notify();
     const allSpaces = spaces();
-    const activeSpace = allSpaces.find((s) => s.active) ?? allSpaces[0] ?? null;
     const f = focused();
-    const activeCwd = f?.cwd ?? activeSpace?.folder ?? null;
+    const activeSpace = allSpaces.find((s) => f?.space ? s.id === f.space : s.active);
+    const activeCwd = f?.terminal && isLocalId(f.terminal) ? f.cwd : null;
     const termSnap = terminals();
     const paneSnap = panes();
 
@@ -1643,20 +1609,24 @@ export default class Interventions extends View {
   }
 
   focusItemTarget(item) {
+    if (!isLocalTarget(item)) return false;
     const refs = item?.refs ?? {};
-    if (refs.pane) {
-      run("pane.focus", { pane: refs.pane });
-      return;
-    }
     if (refs.terminal) {
-      const hasPane = panes().some((p) => p.terminal === refs.terminal);
-      if (hasPane) run("agent.focus", { terminal: refs.terminal });
-      else run("terminal.peek", { terminal: refs.terminal });
-      return;
+      if (!terminals().some((t) => t.address === refs.terminal && t.state === "live")) return false;
+      const attached = panes().some((p) => p.terminal === refs.terminal);
+      run(attached ? "pane.focus" : "terminal.peek", { terminal: refs.terminal });
+      return true;
     }
-    if (refs.space) {
+    const local = localLayout(spaces(), panes());
+    if (refs.pane && local.panes.some((p) => p.pane === refs.pane)) {
+      run("pane.focus", { pane: refs.pane });
+      return true;
+    }
+    if (!refs.pane && refs.space && local.spaces.some((s) => s.id === refs.space)) {
       run("space.select", { id: refs.space });
+      return true;
     }
+    return false;
   }
 
   focusNextUrgent() {
@@ -1705,7 +1675,7 @@ export default class Interventions extends View {
             focusTerminal: async (target) => this.focusItemTarget(target),
             hcGet: hcGetTerminal,
             hcSend: hcSendTerminal,
-            observeTerminal: observeTerminalTransition,
+            observeTerminal: (address, before) => observeTerminalTransition(address, before, (ms) => cx.sleep(ms)),
             resumeSupervisor: runSupervisorResume,
             resolveInbox: (target, text) => this.collector.resolveInboxItem(target, text),
             saveDelivery: async (record) => {
@@ -1804,7 +1774,7 @@ export default class Interventions extends View {
     const isReplying = this.replyingId === item.id;
     const isBusy = this.busyId === item.id;
     const signalsOpen = this.expandedSignals.has(item.id);
-    const hasTerminal = Boolean(refs.terminal || refs.pane || refs.space);
+    const hasTerminal = !item.terminalUnavailable && Boolean(refs.terminal || refs.pane || refs.space);
     const delState = item.delivery?.state ?? null;
     const note = this.feedback[item.id] ?? item.delivery?.detail ?? null;
     const accent =
@@ -1823,7 +1793,7 @@ export default class Interventions extends View {
         .child(div().flex_1().min_w(0).text_color(color).child(value));
 
     const canInlineReply =
-      item.replyRoute === "hc_send"
+      (item.replyRoute === "hc_send" && !item.terminalUnavailable)
       || item.replyRoute === "supervisor_resume"
       || item.replyRoute === "inbox_resolve";
 
@@ -1864,7 +1834,7 @@ export default class Interventions extends View {
           .gap(5)
           .flex_wrap()
           .pt(2)
-          .child(this.pill(t, `Machine: ${refs.machine ?? "local"}`, t.muted, t.raised))
+          .when(item.terminalUnavailable, (el) => el.child(this.pill(t, "Terminal indisponible · demande conservée", t.blocked, t.raised)))
           .when(Boolean(refs.ticket), (el) =>
             el.child(
               this.pill(
@@ -1954,7 +1924,7 @@ export default class Interventions extends View {
             .child(note),
         ),
       )
-      .when(isReplying, (el) =>
+      .when(isReplying && canInlineReply, (el) =>
         el.child(
           v_flex()
             .gap(6)
@@ -2089,7 +2059,7 @@ export default class Interventions extends View {
           .items_center()
           .border_b(1)
           .border_color(t.border)
-          .child(div().font_semibold().text_size(13).child("Interventions"))
+          .child(div().font_semibold().text_size(13).child("Interventions · ce Mac"))
           .child(
             this.pill(
               t,
