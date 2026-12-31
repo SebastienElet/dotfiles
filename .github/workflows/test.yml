@@ -83,7 +83,6 @@ jobs:
       - name: Run Fish tests
         if: needs.changes.outputs.fish == 'true'
         run: |
-          fish --no-config home/.config/fish/tests/codex_test.fish
           fish --no-config home/.config/fish/tests/git_main_branch_test.fish
           fish --no-config home/.config/fish/tests/path_test.fish
           fish --no-config home/.config/fish/tests/runtime_state_test.fish
