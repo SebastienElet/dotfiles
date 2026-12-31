@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Prefix",
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 18,
+    "width": 520,
+    "height": 212
+  }
+}
