@@ -637,6 +637,7 @@ export default class AIUsageMonitor extends View {
     this.copiedUntil = 0;
     this.lastBarHidden = null;
     this.lastBarWidth = null;
+    this.lastSidebarHeight = null;
     this.now = Date.now();
     this.checkFixtures = null;
     this.accountsState = {};
@@ -730,7 +731,7 @@ export default class AIUsageMonitor extends View {
         this.refreshAll(cx, false);
         this.syncBarLayout();
         cx.notify();
-      } else if (this.isBarMode()) {
+      } else if (this.isBarMode() || this.isSidebarMode()) {
         this.syncBarLayout();
       } else if (Date.now() - this.now >= 5000) {
         const now = Date.now();
@@ -2854,8 +2855,46 @@ export default class AIUsageMonitor extends View {
     return Math.min(720, Math.max(96, total));
   }
 
+  desiredSidebarHeight(providerCount, hasHighCtx) {
+    if (providerCount <= 0) return hasHighCtx ? 88 : 56;
+    return 35 + providerCount * 37 + (hasHighCtx ? 32 : 0);
+  }
+
+  syncSidebarLayout() {
+    if (checking() || !this.isSidebarMode()) return;
+    const node = findLayoutNode(layout(), "ai-usage-sidebar");
+    if (!node) return;
+
+    const machine = this.activeSpaceMachine();
+    const snapshots = this.readSnapshots();
+    const groups = this.barProviderGroups(machine, snapshots);
+    const spend = this.readAgentSpend();
+    let hasHighCtx = false;
+    for (const a of this.listAgents()) {
+      const s = spend[a.address];
+      const ctx = s ? formatContextFill(s.contextTokens, s.contextWindow) : null;
+      if (ctx && ctx.pct >= 75) {
+        hasHighCtx = true;
+        break;
+      }
+    }
+    const height = this.desiredSidebarHeight(groups.length, hasHighCtx);
+    const minPx = typeof node.min === "number" ? node.min : 48;
+    const maxPx = typeof node.max === "number" ? node.max : 320;
+    const clamped = Math.min(maxPx, Math.max(minPx, height));
+    if (node.size?.px !== clamped && this.lastSidebarHeight !== clamped) {
+      this.lastSidebarHeight = clamped;
+      run("layout.resize", { id: "ai-usage-sidebar", px: clamped });
+    }
+  }
+
   syncBarLayout() {
-    if (checking() || !this.isBarMode()) return;
+    if (checking()) return;
+    if (this.isSidebarMode()) {
+      this.syncSidebarLayout();
+      return;
+    }
+    if (!this.isBarMode()) return;
     const barNode = findLayoutNode(layout(), "ai-usage-bar");
     if (!barNode) return;
 
