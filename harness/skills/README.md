@@ -17,6 +17,6 @@ This directory is the canonical source for user-scoped agent skills.
 
 ## Ops
 
-| Skill   | Description                                              |
-| ------- | -------------------------------------------------------- |
-| `herdr` | Control Herdr, a terminal multiplexer for coding agents. |
+| Skill   | Description                                                                          |
+| ------- | ------------------------------------------------------------------------------------ |
+| `herdr` | Control Herdr App, Herdr Core, or Herdr TUI sessions from inside a managed terminal. |
