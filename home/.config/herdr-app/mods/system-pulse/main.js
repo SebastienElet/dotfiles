@@ -1,8 +1,9 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, exec, run, settings, theme, window } from "herdr";
+import { checking, exec, home, run, settings, theme, window } from "herdr";
 
 const POLL_INTERVAL_MS = 5000;
+const DISK_POLL_EVERY = 6;
 const EXEC_TIMEOUT_MS = 3000;
 const RAIL_WIDTH_PX = 64;
 
@@ -13,6 +14,11 @@ const CPU_FULL_RATIO = 1.25;
 const MEM_WARN_FREE_PCT = 30;
 const MEM_CRIT_FREE_PCT = 15;
 const SWAP_WARN_MIB = 4096;
+
+const DISK_WARN_USED_FRAC = 0.8;
+const DISK_CRIT_USED_FRAC = 0.9;
+const DISK_WARN_FREE_GIB = 40;
+const DISK_CRIT_FREE_GIB = 15;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -141,6 +147,47 @@ function evaluateMemory(sysctl, freePct) {
   };
 }
 
+function parseDiskDf(stdout) {
+  const lines = String(stdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return null;
+  const match = lines[lines.length - 1].match(/(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%/);
+  if (!match) return null;
+  const totalKiB = Number(match[1]);
+  const availKiB = Number(match[3]);
+  if (!Number.isFinite(totalKiB) || totalKiB <= 0 || !Number.isFinite(availKiB) || availKiB < 0) {
+    return null;
+  }
+  const usedFraction = clamp((totalKiB - availKiB) / totalKiB, 0, 1);
+  const availGiB = availKiB / (1024 * 1024);
+  return { usedFraction, availGiB };
+}
+
+function evaluateDisk(disk) {
+  if (!disk) {
+    return { level: "idle", pct: 0, detail: "SSD unavailable" };
+  }
+  const { usedFraction, availGiB } = disk;
+  let level = "ok";
+  if (usedFraction >= DISK_CRIT_USED_FRAC || availGiB <= DISK_CRIT_FREE_GIB) {
+    level = "crit";
+  } else if (usedFraction >= DISK_WARN_USED_FRAC || availGiB <= DISK_WARN_FREE_GIB) {
+    level = "warn";
+  }
+  let visualFraction = usedFraction;
+  if (level === "crit") visualFraction = Math.max(visualFraction, 0.9);
+  else if (level === "warn") visualFraction = Math.max(visualFraction, 0.8);
+
+  const freeLabel = availGiB >= 10 ? `${Math.round(availGiB)}G` : `${availGiB.toFixed(1)}G`;
+  return {
+    level,
+    pct: quantizePct(visualFraction),
+    detail: `SSD ${freeLabel} free (${Math.round(usedFraction * 100)}% used)`,
+  };
+}
+
 function levelColors(t, level) {
   if (level === "crit") {
     return { bar: t.blocked, label: t.blocked, pulse: true };
@@ -180,7 +227,7 @@ function renderGauge(id, label, metric, t) {
     .flex_1()
     .min_w(0)
     .items_center()
-    .gap(6)
+    .gap(5)
     .when(colors.pulse, (el) =>
       el.child(
         div()
@@ -207,7 +254,7 @@ function renderRailPill(id, metric, t) {
   const colors = levelColors(t, metric.level);
   return h_flex()
     .w(24)
-    .h(3.5)
+    .h(3)
     .rounded_full()
     .bg(t.border)
     .overflow_hidden()
@@ -233,9 +280,11 @@ export default class SystemPulse extends View {
     this.width = 268;
     this.inFlight = false;
     this.paused = false;
+    this.tick = 0;
     this.signature = "";
     this.cpu = { level: "idle", pct: 0, detail: "CPU sampling…" };
     this.mem = { level: "idle", pct: 0, detail: "MEM sampling…" };
+    this.disk = { level: "idle", pct: 0, detail: "SSD sampling…" };
 
     if (checking()) return;
 
@@ -253,9 +302,11 @@ export default class SystemPulse extends View {
   refresh(cx) {
     if (this.inFlight) return;
     this.inFlight = true;
+    const pollDisk = this.tick % DISK_POLL_EVERY === 0;
+    this.tick += 1;
     cx.spawn(async (cx) => {
       try {
-        const [sysctlResult, pressureResult] = await Promise.all([
+        const [sysctlResult, pressureResult, diskResult] = await Promise.all([
           exec(
             "sysctl",
             [
@@ -269,6 +320,11 @@ export default class SystemPulse extends View {
           exec("memory_pressure", ["-Q"], { timeout: EXEC_TIMEOUT_MS }).catch(
             () => null,
           ),
+          pollDisk
+            ? exec("df", ["-P", "-k", home()], {
+                timeout: EXEC_TIMEOUT_MS,
+              }).catch(() => null)
+            : Promise.resolve(null),
         ]);
 
         const sysctl =
@@ -282,11 +338,19 @@ export default class SystemPulse extends View {
 
         const nextCpu = evaluateCpu(sysctl);
         const nextMem = evaluateMemory(sysctl, freePct);
-        const nextSignature = `${nextCpu.level}:${nextCpu.pct}:${nextCpu.detail}|${nextMem.level}:${nextMem.pct}:${nextMem.detail}`;
+        const nextDisk = pollDisk
+          ? evaluateDisk(
+              diskResult && diskResult.code === 0
+                ? parseDiskDf(diskResult.stdout)
+                : null,
+            )
+          : this.disk;
+        const nextSignature = `${nextCpu.level}:${nextCpu.pct}:${nextCpu.detail}|${nextMem.level}:${nextMem.pct}:${nextMem.detail}|${nextDisk.level}:${nextDisk.pct}:${nextDisk.detail}`;
 
         if (nextSignature !== this.signature) {
           this.cpu = nextCpu;
           this.mem = nextMem;
+          this.disk = nextDisk;
           this.signature = nextSignature;
           cx.notify();
         }
@@ -318,7 +382,7 @@ export default class SystemPulse extends View {
     const t = theme();
     const zoom = settings()?.zoom || 1;
     const narrow = this.width / zoom <= RAIL_WIDTH_PX;
-    const tooltip = `${this.cpu.detail} · ${this.mem.detail} · Click to inspect`;
+    const tooltip = `${this.cpu.detail} · ${this.mem.detail} · ${this.disk.detail} · Click to inspect`;
     const stop = (_e, cx) => cx.stop_propagation();
 
     const base = div()
@@ -345,9 +409,10 @@ export default class SystemPulse extends View {
           .size_full()
           .items_center()
           .justify_center()
-          .gap(5)
+          .gap(4)
           .child(renderRailPill("cpu", this.cpu, t))
-          .child(renderRailPill("mem", this.mem, t)),
+          .child(renderRailPill("mem", this.mem, t))
+          .child(renderRailPill("ssd", this.disk, t)),
       );
     }
 
@@ -356,9 +421,10 @@ export default class SystemPulse extends View {
         .size_full()
         .px(10)
         .items_center()
-        .gap(12)
+        .gap(8)
         .child(renderGauge("cpu", "CPU", this.cpu, t))
-        .child(renderGauge("mem", "MEM", this.mem, t)),
+        .child(renderGauge("mem", "MEM", this.mem, t))
+        .child(renderGauge("ssd", "SSD", this.disk, t)),
     );
   }
 }
