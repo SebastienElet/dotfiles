@@ -2,6 +2,7 @@ tap "avivsinai/tap"
 tap "dopplerhq/doppler"
 tap "jesseduffield/lazydocker"
 tap "schpet/tap"
+tap "sebastienelet/tap"
 
 brew "awscli"
 brew "avivsinai/tap/bitbucket-cli", trusted: true
@@ -13,6 +14,7 @@ brew "mas"
 brew "mosh"
 brew "postgresql@16"
 brew "schpet/tap/linear", trusted: true
+brew "sebastienelet/tap/assertledger", trusted: true if OS.mac? && Hardware::CPU.arm?
 brew "vale"
 cask "antigravity-cli"
 cask "calibre"

@@ -37,7 +37,6 @@ optional: install
 		PATH="$$(brew --prefix rustup)/bin:$$PATH" herdr plugin install \
 			SebastienElet/herdr-worktree-cleanup --ref refs/tags/v2.0.0 --yes; \
 	fi
-	cargo install --locked --git https://github.com/hoklims/assertledger --tag v3.18.0 assertledger
 
 update:
 	git pull --ff-only
