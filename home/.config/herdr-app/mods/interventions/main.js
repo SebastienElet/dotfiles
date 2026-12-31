@@ -546,19 +546,17 @@ function extractGithubSignals(github, nowMs) {
   return signals;
 }
 
-function extractInboxSignals(inbox, terminals, nowMs) {
+function extractInboxSignals(inbox, nowMs) {
   const signals = [];
   if (!Array.isArray(inbox?.items)) return signals;
-  const liveSet = new Set(terminals.filter((t) => t.state === "live").map((t) => t.address));
 
   for (const entry of inbox.items) {
     if (!entry || entry.resolved || !isLocalTarget(entry)) continue;
     const category = CATEGORY_META[entry.category] ? entry.category : "decision";
     const causeKey = normalizeWorkKey(entry.causeKey ?? entry.ticket?.key ?? entry.cause) ?? `inbox:${entry.id}`;
     const questionKey = entry.questionKey ?? `inbox-q:${entry.id}:${hashText(entry.question ?? entry.title)}`;
-    const hasLiveTerminal = Boolean(entry.terminal && liveSet.has(entry.terminal));
     const replyRoute = entry.replyRoute
-      ?? (category === "validation" ? "cli_focus" : hasLiveTerminal ? "hc_send" : "inbox_resolve");
+      ?? (category === "validation" ? "cli_focus" : entry.terminal ? "hc_send" : "inbox_resolve");
 
     signals.push({
       signalId: `inbox:${entry.id}`,
@@ -573,7 +571,7 @@ function extractInboxSignals(inbox, terminals, nowMs) {
       priority: entry.priority ?? "P2",
       createdAt: Date.parse(entry.createdAt ?? "") || Number(entry.createdAt) || nowMs,
       replyRoute,
-      terminalSnapshot: hasLiveTerminal ? entry.terminalSnapshot ?? null : null,
+      terminalSnapshot: entry.terminalSnapshot ?? null,
       refs: {
         machine: "local",
         ticket: entry.ticket ?? null,
@@ -733,7 +731,7 @@ export function buildInterventionsView({
     ...extractTerminalSignals({ terminals: localTerminals, agents, ...localLayout(spaces, panes), screenChecks, repoByCwd, nowMs }),
     ...extractSupervisorSignals(supervisor, nowMs),
     ...extractGithubSignals(github, nowMs),
-    ...extractInboxSignals(inbox, localTerminals, nowMs),
+    ...extractInboxSignals(inbox, nowMs),
   ];
 
   const dependencyMap = computeDependencyImpact(supervisor?.data?.plan?.items ?? [], github?.edges ?? []);
@@ -828,6 +826,7 @@ export function buildInterventionsView({
 
   const allItems = [...itemsById.values()].map((item) => ({
     ...item,
+    replyRoute: item.replyRoute === "hc_send" && !item.terminalSnapshot ? "cli_focus" : item.replyRoute,
     terminalUnavailable: Boolean(item.refs?.terminal && !liveTerminals.has(item.refs.terminal)),
   })).sort((a, b) => {
     const pDiff = (PRIORITY_WEIGHT[a.priority] ?? 9) - (PRIORITY_WEIGHT[b.priority] ?? 9);
@@ -926,14 +925,13 @@ export function checkFreshness(item, freshTerminal) {
   if (!freshTerminal || freshTerminal.state !== "live") {
     return { ok: false, reason: "Le terminal n’est plus actif." };
   }
-  if (freshTerminal.address !== item.refs.terminal || (snap && snap.address !== freshTerminal.address)) {
+  if (freshTerminal.address !== item.refs.terminal || snap?.address !== freshTerminal.address) {
     return { ok: false, reason: "Le terminal ne correspond plus à la demande." };
   }
   const freshState = terminalStatus(freshTerminal);
-  if (freshState === "blocked" && (snap?.kind !== "question" || terminalReport(freshTerminal)?.kind !== "question")) {
+  if (freshState === "blocked" && (snap.kind !== "question" || terminalReport(freshTerminal)?.kind !== "question")) {
     return { ok: false, reason: "Validation à effectuer directement dans la CLI." };
   }
-  if (!snap) return { ok: true, reason: null };
   const freshMsg = freshTerminal.status?.msg ?? freshTerminal.report?.msg ?? "";
   const freshMs = freshTerminal.status_ms ?? null;
   const freshTurn = freshTerminal.turn ?? 0;
