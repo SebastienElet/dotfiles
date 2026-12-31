@@ -34,8 +34,14 @@ install:
 optional: install
 	brew bundle --file=Brewfile.optional
 	@if [ "$$(uname -sm)" = "Darwin arm64" ]; then \
-		PATH="$$(brew --prefix rustup)/bin:$$PATH" herdr plugin install \
+		set -e; \
+		rustup_prefix=$$(brew --prefix rustup); \
+		PATH="$$rustup_prefix/bin:$$PATH" herdr plugin install \
 			SebastienElet/herdr-worktree-cleanup --ref refs/tags/v2.0.0 --yes; \
+		plugin_json=$$(herdr plugin list --plugin dotfiles.worktree-cleanup --json); \
+		plugin_root=$$(printf '%s\n' "$$plugin_json" | \
+			jq -er '.result.plugins[0].plugin_root | select(type == "string" and length > 0)'); \
+		"$$plugin_root/bin/herdr-worktree-cleanup" sweep --apply; \
 	fi
 
 update:
