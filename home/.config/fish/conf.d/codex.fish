@@ -7,15 +7,15 @@ function codex --description "Run Codex with TERM=dumb and writable Git metadata
         switch "$argv[$index]"
             case --
                 break
-            case -c --config -m --model -p --profile -s --sandbox -a --ask-for-approval -C --cd -i --image --local-provider --enable --disable --remote --remote-auth-token-env --add-dir
+            case -c --config -m --model -p --profile -s --sandbox -a --ask-for-approval -C --cd -i --image --local-provider --enable --disable --remote --remote-auth-token-env --env --add-dir
                 set index (math $index + 2)
             case '-*'
                 set index (math $index + 1)
-            case exec e resume fork
+            case exec e
                 set prefix $argv[1..$index]
                 set arguments $argv[(math $index + 1)..-1]
                 break
-            case agents review login logout mcp plugin app-server remote-control app completion update doctor sandbox debug apply a queue archive delete migrate-rollouts unarchive cloud exec-server features help
+            case agents review login logout mcp plugin app-server remote-control app completion update doctor sandbox debug apply a resume queue archive delete migrate-rollouts unarchive fork cloud exec-server features help
                 command codex $argv
                 return $status
             case '*'

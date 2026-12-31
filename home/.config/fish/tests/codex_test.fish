@@ -52,11 +52,25 @@ set output (codex -m example 'prompt with spaces')
 test (count $output) -eq 8; or fail "TUI prompt: argument boundaries changed"
 test "$output" = "TERM=dumb $roots -m example prompt with spaces"; or fail "TUI prompt: arguments changed"
 
-for subcommand in exec e resume fork
+for subcommand in exec e
     set output (codex $subcommand 'prompt with spaces')
     test $status -eq 17; or fail "$subcommand: exit status changed"
     test (count $output) -eq 7; or fail "$subcommand: argument boundaries changed"
     test "$output" = "TERM=dumb $subcommand $roots prompt with spaces"; or fail "$subcommand: Git directories or arguments changed"
+end
+
+for subcommand in resume fork
+    set output (codex $subcommand)
+    test $status -eq 17; or fail "$subcommand: exit status changed"
+    test "$output" = "TERM=dumb $subcommand"; or fail "$subcommand: Git directories were injected into the session picker"
+
+    set output (codex -C "$worktree" $subcommand --add-dir "$repository" session-id 'prompt with spaces')
+    test (count $output) -eq 8; or fail "$subcommand: argument boundaries changed"
+    test "$output" = "TERM=dumb -C $worktree $subcommand --add-dir $repository session-id prompt with spaces"
+    or fail "$subcommand: explicit directories or session arguments changed"
+
+    set output (codex --cloud --env example $subcommand --last)
+    test "$output" = "TERM=dumb --cloud --env example $subcommand --last"; or fail "$subcommand: cloud environment hid the subcommand"
 end
 
 set output (codex -c model=example --no-daemon exec --ephemeral 'prompt with spaces')
@@ -128,4 +142,4 @@ set output (codex exec prompt)
 test $status -eq 17; or fail "broken Git metadata: exit status changed"
 test "$output" = 'TERM=dumb exec prompt'; or fail "broken Git metadata: arguments changed"
 
-echo "ok - Codex receives Git metadata directories only for session commands"
+echo "ok - Codex receives Git metadata directories for new interactive sessions and exec"
