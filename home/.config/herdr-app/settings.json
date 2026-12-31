@@ -1,4 +1,8 @@
 {
+  "theme": {
+    "light": "catppuccin-latte",
+    "dark": "catppuccin-mocha"
+  },
   "zoom": 1.0,
   "sounds": {
     "enabled": false
