@@ -1,5 +1,4 @@
 ^/tmux-plugins\.lock$
-^/\.config/fish/tests$
 ^/\.config/fish/fish_variables$
 ^/\.config/fish/conf\.d/fzf\.fish$
 ^/\.config/fish/functions/(_fzf.*|fzf_configure_bindings|fisher)\.fish$
