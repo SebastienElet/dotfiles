@@ -384,7 +384,7 @@
                   "padding": [1, 0]
                 },
                 {
-                  "id": "interventions",
+                  "id": "cockpit",
                   "type": "block",
                   "size": {
                     "px": 420
@@ -392,7 +392,7 @@
                   "min": 320,
                   "max": 680,
                   "content": {
-                    "mod": "interventions"
+                    "mod": "cockpit"
                   }
                 }
               ],
@@ -422,5 +422,5 @@
       ]
     }
   ],
-  "title": "Interventions + Usage"
+  "title": "Cockpit + Usage"
 }
