@@ -260,6 +260,16 @@
           }
         },
         {
+          "id": "system-pulse-sidebar",
+          "type": "block",
+          "size": {
+            "px": 30
+          },
+          "content": {
+            "mod": "system-pulse"
+          }
+        },
+        {
           "id": "sidebar-footer",
           "type": "block",
           "size": {
