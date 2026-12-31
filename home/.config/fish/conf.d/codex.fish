@@ -23,10 +23,15 @@ function codex --description "Run Codex with TERM=dumb and writable Git metadata
         end
     end
 
-    argparse --ignore-unknown 'c/config=' 'C/cd=' -- $argv 2>/dev/null
+    argparse --ignore-unknown 'c/config=' 'C/cd=' no-daemon 'remote=' cloud -- $argv 2>/dev/null
     or begin
         command codex $prefix $arguments
         return $status
+    end
+    if test -n "$HC_TERMINAL_ID"; and not contains -- "$prefix[-1]" exec e
+        if not set -q _flag_no_daemon; and not set -q _flag_remote; and not set -q _flag_cloud
+            set -p prefix --no-daemon
+        end
     end
     set -l working_directory "$PWD"
     if set -q _flag_cd

@@ -13,6 +13,7 @@ end
 
 set -l config_root (path resolve (path dirname (status filename))/..)
 set -gx HOME "$codex_test_root/home"
+set -eg HC_TERMINAL_ID
 mkdir -p "$HOME" "$codex_test_root/bin"
 or fail "could not create fixture directories"
 printf '%s\n' '#!/usr/bin/env fish' 'printf "%s\n" "TERM=$TERM" $argv' 'exit 17' >"$codex_test_root/bin/codex"
@@ -78,6 +79,37 @@ test "$output" = 'TERM=dumb -c exec doctor --help'; or fail "option value was mi
 
 set output (codex -- 'exec')
 test "$output" = "TERM=dumb $roots -- exec"; or fail "explicit prompt separator was not preserved"
+
+begin
+    set -lx HC_TERMINAL_ID t7
+    set output (codex 'a local task')
+    test $status -eq 17; or fail "Core: exit status changed"
+    test "$output" = "TERM=dumb --no-daemon $roots a local task"; or fail "Core: interactive launch would share a daemon"
+
+    for subcommand in resume fork
+        set output (codex -m example $subcommand --last)
+        test "$output" = "TERM=dumb --no-daemon -m example $subcommand $roots --last"; or fail "Core: $subcommand lost the terminal identity"
+        set output (codex $subcommand --no-daemon --last)
+        test "$output" = "TERM=dumb $subcommand $roots --no-daemon --last"; or fail "Core: $subcommand duplicated --no-daemon"
+    end
+
+    set output (codex --no-daemon)
+    test "$output" = "TERM=dumb $roots --no-daemon"; or fail "Core: duplicated the Herdr App launcher flag"
+    set output (codex -- --no-daemon)
+    test "$output" = "TERM=dumb --no-daemon $roots -- --no-daemon"; or fail "Core: prompt was mistaken for a flag"
+    set output (codex --remote unix://)
+    test "$output" = "TERM=dumb $roots --remote unix://"; or fail "Core: explicit server overridden"
+    set output (codex resume --remote=unix:// --last)
+    test "$output" = "TERM=dumb resume $roots --remote=unix:// --last"; or fail "Core: remote resume changed"
+    set output (codex --cloud 'a cloud task')
+    test "$output" = "TERM=dumb $roots --cloud a cloud task"; or fail "Core: cloud launch changed"
+    for subcommand in exec e
+        set output (codex $subcommand prompt)
+        test "$output" = "TERM=dumb $subcommand $roots prompt"; or fail "Core: non-interactive $subcommand changed"
+    end
+    set output (codex agents)
+    test "$output" = "TERM=dumb agents"; or fail "Core: agents received session options"
+end
 
 for shell_directory in "$repository" "$codex_test_root"
     cd "$shell_directory"
