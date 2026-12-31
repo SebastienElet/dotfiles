@@ -49,7 +49,9 @@ export default class Cockpit extends View {
   init(initialProps, cx) {
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
-    this.replyInput = TextareaState.new(cx, { placeholder: "Votre réponse à l'agent…" });
+    this.replyInput = TextareaState.new({ placeholder: "Votre réponse à l'agent…", rows: 3 });
+    this.replyInput.on("change", (_event, nextCx) => nextCx.notify());
+    this.replyInput.on("submit", (_event, nextCx) => this.submitActiveReply(nextCx));
     const modProps = props() ?? initialProps ?? {};
     this.activeTab = this.validTab(modProps?.tab) ?? "arbitrer";
     this.originFilter = "all";
@@ -67,6 +69,7 @@ export default class Cockpit extends View {
     this.busyAction = null;
     this.actionNotice = null;
     this.replyingFp = null;
+    this.lastDraftByFp = {};
     this.drawer = null;
     this.localDeliveries = {};
     this.parsed = { kind: "loading", state: null, error: null };
@@ -96,6 +99,7 @@ export default class Cockpit extends View {
     this.polling = false;
     this.pollToken += 1;
     this.stopWatcher();
+    this.replyInput?.release?.();
   }
 
   stopWatcher() {
@@ -316,10 +320,32 @@ export default class Cockpit extends View {
     exec("open", [promptPath], { timeout: 5_000 }).catch(() => null);
   }
 
+  openReplyComposer(fp, cx, restoreDraft = false) {
+    this.replyingFp = fp;
+    this.replyInput.set_value(restoreDraft ? (this.lastDraftByFp[fp] ?? "") : "");
+    this.replyInput.focus();
+    cx.notify();
+  }
+
+  closeReplyComposer(cx) {
+    this.replyingFp = null;
+    this.replyInput.blur();
+    cx.notify();
+  }
+
+  submitActiveReply(cx) {
+    if (!this.replyingFp) return;
+    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const item = vm?.interventions.find((entry) => entry.fingerprint === this.replyingFp);
+    if (!item || !item.canInlineReply) return;
+    this.submitReply(item, item.delivery === "uncertain", cx);
+  }
+
   submitReply(item, confirmRetry, cx) {
     const answer = this.replyInput.value().trim();
     if (!answer || !item.terminal_id || this.busyAction) return;
     const fp = item.fingerprint;
+    this.lastDraftByFp[fp] = answer;
     this.busyAction = `reply:${fp}`;
     this.localDeliveries[fp] = { state: "sending", updatedAt: Date.now() };
     this.actionNotice = null;
@@ -331,8 +357,10 @@ export default class Cockpit extends View {
         const res = await exec("cockpit-tick", args, { timeout: ACTION_TIMEOUT_MS });
         if (res.code === 0) {
           this.localDeliveries[fp] = { state: "applied", updatedAt: Date.now() };
+          delete this.lastDraftByFp[fp];
           this.replyingFp = null;
-          this.replyInput.set_value("", cx);
+          this.replyInput.set_value("");
+          this.replyInput.blur();
           this.setNotice("ok", `Réponse remise à ${item.terminal_id}.`);
           await exec("cockpit-tick", ["once", "--read-only", "--json"], { timeout: REFRESH_TIMEOUT_MS }).catch(() => null);
         } else if (res.code === 6) {
@@ -554,14 +582,8 @@ export default class Cockpit extends View {
       },
       setConfig: (key, value, nextCx) => this.setConfig(key, value, nextCx),
       togglePin: (workId, pin, nextCx) => this.togglePin(workId, pin, nextCx),
-      openReply: (fp, nextCx) => {
-        this.replyingFp = fp;
-        nextCx.notify();
-      },
-      cancelReply: (nextCx) => {
-        this.replyingFp = null;
-        nextCx.notify();
-      },
+      openReply: (fp, nextCx, restoreDraft = false) => this.openReplyComposer(fp, nextCx, restoreDraft),
+      cancelReply: (nextCx) => this.closeReplyComposer(nextCx),
       submitReply: (item, retry, nextCx) => this.submitReply(item, retry, nextCx),
       interruptTerminal: (item, nextCx) => this.interruptTerminal(item, nextCx),
       closeRun: (terminalId, fp, nextCx) => this.closeRun(terminalId, fp, nextCx),

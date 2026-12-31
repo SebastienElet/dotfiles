@@ -202,8 +202,9 @@ function renderInterventionCard(t, vm, item, ui, handlers) {
         .when(Boolean(item.repo), (row) => row.child(badge(t, shortRepo(item.repo), t.muted))),
     )
     .when(Boolean(item.body), (el) => el.child(div().text_size(11.5).text_color(t.muted).child(oneLine(item.body, ui.compact ? 110 : 200))))
-    .when(isReplying && item.canInlineReply, (el) =>
-      el.child(
+    .when(isReplying && item.canInlineReply, (el) => {
+      const isRetry = item.delivery === "uncertain";
+      return el.child(
         v_flex().gap(6).p(7).rounded(6).bg(t.chrome).border_1().border_color(t.border)
           .child(Textarea.new(ui.replyInput).w_full().h(52).text_size(12).text_color(t.foreground))
           .child(
@@ -212,16 +213,16 @@ function renderInterventionCard(t, vm, item, ui, handlers) {
                 actionButton(
                   t,
                   `send-${item.fingerprint}`,
-                  busy ? "Envoi…" : "Envoyer",
+                  busy ? "Envoi…" : isRetry ? "Confirmer renvoi" : "Envoyer",
                   busy || draftEmpty,
-                  (cx) => handlers.submitReply(item, false, cx),
+                  (cx) => handlers.submitReply(item, isRetry, cx),
                   true,
                 ),
               )
               .child(actionButton(t, `cancel-reply-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelReply(cx))),
           ),
-      ),
-    )
+      );
+    })
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .when(item.terminalMissing, (row) => row.child(badge(t, "Terminal disparu après redémarrage", t.working)))
@@ -229,11 +230,11 @@ function renderInterventionCard(t, vm, item, ui, handlers) {
         .when(item.delivery && item.delivery !== "none", (row) => row.child(badge(t, `Remise : ${item.delivery}`, deliveryColor)))
         .child(div().text_size(10.5).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
         .child(div().flex_1())
-        .when(item.canInlineReply && !isReplying && item.delivery !== "sent", (row) =>
-          row.child(actionButton(t, `reply-${item.fingerprint}`, "Répondre", busy, (cx) => handlers.openReply(item.fingerprint, cx), true)),
+        .when(item.canInlineReply && !isReplying && item.delivery !== "sent" && item.delivery !== "uncertain", (row) =>
+          row.child(actionButton(t, `reply-${item.fingerprint}`, "Répondre", busy, (cx) => handlers.openReply(item.fingerprint, cx, false), true)),
         )
-        .when(item.canInlineReply && item.delivery === "uncertain", (row) =>
-          row.child(actionButton(t, `retry-${item.fingerprint}`, "Confirmer renvoi", busy || draftEmpty, (cx) => handlers.submitReply(item, true, cx))),
+        .when(item.canInlineReply && !isReplying && item.delivery === "uncertain", (row) =>
+          row.child(actionButton(t, `retry-${item.fingerprint}`, "Confirmer renvoi", busy, (cx) => handlers.openReply(item.fingerprint, cx, true), true)),
         )
         .when(Boolean(item.terminal_id), (row) =>
           row
