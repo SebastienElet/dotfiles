@@ -44,8 +44,9 @@ Before implementing any request:
 - Never record a workaround for a defect in code we own as intended behavior: fix it, or
   open a ticket and reference it.
 - Before writing code that parses an external value, joins, maps errors or adds a persisted
-  field, make every affected failure path explicit in the design; the corresponding failure-path
-  test ships in the same commit.
+  field, make every realistic production failure path explicit in the design and ship its test
+  in the same commit; discard theoretical or ultra-rare edge cases as over-engineering, except
+  genuinely exploitable security flaws.
 
 Keep unrelated inconsistencies out of scope. Follow the Mode de travail section for
 validation and workflow.
@@ -92,6 +93,8 @@ content, report the limitation. Keep private or sensitive resources out of hoste
   guarantee. State what is held today, and gate every promise on a named end-to-end
   check that runs. This requirement never authorizes a mirror gate; weaken the claim when no
   behaviorally relevant oracle exists.
+- **Never weaken failing tests.** Never add `skip`, `retry`, higher timeouts, or relaxed
+  assertions to turn a failing test green.
 
 ## Code Style
 
@@ -225,6 +228,12 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
 ## Review
 
 - Garder les retours courts, hiérarchisés et centrés sur la PR.
+- **Filtre de réalisme.** En revue comme en implémentation, n'exiger une correction, un
+  garde-fou ou un test que pour un défaut réaliste en production en usage normal (en nommant
+  qui fait quoi, ce qui échoue et pourquoi c'est plausible). Écarter les cas théoriques ou
+  rarissimes comme sur-ingénierie. Exception unique : une faille de sécurité réellement
+  exploitable est toujours signalée et corrigée quelle que soit sa rareté (les attaques
+  purement théoriques restent hors champ).
 - Une revue demande la suppression d'une gate qui recopie une déclaration ou teste un outil externe ;
   elle ne demande jamais d'étendre ses assertions pour la rendre plus exhaustive.
 - Une revue demande la suppression d'une documentation qui paraphrase le code, la configuration
@@ -239,11 +248,12 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
 
 ## Points de vigilance
 
-Signaler systématiquement les cas limites et conséquences non voulues du changement :
+Signaler les cas limites réalistes en production (selon le filtre de réalisme et le coût
+d'irréversibilité) et conséquences non voulues du changement :
 
-1. **Gestion d'erreur incomplète** — échecs, timeouts, retours vides/nuls. Sur une écriture
-   externe : idempotence nommée, ordre attendu, écriture atomique des valeurs dérivées ; une
-   entrée inconnue reste brute, quarantinée et rejouable.
+1. **Gestion d'erreur incomplète** — échecs, timeouts, retours vides/nuls sur les flux plausibles.
+   Sur une écriture externe critique ou irréversible : idempotence nommée, ordre attendu, écriture
+   atomique des valeurs dérivées ; une entrée inconnue reste brute, quarantinée et rejouable.
 2. **Nommage et lisibilité** — proposer directement de meilleurs noms. Une forte densité de
    commentaires sur le chemin de la tâche est un signal de conception ; proposer une issue,
    sans élargir automatiquement le travail.
