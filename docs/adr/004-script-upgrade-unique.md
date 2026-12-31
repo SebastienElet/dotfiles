@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-24
+- **Révision** : 2026-12-31
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -34,7 +34,8 @@ l'[ADR-041](041-frontiere-automatisation-typescript-rust.md) : elle est portée
 nativement par `agent-supervisor` via l'option `[global.self_update]` dans
 `workflows.toml` ([#997](https://github.com/SebastienElet/dotfiles/issues/997)).
 
-La cible lance ensuite, si chaque outil est présent : `mas upgrade`,
+La cible lance ensuite, si chaque outil est présent : `mas upgrade` (hors apps
+sous licence VPP, dont la mise à jour relève du MDM),
 `claude update` puis `claude plugin update -y` pour chaque plugin installé
 (hors `@builtin`, sélectionnés via `jq`), `codex plugin marketplace upgrade`,
 puis `nvim --headless "+Lazy! sync" "+Lazy load mason.nvim" +qa`.
