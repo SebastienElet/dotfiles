@@ -198,7 +198,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "sheet-side",
+            "mod": "sheet-side-clean",
             "props": {
               "part": "top"
             }
@@ -222,7 +222,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "sheet-side",
+                "mod": "sheet-side-clean",
                 "props": {
                   "part": "spaces"
                 }
