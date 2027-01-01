@@ -704,6 +704,9 @@ export default class Cockpit extends View {
       },
       focusTerminal: (terminalId) => this.focusTerminal(terminalId),
       peekTerminal: (terminalId) => this.peekTerminal(terminalId),
+      openUrl: (url, nextCx) => {
+        if (typeof url === "string" && url.startsWith("https://")) nextCx.open_url(url);
+      },
       setActionableOnly: (value, nextCx) => {
         if (this.activeTab === "tickets") this.ticketsActionableOnly = value;
         else if (this.activeTab === "prs") this.prsActionableOnly = value;

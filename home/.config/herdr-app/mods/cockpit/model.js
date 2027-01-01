@@ -236,6 +236,7 @@ export function prFixReasons(pr) {
   if (!pr || typeof pr !== "object") return [];
   const reasons = [];
   if (pr.mergeable === "conflicting") reasons.push("Conflit");
+  if (pr.codex_review === "findings") reasons.push("Codex");
   const unresolved =
     typeof pr.unresolved_threads === "number" && Number.isFinite(pr.unresolved_threads)
       ? Math.max(0, Math.floor(pr.unresolved_threads))

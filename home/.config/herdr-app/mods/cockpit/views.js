@@ -950,6 +950,23 @@ export function renderFileTab(t, vm, ui, handlers) {
                       )
                       .child(cap.public ? "PR" : `PR ${cap.auto_review ? "ON" : "OFF"}`),
                   )
+                  .child(
+                    div()
+                      .id(`auto-merge-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
+                      .text_size(11)
+                      .text_color(cap.forge === "bitbucket" ? t.dim : cap.auto_merge ? t.done : t.dim)
+                      .when(cap.forge === "bitbucket", (item) =>
+                        item.opacity(0.45).tooltip("Auto-merge indisponible sur Bitbucket"),
+                      )
+                      .when(cap.forge !== "bitbucket", (item) =>
+                        item.cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground))
+                          .tooltip("Activer ou désactiver le merge automatique des PR")
+                          .on_click((_e, cx) => {
+                            if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_merge`, !cap.auto_merge, cx);
+                          }),
+                      )
+                      .child(cap.forge === "bitbucket" ? "Merge" : `Merge ${cap.auto_merge ? "ON" : "OFF"}`),
+                  )
                   .child(div().text_size(11).text_color(t.dim).child(`${cap.active}/${cap.max_active}`))
                   .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
                   .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx))),
@@ -1229,6 +1246,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
 export function renderPrsTab(t, vm, ui, handlers) {
   const { reviews, capacity } = vm.state;
   const myPullRequests = vm.state.my_pull_requests ?? [];
+  const autoMergedPullRequests = vm.state.auto_merged_pull_requests ?? [];
 
   const enrichedMyPrs = myPullRequests.map((pr) => {
     const down = isSourceDown(vm.state, pr.repo, "forge");
@@ -1459,6 +1477,54 @@ export function renderPrsTab(t, vm, ui, handlers) {
       );
   };
 
+  const drawAutoMergedRow = (pr) => {
+    const rowId = `auto-merged-pr-${pr.work_id}`;
+    const hovered = ui.hoveredRow === rowId;
+    const rowBg = hovered ? t.hover : t.surface;
+    const tooltip = `${pr.repo} #${pr.number} · Fusionnée automatiquement · ${pr.url}`;
+    return listRow(t, rowId, {
+      hovered,
+      expanded: false,
+      onHover: handlers.setHoveredRow,
+      tooltip,
+      onClick: (cx) => handlers.openUrl(pr.url, cx),
+    })
+      .child(
+        v_flex().flex_1().min_w(0).gap(3)
+          .child(
+            h_flex().gap(7).items_center().min_w(0)
+              .child(pill(t, `#${pr.number}`, t.done, t.raised))
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(cleanText(pr.title))),
+          )
+          .child(
+            div().text_size(11.5).text_color(t.done).truncate()
+              .child(`${shortRepo(pr.repo)} · Fusionnée automatiquement`),
+          ),
+      )
+      .child(
+        h_flex().gap(8).flex_none().items_center()
+          .when(hovered, (el) => el.opacity(0))
+          .child(div().text_size(11).text_color(t.dim).child(formatAge(pr.merged_at, ui.nowMs)))
+          .child(statusDot(t.done, "Fusionnée automatiquement")),
+      )
+      .when(hovered, (row) =>
+        row.child(
+          hoverActionsOverlay(rowBg)
+            .child(
+              actionButton(
+                t,
+                `open-url-auto-merged-${pr.work_id}`,
+                "Ouvrir",
+                false,
+                (cx) => handlers.openUrl(pr.url, cx),
+                true,
+                pr.url,
+              ),
+            ),
+        ),
+      );
+  };
+
   const runningRows = [
     ...runningMyPrs.map(drawMyPrRow),
     ...runningReviews.map(drawReviewRow),
@@ -1499,6 +1565,13 @@ export function renderPrsTab(t, vm, ui, handlers) {
         v_flex()
           .child(sectionHeader(t, "sec-pr-running", "En cours", runningRows.length, t.working))
           .child(groupCard(t, runningRows)),
+      ),
+    )
+    .when(autoMergedPullRequests.length > 0, (el) =>
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-pr-auto-merged", "Fusionnées automatiquement", autoMergedPullRequests.length, t.done))
+          .child(groupCard(t, autoMergedPullRequests.map(drawAutoMergedRow))),
       ),
     )
     .when(!ui.actionableOnly && otherRows.length > 0, (el) =>
