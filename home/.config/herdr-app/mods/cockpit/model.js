@@ -119,7 +119,6 @@ export function launchBlockReason(vm, { repo, sourceKind, blockedBy = [], active
   if (!vm) return "État indisponible";
   if (vm.stale) return "État obsolète (> 15 min)";
   if (vm.hcDown) return "Herdr Core indisponible";
-  if (vm.state.paused) return "Pause active";
   if (isSourceDown(vm.state, repo, sourceKind)) return "Source en erreur";
   if (blockedBy.length > 0) return `Dépendance ouverte (${blockedBy.length})`;
   if (activeRun && (activeRun.state === "active" || activeRun.state === "launching" || activeRun.state === "reserved")) {

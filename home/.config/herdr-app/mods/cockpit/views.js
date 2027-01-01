@@ -49,7 +49,7 @@ export function chipButton(t, id, label, active, onClick) {
     .child(label);
 }
 
-export function actionButton(t, id, label, disabled, onClick, primary = false) {
+export function actionButton(t, id, label, disabled, onClick, primary = false, disabledReason = null) {
   const bg = disabled ? t.surface : primary ? t.solid : t.raised;
   const fg = disabled ? t.dim : primary ? t.solid_foreground : t.foreground;
   let el = div()
@@ -57,6 +57,9 @@ export function actionButton(t, id, label, disabled, onClick, primary = false) {
     .text_size(11).font_semibold()
     .bg(bg).border_1().border_color(disabled ? t.border : primary ? t.solid : t.border)
     .text_color(fg).child(label);
+  if (disabled && disabledReason) {
+    el = el.tooltip(disabledReason);
+  }
   if (!disabled && onClick) {
     el = el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click((_e, cx) => onClick(cx));
   }
@@ -112,7 +115,7 @@ export function renderBanners(t, vm, nowMs, compact, actionNotice) {
     banners.push(noticeBanner(t, "banner-notice", tone, actionNotice.level === "error" ? "ERREUR" : "ACTION", actionNotice.text));
   }
   if (vm.state.paused) {
-    banners.push(noticeBanner(t, "banner-paused", t.working, "PAUSE", "Auto en pause — lancements manuels bloqués tant que la pause est active."));
+    banners.push(noticeBanner(t, "banner-paused", t.working, "PAUSE", "Auto en pause — lancements manuels disponibles."));
   }
   if (vm.stale) {
     banners.push(noticeBanner(t, "banner-stale", t.working, "OBSOLÈTE", `État daté de ${vm.ageLabel} (> 15 min). Actualisez avant d'agir.`));
@@ -183,6 +186,7 @@ export function renderLaunchDrawer(t, drawer, ui, handlers) {
             blocked || busy,
             (cx) => handlers.confirmLaunch(cx),
             true,
+            drawer.blockReason,
           ),
         ),
     );
@@ -324,9 +328,20 @@ function renderArbitratorPanel(t, vm, ui, handlers) {
                 Boolean(blockReason) || busy,
                 (cx) => handlers.runArbitrate(repo, cx),
                 !blockReason,
+                blockReason,
               ),
             )
-            .child(actionButton(t, "arb-full-auto", "Full auto (verrouillé)", true, null)),
+            .child(
+              actionButton(
+                t,
+                "arb-full-auto",
+                "Full auto (verrouillé)",
+                true,
+                null,
+                false,
+                vm.arbitrator.full_auto_blockers.join(" · "),
+              ),
+            ),
         )
         .when(Boolean(blockReason), (panel) =>
           panel.child(div().text_size(10.5).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
@@ -546,7 +561,15 @@ export function renderFileTab(t, vm, ui, handlers) {
     .children(
       queue.map((entry) => {
         const sourceKind = entry.kind === "review" ? "forge" : "tracker";
-        const blockReason = launchBlockReason(vm, { repo: entry.repo, sourceKind }) ?? (!entry.launchable ? entry.wait_reason ?? "En attente" : null);
+        const manualBlock = launchBlockReason(vm, { repo: entry.repo, sourceKind });
+        const statusText = manualBlock
+          ? `Lancer désactivé : ${manualBlock}`
+          : vm.state.paused
+            ? "Auto en pause · lancement manuel prêt"
+            : !entry.launchable
+              ? `${entry.wait_reason ?? "En attente"} · lancement manuel prêt`
+              : "Prêt à lancer";
+        const statusColor = manualBlock ? t.blocked : entry.launchable ? t.done : t.muted;
         return card(t, `q-${entry.rank}-${entry.work_id}`, entry.pinned ? t.accent : t.border)
           .child(
             h_flex().gap(6).items_center()
@@ -558,7 +581,7 @@ export function renderFileTab(t, vm, ui, handlers) {
             h_flex().gap(6).flex_wrap().items_center()
               .child(div().text_size(11).text_color(t.muted).child(shortRepo(entry.repo)))
               .when(entry.pinned, (row) => row.child(badge(t, "↑ #1", t.accent)))
-              .child(div().text_size(11).text_color(blockReason ? t.blocked : t.done).child(oneLine(blockReason ?? "Prêt à lancer", 60)))
+              .child(div().text_size(11).text_color(statusColor).child(oneLine(statusText, 72)))
               .child(div().flex_1())
               .child(
                 actionButton(
@@ -574,9 +597,10 @@ export function renderFileTab(t, vm, ui, handlers) {
                   t,
                   `launch-q-${entry.rank}`,
                   "Lancer maintenant",
-                  Boolean(blockReason),
-                  (cx) => handlers.openQueueLaunch(entry, blockReason, cx),
-                  !blockReason,
+                  Boolean(manualBlock),
+                  (cx) => handlers.openQueueLaunch(entry, manualBlock, cx),
+                  !manualBlock,
+                  manualBlock,
                 ),
               ),
           );
@@ -638,7 +662,10 @@ export function renderTicketsTab(t, vm, ui, handlers) {
           )
           .child(div().text_size(12).font_semibold().text_color(t.foreground).child(oneLine(ticket.title, ui.compact ? 72 : 128)))
           .when(Boolean(blockReason) && ticket.state === "ready", (el) =>
-            el.child(div().text_size(10.5).text_color(t.dim).child(`Lancer désactivé : ${blockReason}`)),
+            el.child(div().text_size(10.5).text_color(t.blocked).child(`Lancer désactivé : ${blockReason}`)),
+          )
+          .when(Boolean(fixReason) && canFix, (el) =>
+            el.child(div().text_size(10.5).text_color(t.blocked).child(`Relancer fix désactivé : ${fixReason}`)),
           )
           .child(
             h_flex().gap(6).flex_wrap().items_center()
@@ -653,10 +680,10 @@ export function renderTicketsTab(t, vm, ui, handlers) {
               .when(ticket.state === "ready", (row) =>
                 row
                   .child(actionButton(t, `pin-tkt-${ticket.work_id}`, pinned ? "Retirer #1" : "↑ Passer en #1", busyCfg, (cx) => handlers.togglePin(ticket.work_id, !pinned, cx)))
-                  .child(actionButton(t, `launch-tkt-${ticket.work_id}`, "Lancer", Boolean(blockReason), (cx) => handlers.openTicketLaunch(ticket, blockReason, cx), !blockReason)),
+                  .child(actionButton(t, `launch-tkt-${ticket.work_id}`, "Lancer", Boolean(blockReason), (cx) => handlers.openTicketLaunch(ticket, blockReason, cx), !blockReason, blockReason)),
               )
               .when(canFix, (row) =>
-                row.child(actionButton(t, `fix-tkt-${ticket.work_id}`, "Relancer fix", Boolean(fixReason), (cx) => handlers.openFixLaunch(ticket, fixReason, cx), !fixReason)),
+                row.child(actionButton(t, `fix-tkt-${ticket.work_id}`, "Relancer fix", Boolean(fixReason), (cx) => handlers.openFixLaunch(ticket, fixReason, cx), !fixReason, fixReason)),
               )
               .when(Boolean(run?.terminal_id && !vm.hcDown && !lost), (row) =>
                 row
@@ -693,6 +720,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
               busyCfg || cap.public,
               (cx) => handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx),
               cap.auto_review && !cap.public,
+              cap.public ? "Auto-review verrouillé sur les dépôts publics" : null,
             ),
           ),
         ),
@@ -721,7 +749,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
           )
           .child(div().text_size(12).font_semibold().text_color(t.foreground).child(oneLine(review.title, ui.compact ? 72 : 128)))
           .when(Boolean(blockReason) && isReviewActionable(review), (el) =>
-            el.child(div().text_size(10.5).text_color(t.dim).child(`Lancer désactivé : ${blockReason}`)),
+            el.child(div().text_size(10.5).text_color(t.blocked).child(`Relire désactivé : ${blockReason}`)),
           )
           .child(
             h_flex().gap(6).flex_wrap().items_center()
@@ -733,7 +761,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
               .child(div().text_size(10.5).text_color(t.dim).child(formatAge(review.updated_at, ui.nowMs)))
               .child(div().flex_1())
               .when(isReviewActionable(review), (row) =>
-                row.child(actionButton(t, `launch-pr-${review.work_id}`, "Relire", Boolean(blockReason), (cx) => handlers.openReviewLaunch(review, blockReason, cx), !blockReason)),
+                row.child(actionButton(t, `launch-pr-${review.work_id}`, "Relire", Boolean(blockReason), (cx) => handlers.openReviewLaunch(review, blockReason, cx), !blockReason, blockReason)),
               )
               .when(Boolean(run?.terminal_id && !vm.hcDown && !lost), (row) =>
                 row
