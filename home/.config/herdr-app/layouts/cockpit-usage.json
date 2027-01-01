@@ -140,42 +140,6 @@
           "label": "Hide"
         }
       ]
-    },
-    "space_marks": {
-      "kind": "choice",
-      "label": "Space marks",
-      "description": "How spaces are marked in the sidebar.",
-      "default": "neutral",
-      "choices": [
-        {
-          "value": "neutral",
-          "label": "Neutral"
-        },
-        {
-          "value": "color",
-          "label": "Color"
-        },
-        {
-          "value": "letter",
-          "label": "Letter"
-        }
-      ]
-    },
-    "helpers": {
-      "kind": "choice",
-      "label": "Helpers",
-      "description": "How an agent's helpers start in the agents list. Your own folds are kept.",
-      "default": "show",
-      "choices": [
-        {
-          "value": "show",
-          "label": "Show"
-        },
-        {
-          "value": "folded",
-          "label": "Folded"
-        }
-      ]
     }
   },
   "preview": "mods/sheet-tabs/preview.svg",
@@ -209,44 +173,18 @@
           }
         },
         {
-          "id": "sidebar-lists",
-          "type": "column",
-          "divider": {
-            "width": 1,
-            "color": "border",
-            "hover": "accent",
-            "active": "accent"
+          "id": "work-list",
+          "type": "block",
+          "size": {
+            "weight": 1
           },
-          "children": [
-            {
-              "id": "spaces",
-              "type": "block",
-              "size": {
-                "weight": 1
-              },
-              "min": 90,
-              "content": {
-                "mod": "sheet-side-clean",
-                "props": {
-                  "part": "spaces"
-                }
-              }
-            },
-            {
-              "id": "agents",
-              "type": "block",
-              "size": {
-                "weight": 1
-              },
-              "min": 90,
-              "content": {
-                "mod": "sheet-side",
-                "props": {
-                  "part": "agents"
-                }
-              }
+          "min": 90,
+          "content": {
+            "mod": "cockpit",
+            "props": {
+              "mode": "sidebar"
             }
-          ]
+          }
         },
         {
           "id": "ai-usage-sidebar",
