@@ -1,0 +1,184 @@
+#!/usr/bin/env bun
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+const PROVIDERS = new Set(["codex", "antigravity", "cursor"]);
+const DEFAULT_ENABLED = new Set(["codex", "antigravity"]);
+const MAX_AGE_MS = 15 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 60 * 1000;
+const MAX_USED_PERCENT = 90;
+
+const USAGE = `Usage: ai-quota <codex|antigravity|cursor>
+
+Print the used quota percentage from Herdr App's ai-usage-monitor snapshot.
+Exits 0 only when the provider is enabled, error-free, fresher than 15m, and under 90% used.
+`;
+
+function fail(message, code = 1) {
+  process.stderr.write(`ai-quota: ${message}\n`);
+  process.exit(code);
+}
+
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidFraction(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function resolveSharedPath() {
+  const appHome = process.env.HERDR_APP_HOME;
+  if (typeof appHome === "string" && appHome.trim() !== "") {
+    return path.join(appHome, "shared.json");
+  }
+  const home = process.env.HOME;
+  if (typeof home !== "string" || home.trim() === "") {
+    fail("neither HERDR_APP_HOME nor HOME is set");
+  }
+  return path.join(home, ".config", "herdr-app", "shared.json");
+}
+
+function isGeminiGroup(group) {
+  if (typeof group.name === "string" && /\bgemini\b/i.test(group.name)) return true;
+  if (typeof group.id === "string" && /\bgemini\b/i.test(group.id)) return true;
+  if (Array.isArray(group.buckets)) {
+    return group.buckets.some(
+      (bucket) =>
+        isPlainObject(bucket) && typeof bucket.id === "string" && /^gemini\b/i.test(bucket.id),
+    );
+  }
+  return false;
+}
+
+function getLowestRemaining(provider, snapshot) {
+  if (provider !== "antigravity") {
+    if (!isValidFraction(snapshot.lowestRemaining)) {
+      fail(`invalid lowestRemaining for ${provider}`);
+    }
+    return snapshot.lowestRemaining;
+  }
+
+  if (!Array.isArray(snapshot.groups)) {
+    fail("missing groups in antigravity snapshot");
+  }
+
+  const geminiGroups = snapshot.groups.filter(
+    (group) => isPlainObject(group) && isGeminiGroup(group),
+  );
+  if (geminiGroups.length === 0) {
+    fail("no Gemini group in antigravity snapshot");
+  }
+
+  let lowest = Infinity;
+  for (const group of geminiGroups) {
+    if (!Array.isArray(group.buckets)) {
+      fail("missing buckets in antigravity Gemini group");
+    }
+    for (const bucket of group.buckets) {
+      if (!isPlainObject(bucket)) {
+        fail("invalid bucket in antigravity Gemini group");
+      }
+      if (bucket.disabled === true) continue;
+      if (!isValidFraction(bucket.remainingFraction)) {
+        fail("invalid remainingFraction in antigravity Gemini bucket");
+      }
+      if (bucket.remainingFraction < lowest) {
+        lowest = bucket.remainingFraction;
+      }
+    }
+  }
+
+  if (!isValidFraction(lowest)) {
+    fail("no active Gemini buckets in antigravity snapshot");
+  }
+  return lowest;
+}
+
+const args = process.argv.slice(2);
+if (args.length === 1 && (args[0] === "-h" || args[0] === "--help")) {
+  process.stdout.write(USAGE);
+  process.exit(0);
+}
+if (args.length !== 1 || !PROVIDERS.has(args[0])) {
+  process.stderr.write(USAGE);
+  process.exit(2);
+}
+
+const provider = args[0];
+const sharedPath = resolveSharedPath();
+
+let raw;
+try {
+  raw = readFileSync(sharedPath, "utf8");
+} catch (err) {
+  fail(`cannot read ${sharedPath}: ${err instanceof Error ? err.message : String(err)}`);
+}
+
+let data;
+try {
+  data = JSON.parse(raw);
+} catch {
+  fail(`invalid JSON in ${sharedPath}`);
+}
+if (!isPlainObject(data)) {
+  fail(`unexpected root structure in ${sharedPath}`);
+}
+
+const rawPrefs = data["ai-usage-monitor.prefs.v4"];
+if (rawPrefs !== undefined && !isPlainObject(rawPrefs)) {
+  fail("invalid ai-usage-monitor.prefs.v4");
+}
+const rawEnabled = rawPrefs?.enabledProviders;
+if (rawEnabled !== undefined && !Array.isArray(rawEnabled)) {
+  fail("invalid enabledProviders in ai-usage-monitor.prefs.v4");
+}
+const isEnabled = Array.isArray(rawEnabled)
+  ? rawEnabled.includes(provider)
+  : DEFAULT_ENABLED.has(provider);
+if (!isEnabled) {
+  fail(`${provider} is disabled`);
+}
+
+const key = `local::${provider}::default`;
+const rawErrors = data["ai-usage-monitor.errors.v5"];
+if (rawErrors !== undefined && !isPlainObject(rawErrors)) {
+  fail("invalid ai-usage-monitor.errors.v5");
+}
+const providerError = rawErrors && Object.hasOwn(rawErrors, key) ? rawErrors[key] : undefined;
+if (providerError !== undefined && providerError !== null) {
+  const detail = typeof providerError === "string" && providerError !== "" ? providerError : "provider error";
+  fail(`${provider} error: ${detail}`);
+}
+
+const rawSnapshots = data["ai-usage-monitor.snapshots.v4"];
+if (!isPlainObject(rawSnapshots)) {
+  fail("missing ai-usage-monitor.snapshots.v4");
+}
+const snapshot = Object.hasOwn(rawSnapshots, key) ? rawSnapshots[key] : undefined;
+if (!isPlainObject(snapshot)) {
+  fail(`no snapshot for ${provider}`);
+}
+
+if (typeof snapshot.fetchedAt !== "number" || !Number.isFinite(snapshot.fetchedAt)) {
+  fail(`invalid fetchedAt for ${provider}`);
+}
+const ageMs = Date.now() - snapshot.fetchedAt;
+if (ageMs < -MAX_FUTURE_SKEW_MS) {
+  fail(`${provider} snapshot timestamp is in the future`);
+}
+if (ageMs >= MAX_AGE_MS) {
+  const ageMin = Math.round(ageMs / 60000);
+  fail(`${provider} snapshot is stale (${ageMin}m old)`);
+}
+
+const lowestRemaining = getLowestRemaining(provider, snapshot);
+const rawUsedPercent = (1 - lowestRemaining) * 100;
+const usedPercent = Math.round(rawUsedPercent * 10) / 10;
+
+process.stdout.write(`${usedPercent}%\n`);
+
+if (rawUsedPercent >= MAX_USED_PERCENT || usedPercent >= MAX_USED_PERCENT) {
+  fail(`${provider} usage is ${usedPercent}% (limit < ${MAX_USED_PERCENT}%)`);
+}
