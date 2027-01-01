@@ -248,9 +248,9 @@
           "id": "ai-usage-sidebar",
           "type": "block",
           "size": {
-            "px": 110
+            "px": 88
           },
-          "min": 56,
+          "min": 38,
           "max": 320,
           "content": {
             "mod": "ai-usage-monitor",
@@ -260,16 +260,13 @@
           }
         },
         {
-          "id": "sidebar-footer",
+          "id": "system-pulse-sidebar",
           "type": "block",
           "size": {
-            "px": 32
+            "px": 42
           },
           "content": {
-            "mod": "sheet-side",
-            "props": {
-              "part": "foot"
-            }
+            "mod": "system-pulse"
           }
         }
       ]

@@ -2856,8 +2856,8 @@ export default class AIUsageMonitor extends View {
   }
 
   desiredSidebarHeight(providerCount, hasHighCtx) {
-    if (providerCount <= 0) return hasHighCtx ? 88 : 56;
-    return 35 + providerCount * 37 + (hasHighCtx ? 32 : 0);
+    if (providerCount <= 0) return hasHighCtx ? 68 : 38;
+    return 14 + providerCount * 37 + (hasHighCtx ? 32 : 0);
   }
 
   syncSidebarLayout() {

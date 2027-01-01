@@ -11,7 +11,6 @@ import {
   formatContextFill,
   groupDepletionForecast,
   healthColor,
-  machineName,
 } from "../format.js";
 
 function governingBucketForGroup(group, barWindow) {
@@ -84,26 +83,27 @@ export function renderSidebarView(view, t, machine, snapshots) {
     .id("ai-usage-sidebar-root")
     .w_full()
     .px(10)
-    .py(8)
+    .pt(8)
+    .pb(4)
     .gap(6)
     .bg(t.chrome)
     .border_t(1)
     .border_color(t.border)
-    .child(
-      h_flex()
-        .id("sidebar-header")
-        .items_center()
-        .justify_between()
-        .gap(6)
-        .cursor_pointer()
-        .hover((s) => s.text_color(t.foreground))
-        .on_mouse_down("left", stop)
-        .on_click(openFull)
-        .child(div().text_size(10).font_semibold().text_color(t.dim).child("AI USAGE"))
-        .child(div().text_size(9.5).text_color(t.dim).truncate().child(machineName(machine))),
-    )
     .when(groups.length === 0, (el) =>
-      el.child(div().text_size(10.5).text_color(t.dim).child("No active providers")),
+      el.child(
+        div()
+          .id("ai-usage-sidebar-empty")
+          .px(6)
+          .py(4)
+          .rounded(6)
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_mouse_down("left", stop)
+          .on_click(openFull)
+          .text_size(10.5)
+          .text_color(t.dim)
+          .child("No active providers"),
+      ),
     )
     .children(
       groups.map((g) => {
