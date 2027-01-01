@@ -28,7 +28,6 @@ import {
 } from "./model.js";
 import {
   actionButton,
-  badge,
   iconFor,
   renderArbitrerTab,
   renderBanners,
@@ -73,6 +72,7 @@ export default class Cockpit extends View {
     this.arbitrateRepo = null;
     this.lastDraftByFp = {};
     this.drawer = null;
+    this.hoveredRow = null;
     this.localDeliveries = {};
     this.parsed = { kind: "loading", state: null, error: null };
     this.stateDir = this.resolveStateDir(modProps);
@@ -262,6 +262,11 @@ export default class Cockpit extends View {
   }
 
   openLaunchDrawer(spec, cx) {
+    if (this.drawer && this.drawer.actionKey === spec.actionKey) {
+      this.drawer = null;
+      cx.notify();
+      return;
+    }
     const promptPath = `${home()}/.config/herdr-cockpit/prompts/default/${spec.kind}.md`;
     this.drawer = {
       ...spec,
@@ -508,7 +513,7 @@ export default class Cockpit extends View {
     return Array.isArray(node.children) && node.children.some((child) => this.hasLayoutNode(child, id));
   }
 
-  renderHeader(t, vm, compact) {
+  renderHeader(t, vm) {
     const overlay = props()?.overlay;
     const canHide = !overlay && this.hasLayoutNode(layout(), "cockpit");
     const active = vm?.state?.capacity?.active ?? 0;
@@ -517,42 +522,44 @@ export default class Cockpit extends View {
     const busyCfg = this.busyAction?.startsWith("cfg:");
     const refreshTip = vm ? `Actualiser · maj ${vm.ageLabel}` : "Actualiser";
     return h_flex()
-      .h(38).px(12).gap(6).flex_none().items_center().border_b(1).border_color(t.border)
-      .child(div().font_semibold().text_size(12.5).text_color(t.foreground).child("Cockpit"))
+      .h(34).pl(14).pr(10).gap(6).flex_none().items_center()
+      .child(div().font_medium().text_size(11.5).text_color(t.dim).child("Cockpit"))
       .when(Boolean(vm), (row) =>
         row
           .child(
             div()
-              .px(6).py(2).rounded(5).flex_none().text_size(10.5).font_semibold()
-              .text_color(active >= maxActive ? t.working : t.muted).bg(t.surface)
+              .px(5).py(2).rounded(5).flex_none().text_size(11)
+              .text_color(active >= maxActive ? t.working : t.dim)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip(`Agents actifs sur ce Mac (${active}/${maxActive})`)
               .child(`${active}/${maxActive}`),
           )
           .child(
-            div()
-              .id("header-toggle-pause").role("button").px(6).py(2).rounded(5).flex_none()
-              .text_size(10.5).font_semibold().cursor_pointer()
-              .text_color(paused ? t.muted : t.done).bg(paused ? t.surface : `${t.done}1f`)
+            h_flex()
+              .id("header-toggle-pause").role("button").px(6).py(2).gap(5).rounded(5).flex_none().items_center()
+              .text_size(11).cursor_pointer()
+              .text_color(paused ? t.dim : t.done)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip(paused ? "Auto en pause — cliquer pour activer" : "Auto actif — cliquer pour mettre en pause")
               .on_click((_e, cx) => {
                 if (!busyCfg) this.setConfig("paused", !paused, cx);
               })
+              .child(div().size(6).rounded(3).flex_none().bg(paused ? t.dim : t.done))
               .child(paused ? "Pause" : "Auto"),
           ),
       )
       .child(div().flex_1())
       .child(
         div()
-          .id("cockpit-refresh").role("button").size(24).flex().items_center().justify_center().rounded(5)
+          .id("cockpit-refresh").role("button").size(24).flex().items_center().justify_center().rounded(6)
           .cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(refreshTip)
           .on_click((_e, cx) => this.triggerReadOnlyRefresh(cx))
-          .child(this.refreshing ? iconFor(t, "refresh", t.accent, 13).spin(900) : iconFor(t, "refresh", t.muted, 13)),
+          .child(this.refreshing ? iconFor(t, "refresh", t.accent, 13).spin(900) : iconFor(t, "refresh", t.dim, 13)),
       )
       .when(Boolean(overlay) || canHide, (row) =>
         row.child(
           div()
-            .id("cockpit-close").role("button").size(24).flex().items_center().justify_center().rounded(5)
+            .id("cockpit-close").role("button").size(24).flex().items_center().justify_center().rounded(6)
             .text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
             .on_click(() => {
               if (overlay) closeOverlay(overlay);
@@ -564,29 +571,40 @@ export default class Cockpit extends View {
   }
 
   renderTabBar(t, vm, compact) {
+    const foot = (side) =>
+      svg(`mods/cockpit/icons/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(t.background);
     return h_flex()
-      .id("cockpit-tablist").role("tab_list").px(10).py(6).gap(4).flex_none().items_center().border_b(1).border_color(t.border)
+      .id("cockpit-tablist").role("tab_list").h(30).px(8).gap(2).flex_none().items_end()
       .children(
-        TABS.map((tab) => {
+        TABS.map((tab, index) => {
           const selected = this.activeTab === tab.id;
           const count = vm ? vm.counts[tab.id] : 0;
-          const countColor = tab.id === "arbitrer" || tab.id === "prs" ? t.blocked : t.muted;
-          return h_flex()
-            .id(`tab-${tab.id}`).role("tab").aria_selected(selected).flex_1().min_w(0)
-            .px(compact ? 4 : 8).py(5).gap(5).rounded(6).items_center().justify_center().cursor_pointer()
-            .bg(selected ? t.surface : t.chrome)
-            .hover((s) => s.bg(selected ? t.surface : t.hover))
+          const urgent = tab.id === "arbitrer" || tab.id === "prs";
+          const countColor = urgent ? t.blocked : selected ? t.muted : t.dim;
+          const showLeftFoot = selected && index > 0 && !compact;
+          const showRightFoot = selected && !compact;
+          const tabEl = h_flex()
+            .id(`tab-${tab.id}`).role("tab").aria_selected(selected)
+            .h(30).px(compact ? 7 : 11).gap(5).rounded_t(9).items_center().flex_none().cursor_pointer()
+            .text_size(compact ? 11.5 : 12)
+            .when(selected, (el) => el.bg(t.background).font_medium().text_color(t.foreground))
+            .when(!selected, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
             .on_click((_e, cx) => {
               this.activeTab = tab.id;
+              this.hoveredRow = null;
               cx.notify();
             })
-            .child(div().text_size(compact ? 11 : 11.5).font_semibold().text_color(selected ? t.foreground : t.muted).text_ellipsis().child(tab.label))
+            .child(div().child(tab.label))
             .when(Boolean(vm) && count > 0, (el) =>
-              el.child(
-                div().px(4).py(1).rounded(4).flex_none().text_size(10).font_semibold()
-                  .text_color(countColor).bg(`${countColor}1c`).child(String(count)),
-              ),
+              el.child(div().text_size(10.5).text_color(countColor).child(String(count))),
             );
+          return h_flex()
+            .id(`tab-slot-${tab.id}`).relative().h(30).items_start().flex_none()
+            .when(showLeftFoot, (el) => el.pl(9))
+            .when(showRightFoot, (el) => el.pr(9))
+            .child(tabEl)
+            .when(showLeftFoot, (el) => el.child(foot("left").left(0)))
+            .when(showRightFoot, (el) => el.child(foot("right").right(0)));
         }),
       );
   }
@@ -622,6 +640,11 @@ export default class Cockpit extends View {
     const vm = buildViewModel(this.parsed.state, terminals(), nowMs, this.localDeliveries);
 
     const handlers = {
+      setHoveredRow: (id, on, nextCx) => {
+        if (on) this.hoveredRow = id;
+        else if (this.hoveredRow === id) this.hoveredRow = null;
+        nextCx.notify();
+      },
       setOrigin: (origin, nextCx) => {
         this.originFilter = origin;
         nextCx.notify();
@@ -717,6 +740,8 @@ export default class Cockpit extends View {
     const ui = {
       nowMs,
       compact,
+      hoveredRow: this.hoveredRow,
+      drawer: this.drawer,
       originFilter: this.originFilter,
       foldedSections: this.foldedSections,
       actionableOnly: this.activeTab === "tickets" ? this.ticketsActionableOnly : this.prsActionableOnly,
@@ -729,8 +754,9 @@ export default class Cockpit extends View {
       replyDraft: this.replyInput.value(),
     };
 
+    const firstTabActive = this.activeTab === TABS[0].id;
     return v_flex()
-      .id("cockpit-root").size_full().min_h(0).bg(t.chrome).text_color(t.foreground).text_size(12.5)
+      .id("cockpit-root").size_full().min_h(0).bg(t.chrome).text_color(t.foreground).text_size(13)
       .track_focus(this.handle)
       .on_key_down((event, nextCx) => this.onKeyDown(event, nextCx))
       .on_size_change((size, nextCx) => {
@@ -741,30 +767,38 @@ export default class Cockpit extends View {
           nextCx.notify();
         }
       })
-      .child(this.renderHeader(t, vm, compact))
+      .child(this.renderHeader(t, vm))
       .child(this.renderTabBar(t, vm, compact))
       .child(
         v_flex()
-          .id("cockpit-panel").role("tab_panel").flex_1().min_h(0).p(compact ? 8 : 10).gap(8)
-          .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
-          .when(!vm, (el) => el.child(this.renderEmptyState(t)))
-          .when(Boolean(vm), (el) => {
-            const body =
-              this.activeTab === "arbitrer"
-                ? renderArbitrerTab(t, vm, ui, handlers)
-                : this.activeTab === "file"
-                  ? renderFileTab(t, vm, ui, handlers)
-                  : this.activeTab === "tickets"
-                    ? renderTicketsTab(t, vm, ui, handlers)
-                    : renderPrsTab(t, vm, ui, handlers);
-            return el
-              .children(renderBanners(t, vm, nowMs, compact, this.actionNotice, (nextCx) => {
-                this.actionNotice = null;
-                nextCx.notify();
-              }))
-              .when(Boolean(this.drawer), (panel) => panel.child(renderLaunchDrawer(t, this.drawer, ui, handlers)))
-              .child(body);
-          }),
+          .id("cockpit-sheet").flex_1().min_h(0).mx(8).mb(8).bg(t.background).overflow_hidden()
+          .when(firstTabActive, (el) => el.rounded_b(10).rounded_tr(10))
+          .when(!firstTabActive, (el) => el.rounded(10))
+          .child(
+            v_flex()
+              .id("cockpit-panel").role("tab_panel").flex_1().min_h(0).px(compact ? 6 : 8).py(8).gap(4)
+              .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
+              .when(!vm, (el) => el.child(this.renderEmptyState(t)))
+              .when(Boolean(vm), (el) => {
+                const body =
+                  this.activeTab === "arbitrer"
+                    ? renderArbitrerTab(t, vm, ui, handlers)
+                    : this.activeTab === "file"
+                      ? renderFileTab(t, vm, ui, handlers)
+                      : this.activeTab === "tickets"
+                        ? renderTicketsTab(t, vm, ui, handlers)
+                        : renderPrsTab(t, vm, ui, handlers);
+                return el
+                  .children(
+                    renderBanners(t, vm, nowMs, compact, this.actionNotice, (nextCx) => {
+                      this.actionNotice = null;
+                      nextCx.notify();
+                    }),
+                  )
+                  .when(Boolean(this.drawer), (panel) => panel.child(renderLaunchDrawer(t, this.drawer, ui, handlers)))
+                  .child(body);
+              }),
+          ),
       );
   }
 }
