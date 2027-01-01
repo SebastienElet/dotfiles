@@ -69,6 +69,9 @@ export default class Cockpit extends View {
     this.busyAction = null;
     this.actionNotice = null;
     this.replyingFp = null;
+    this.productConfirm = null;
+    this.arbitrateDrawerOpen = false;
+    this.arbitrateRepo = null;
     this.lastDraftByFp = {};
     this.drawer = null;
     this.localDeliveries = {};
@@ -320,9 +323,11 @@ export default class Cockpit extends View {
     exec("open", [promptPath], { timeout: 5_000 }).catch(() => null);
   }
 
-  openReplyComposer(fp, cx, restoreDraft = false) {
+  openReplyComposer(fp, cx, restoreDraft = false, prefill = "") {
+    this.productConfirm = null;
     this.replyingFp = fp;
-    this.replyInput.set_value(restoreDraft ? (this.lastDraftByFp[fp] ?? "") : "");
+    const initial = restoreDraft ? (this.lastDraftByFp[fp] ?? prefill) : prefill;
+    this.replyInput.set_value(initial);
     this.replyInput.focus();
     cx.notify();
   }
@@ -333,9 +338,74 @@ export default class Cockpit extends View {
     cx.notify();
   }
 
+  openProductConfirm(item, action, optionKey, cx) {
+    this.replyingFp = null;
+    const initial =
+      action === "decide" && item.proposal?.suggested_answer
+        ? item.proposal.suggested_answer
+        : optionKey
+          ? `Option ${optionKey} retenue.`
+          : "";
+    this.productConfirm = { fp: item.fingerprint, action, optionKey };
+    this.replyInput.set_value(initial);
+    this.replyInput.focus();
+    cx.notify();
+  }
+
+  cancelProductConfirm(cx) {
+    this.productConfirm = null;
+    this.replyInput.blur();
+    cx.notify();
+  }
+
+  submitProductDecision(item, cx) {
+    const confirm = this.productConfirm;
+    const note = this.replyInput.value().trim();
+    if (!confirm || confirm.fp !== item.fingerprint || !note || !item.product) return;
+    const args = [confirm.action, "--id", item.product.id, "--if-revision", item.product.revision, "--note", note];
+    if (confirm.action === "decide" && confirm.optionKey) {
+      args.push("--option", confirm.optionKey);
+    }
+    this.runMutation(`product:${item.fingerprint}`, "cockpit-tick", args, cx, ACTION_TIMEOUT_MS, () => {
+      this.productConfirm = null;
+      this.replyInput.set_value("");
+      this.replyInput.blur();
+      this.setNotice(
+        "ok",
+        confirm.action === "defer"
+          ? `${item.product.id} différé dans inbox.md.`
+          : `Décision ${item.product.id} enregistrée dans inbox.md.`,
+      );
+    });
+  }
+
+  runArbitrate(repo, cx) {
+    if (!repo) return;
+    const ctx = focused();
+    const args = ["arbitrate", "--repo", repo, "--mode", "prepare"];
+    if (ctx?.space) args.push("--space", ctx.space);
+    if (ctx?.tab) args.push("--tab", ctx.tab);
+    this.runMutation("arbitrate", "cockpit-tick", args, cx, LAUNCH_TIMEOUT_MS, (stdout) => {
+      this.arbitrateDrawerOpen = false;
+      let detail = `Batch arbitre lancé sur ${repo} (Avec validation).`;
+      try {
+        const parsed = JSON.parse(stdout);
+        detail = `Arbitre ${parsed.batch_id} lancé sur ${parsed.repo} (${parsed.item_count} demande(s), mode Avec validation).`;
+      } catch {
+        // Keep generic message.
+      }
+      this.setNotice("ok", detail);
+    });
+  }
+
   submitActiveReply(cx) {
-    if (!this.replyingFp) return;
     const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    if (this.productConfirm) {
+      const item = vm?.interventions.find((entry) => entry.fingerprint === this.productConfirm.fp);
+      if (item && item.canDecideProduct) this.submitProductDecision(item, cx);
+      return;
+    }
+    if (!this.replyingFp) return;
     const item = vm?.interventions.find((entry) => entry.fingerprint === this.replyingFp);
     if (!item || !item.canInlineReply) return;
     this.submitReply(item, item.delivery === "uncertain", cx);
@@ -432,7 +502,7 @@ export default class Cockpit extends View {
   }
 
   onKeyDown(event, cx) {
-    if (this.replyingFp) return;
+    if (this.replyingFp || this.productConfirm) return;
     const key = event?.key ?? event?.keystroke ?? "";
     if (key === "right" || key === "l") {
       this.stepTab(1, cx);
@@ -582,8 +652,23 @@ export default class Cockpit extends View {
       },
       setConfig: (key, value, nextCx) => this.setConfig(key, value, nextCx),
       togglePin: (workId, pin, nextCx) => this.togglePin(workId, pin, nextCx),
-      openReply: (fp, nextCx, restoreDraft = false) => this.openReplyComposer(fp, nextCx, restoreDraft),
+      openReply: (fp, nextCx, restoreDraft = false, prefill = "") => this.openReplyComposer(fp, nextCx, restoreDraft, prefill),
       cancelReply: (nextCx) => this.closeReplyComposer(nextCx),
+      openProductConfirm: (item, action, optionKey, nextCx) => this.openProductConfirm(item, action, optionKey, nextCx),
+      cancelProductConfirm: (nextCx) => this.cancelProductConfirm(nextCx),
+      submitProductDecision: (item, nextCx) => this.submitProductDecision(item, nextCx),
+      toggleArbitrateDrawer: (nextCx) => {
+        this.arbitrateDrawerOpen = !this.arbitrateDrawerOpen;
+        if (!this.arbitrateRepo && vm?.arbitratableRepos?.length > 0) {
+          this.arbitrateRepo = vm.arbitratableRepos[0];
+        }
+        nextCx.notify();
+      },
+      setArbitrateRepo: (repo, nextCx) => {
+        this.arbitrateRepo = repo;
+        nextCx.notify();
+      },
+      runArbitrate: (repo, nextCx) => this.runArbitrate(repo, nextCx),
       submitReply: (item, retry, nextCx) => this.submitReply(item, retry, nextCx),
       interruptTerminal: (item, nextCx) => this.interruptTerminal(item, nextCx),
       closeRun: (terminalId, fp, nextCx) => this.closeRun(terminalId, fp, nextCx),
@@ -636,6 +721,11 @@ export default class Cockpit extends View {
       },
     };
 
+    const selectedArbitrateRepo =
+      this.arbitrateRepo && vm?.arbitratableRepos?.includes(this.arbitrateRepo)
+        ? this.arbitrateRepo
+        : (vm?.arbitratableRepos?.[0] ?? null);
+
     const ui = {
       nowMs,
       compact,
@@ -644,6 +734,9 @@ export default class Cockpit extends View {
       actionableOnly: this.activeTab === "tickets" ? this.ticketsActionableOnly : this.prsActionableOnly,
       busyAction: this.busyAction,
       replyingFp: this.replyingFp,
+      productConfirm: this.productConfirm,
+      arbitrateDrawerOpen: this.arbitrateDrawerOpen,
+      arbitrateRepo: selectedArbitrateRepo,
       replyInput: this.replyInput,
       replyDraft: this.replyInput.value(),
     };
