@@ -7,7 +7,6 @@
       "dependencies": {
         "@sebastienelet/agent-experiments": "0.0.1",
         "@sebastienelet/agent-handoff": "0.0.3",
-        "@sebastienelet/agent-measure": "0.0.1",
         "@sebastienelet/agent-skills": "git+https://github.com/SebastienElet/agent-skills.git#main",
         "@sebastienelet/proof-integrity-review": "0.0.3",
         "agent-browser": "0.45.1",
@@ -191,12 +190,6 @@
     "@sebastienelet/agent-handoff-darwin-arm64": ["@sebastienelet/agent-handoff-darwin-arm64@0.0.3", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Y2iMTi8JmQoOPwumLFQ4+bGbUedCaDdksbHN4St4/wIaBCfXqM02EPh1jvcH84ANf2K/QNnJvCe23xWbMPRPYA=="],
 
     "@sebastienelet/agent-handoff-linux-x64-gnu": ["@sebastienelet/agent-handoff-linux-x64-gnu@0.0.3", "", { "os": "linux", "cpu": "x64" }, "sha512-UTNyQR0DfEBRYLR5r0CF+H4yjkEG2ZksRgrRE7O4/V/jAoBgfiMVLJfTj6ClQyDAvP30ejy4kUBsdjUVcBFU/Q=="],
-
-    "@sebastienelet/agent-measure": ["@sebastienelet/agent-measure@0.0.1", "", { "optionalDependencies": { "@sebastienelet/agent-measure-darwin-arm64": "0.0.1", "@sebastienelet/agent-measure-linux-x64-gnu": "0.0.1" }, "bin": { "agent-measure": "bin/agent-measure.mjs" } }, "sha512-xFAHQ8bzOYHmOirtGHhJ0deOr3JxtM2/e9evRmSL1VUo4uus4OU9ZjJ7SI9OSwyoyDfPyMTUvtKh4PVF39xXdg=="],
-
-    "@sebastienelet/agent-measure-darwin-arm64": ["@sebastienelet/agent-measure-darwin-arm64@0.0.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-9uC5XzFr6DzlBIqJ2yjeD0WhIPb7uW12WzQzsANsGRwMGTe+4w11sRra9iL3UNk/kyr7dRlzNYYQeOKxjXNIng=="],
-
-    "@sebastienelet/agent-measure-linux-x64-gnu": ["@sebastienelet/agent-measure-linux-x64-gnu@0.0.1", "", { "os": "linux", "cpu": "x64" }, "sha512-3LBaDIDsh+TkLXf/DOWufE1+KNHOj9M26XosbOfh+2qL2+tk0JAKjGSC2XxBvJ4FxOBXqHYfi89zz8lPnCjJQg=="],
 
     "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#7cdfc0c", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-7cdfc0c", "sha512-9PBpLUdnWfS2ouF1/+UtpHS8I41CCV2Wp7zjMOV4rGnSnkR2KiBpNxnKasZBIVxwkw0GwLtdXJ+gmELc557Gfw=="],
 
