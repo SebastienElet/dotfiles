@@ -19,7 +19,6 @@ cask "antigravity-cli"
 cask "calibre"
 cask "chatgpt"
 cask "claude"
-cask "codexbar"
 cask "discord"
 cask "dopplerhq/doppler/doppler", trusted: true
 cask "grok-build"
