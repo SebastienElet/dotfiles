@@ -19,6 +19,7 @@ import {
 } from "herdr";
 import {
   TABS,
+  arbitrateBlockReason,
   buildPromptPreview,
   buildViewModel,
   defaultProductConfirmNote,
@@ -402,6 +403,13 @@ export default class Cockpit extends View {
 
   runArbitrate(repo, cx) {
     if (!repo) return;
+    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const blockReason = arbitrateBlockReason(vm, repo);
+    if (blockReason) {
+      this.setNotice("warn", blockReason);
+      cx.notify();
+      return;
+    }
     const ctx = focused();
     const args = ["arbitrate", "--repo", repo, "--mode", "prepare"];
     if (ctx?.space) args.push("--space", ctx.space);
@@ -481,12 +489,14 @@ export default class Cockpit extends View {
     );
   }
 
-  closeRun(terminalId, fingerprint, cx) {
-    if (!terminalId || this.isHcDown()) return;
+  closeRun(terminalId, fingerprint, cx, state = "abandoned") {
+    if (!terminalId || !fingerprint || this.isHcDown()) return;
+    const targetState = state === "to_resume" ? "to_resume" : "abandoned";
+    const actionPrefix = targetState === "to_resume" ? "resume" : "close";
     this.runMutation(
-      `close:${fingerprint}`,
+      `${actionPrefix}:${fingerprint}`,
       "cockpit-tick",
-      ["close", "--terminal", terminalId, "--fingerprint", fingerprint, "--state", "abandoned"],
+      ["close", "--terminal", terminalId, "--fingerprint", fingerprint, "--state", targetState],
       cx,
       ACTION_TIMEOUT_MS,
       () => {},
@@ -710,7 +720,9 @@ export default class Cockpit extends View {
       toggleArbitrateDrawer: (nextCx) => {
         this.arbitrateDrawerOpen = !this.arbitrateDrawerOpen;
         if (!this.arbitrateRepo && vm?.arbitratableRepos?.length > 0) {
-          this.arbitrateRepo = vm.arbitratableRepos[0];
+          this.arbitrateRepo =
+            vm.arbitratableRepos.find((candidate) => !arbitrateBlockReason(vm, candidate)) ??
+            vm.arbitratableRepos[0];
         }
         nextCx.notify();
       },
@@ -721,7 +733,7 @@ export default class Cockpit extends View {
       runArbitrate: (repo, nextCx) => this.runArbitrate(repo, nextCx),
       submitReply: (item, retry, nextCx) => this.submitReply(item, retry, nextCx),
       interruptTerminal: (item, nextCx) => this.interruptTerminal(item, nextCx),
-      closeRun: (terminalId, fp, nextCx) => this.closeRun(terminalId, fp, nextCx),
+      closeRun: (terminalId, fp, nextCx, state = "abandoned") => this.closeRun(terminalId, fp, nextCx, state),
       closeDrawer: (nextCx) => {
         this.drawer = null;
         nextCx.notify();
@@ -814,7 +826,9 @@ export default class Cockpit extends View {
     const selectedArbitrateRepo =
       this.arbitrateRepo && vm?.arbitratableRepos?.includes(this.arbitrateRepo)
         ? this.arbitrateRepo
-        : (vm?.arbitratableRepos?.[0] ?? null);
+        : (vm?.arbitratableRepos?.find((candidate) => !arbitrateBlockReason(vm, candidate)) ??
+          vm?.arbitratableRepos?.[0] ??
+          null);
 
     const activeDrawer = this.drawer
       ? { ...this.drawer, blockReason: drawerLaunchBlockReason(vm, this.drawer) }
