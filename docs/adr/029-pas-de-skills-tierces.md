@@ -5,6 +5,7 @@
 - **Révision** : 2026-12-14 — exception Taste pour le travail front de Sébastien (#923).
 - **Révision** : 2026-12-15 — exception agent-browser pour l'automatisation de navigateur (#943).
 - **Révision** : 2027-01-01 — exception Impeccable (`skill-v4.13.22`) et mise à jour Taste en v2.6.0 (#1122).
+- **Révision** : 2027-01-01 — `dotfiles` comme source unique de `design-taste-frontend` et mise à jour automatisée selon l'ADR-008 (#1123).
 - **Commits** : `e43f299`, `265f17e`, `39530c3`, `1ecef61`
 
 ## Contexte
@@ -24,10 +25,9 @@ en 2026-08. Une skill tierce doit justifier sa place, comme toute dépendance.
 
 `design-taste-frontend` constitue une autre exception explicite : Sébastien utilise
 cette skill pour le travail front. Elle provient de `Leonxlnx/taste-skill` et est déclarée
-directement dans `package.json` au commit exact du tag `v2.6.0`
-(`7de35f0ae302b709f3d3e402d637288bd0298632`), également dépendance de
-`@sebastienelet/agent-skills`, et verrouillée dans `bun.lock`. Ses cinq projections user
-sont conservées selon l'[ADR-040](040-skills-user-dans-harness.md).
+uniquement dans `dotfiles/package.json` sur un commit exact verrouillé dans `bun.lock`
+(mis à jour via le workflow à cooldown de trois jours de l'[ADR-008](008-lockfile-plugins-versionne.md)).
+Ses cinq projections user sont conservées selon l'[ADR-040](040-skills-user-dans-harness.md).
 
 `impeccable` constitue une exception explicite pour la conception, la critique, l'audit
 et la finition d'interfaces front-end demandée dans

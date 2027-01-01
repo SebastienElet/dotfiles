@@ -15,6 +15,7 @@
 - **Révision** : 2026-12-23 — projection Gemini CLI vers `~/.gemini/skills`.
 - **Révision** : 2027-01-01 — retrait de la dépendance TUI `herdr --skill` au profit de `hc --skill` et `herdr-app --skill` (#1046).
 - **Révision** : 2027-01-01 — projection de la skill amont `impeccable` (`skill-v4.13.22`) et mise à jour de `design-taste-frontend` en v2.6.0 (#1122).
+- **Révision** : 2027-01-01 — `dotfiles` comme source unique de `design-taste-frontend` (#1123).
 
 ## Contexte
 
@@ -62,10 +63,9 @@ embarquées via `hc --skill` et `herdr-app --skill` dans une session Herdr Core 
 (`HC_TERMINAL_ID`), correspondant aux versions des binaires installés. L’installation de dotfiles
 peut s’exécuter sans Herdr.
 
-`design-taste-frontend` provient de `Leonxlnx/taste-skill` (tag `v2.6.0`, commit exact
-`7de35f0ae302b709f3d3e402d637288bd0298632`), également dépendance de
-`@sebastienelet/agent-skills`. Sa déclaration directe à commit exact et son exception
-pour le travail front sont définies par l'[ADR-029](029-pas-de-skills-tierces.md).
+`design-taste-frontend` provient de `Leonxlnx/taste-skill`, déclarée directement dans
+`dotfiles` comme source unique de cette exception tierce (définie par
+l'[ADR-029](029-pas-de-skills-tierces.md) et mise à jour selon l'[ADR-008](008-lockfile-plugins-versionne.md)).
 Bun l'acquiert et la verrouille dans `bun.lock` ; les cinq liens versionnés pointent vers
 `node_modules/design-taste-frontend/skills/taste-skill`, hors du répertoire `skills/` de la collection.
 

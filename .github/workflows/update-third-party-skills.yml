@@ -1,0 +1,167 @@
+name: Update third-party skills
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update non-npm skills
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Check eligible GitHub releases and update lockfile
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COOLDOWN_DAYS: "3"
+        run: |
+          set -euo pipefail
+
+          cutoff=$(jq -nr --argjson days "$COOLDOWN_DAYS" '(now - ($days * 86400)) | strftime("%Y-%m-%dT%H:%M:%SZ")')
+          updates_file=$(mktemp)
+          tmp_pkg=$(mktemp)
+          trap 'rm -f "$updates_file" "$tmp_pkg"' EXIT
+
+          re_archive_sha='^https://github\.com/([^/]+/[^/]+)/archive/([0-9a-f]{40})\.tar\.gz$'
+          re_github_sha='^github:([^/]+/[^/#]+)#([0-9a-f]{40})$'
+          re_archive_tag='^https://github\.com/([^/]+/[^/]+)/archive/refs/tags/(.+)\.tar\.gz$'
+          re_tag_prefix='^([^0-9]*)[0-9]'
+          re_sha='^[0-9a-f]{40}$'
+
+          while IFS=$'\t' read -r name spec; do
+            kind=""
+            repo=""
+            current=""
+            prefix=""
+
+            if [[ "$spec" =~ $re_archive_sha ]]; then
+              kind="archive-sha"
+              repo="${BASH_REMATCH[1]}"
+              current="${BASH_REMATCH[2]}"
+            elif [[ "$spec" =~ $re_github_sha ]]; then
+              kind="github-sha"
+              repo="${BASH_REMATCH[1]}"
+              current="${BASH_REMATCH[2]}"
+            elif [[ "$spec" =~ $re_archive_tag ]]; then
+              kind="archive-tag"
+              repo="${BASH_REMATCH[1]}"
+              current="${BASH_REMATCH[2]}"
+              if [[ "$current" =~ $re_tag_prefix ]]; then
+                prefix="${BASH_REMATCH[1]}"
+              fi
+            else
+              continue
+            fi
+
+            releases=$(gh api "repos/${repo}/releases?per_page=100")
+            current_tag=""
+            if [[ "$kind" == "archive-tag" ]]; then
+              current_tag="$current"
+            fi
+            selected=$(jq -r --arg cutoff "$cutoff" --arg prefix "$prefix" --arg current_tag "$current_tag" '
+              ($prefix | gsub("(?<c>[.^$*+?()\\[\\]{}|\\\\])"; "\\\(.c)")) as $escaped
+              | (if $prefix == ""
+                  then "^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)(?:\\.(?<pat>[0-9]+))?$"
+                  else ("^" + $escaped + "(?<maj>[0-9]+)\\.(?<min>[0-9]+)(?:\\.(?<pat>[0-9]+))?$")
+                end) as $re
+              | ($current_tag | (capture($re)? // null) | if . then [(.maj | tonumber), (.min | tonumber), (.pat // "0" | tonumber)] else null end) as $cur_ver
+              | [
+                  .[]
+                  | select(.draft == false and .prerelease == false)
+                  | select(.published_at != null and .published_at <= $cutoff)
+                  | select(.tag_name != null and .tag_name != "")
+                  | . + {semver: (.tag_name | (capture($re)? // null))}
+                  | select(.semver != null)
+                  | . + {ver: [(.semver.maj | tonumber), (.semver.min | tonumber), (.semver.pat // "0" | tonumber)]}
+                  | select($cur_ver == null or .ver >= $cur_ver)
+                ]
+              | sort_by(.ver + [.published_at])
+              | last // empty
+              | [.tag_name, .published_at]
+              | @tsv
+            ' <<< "$releases")
+
+            if [[ -z "$selected" ]]; then
+              printf 'Skipping %s (%s): no newer stable release published on or before %s\n' "$name" "$repo" "$cutoff"
+              continue
+            fi
+
+            IFS=$'\t' read -r tag published_at <<< "$selected"
+
+            if [[ "$kind" == "archive-tag" ]]; then
+              new_spec="https://github.com/${repo}/archive/refs/tags/${tag}.tar.gz"
+            else
+              sha=$(gh api "repos/${repo}/commits/${tag}" --jq '.sha')
+              if [[ ! "$sha" =~ $re_sha ]]; then
+                printf 'Unexpected commit SHA for %s@%s: %s\n' "$repo" "$tag" "$sha" >&2
+                exit 1
+              fi
+              if [[ "$kind" == "archive-sha" ]]; then
+                new_spec="https://github.com/${repo}/archive/${sha}.tar.gz"
+              else
+                new_spec="github:${repo}#${sha}"
+              fi
+            fi
+
+            if [[ "$new_spec" == "$spec" ]]; then
+              printf 'Up to date: %s (%s@%s)\n' "$name" "$repo" "$tag"
+              continue
+            fi
+
+            if [[ "$kind" != "archive-tag" ]]; then
+              compare_status=$(gh api "repos/${repo}/compare/${sha}...${current}" --jq '.status')
+              if [[ "$compare_status" == "ahead" || "$compare_status" == "identical" ]]; then
+                printf 'Already ahead: %s (%s@%s)\n' "$name" "$repo" "$tag"
+                continue
+              fi
+            fi
+
+            jq --arg name "$name" --arg spec "$new_spec" '.dependencies[$name] = $spec' package.json > "$tmp_pkg"
+            cat "$tmp_pkg" > package.json
+            printf -- '- `%s`: `%s` -> `%s` (published `%s`)\n' "$name" "$repo" "$tag" "$published_at" >> "$updates_file"
+          done < <(jq -r '(.dependencies // {}) | to_entries[] | [.key, .value] | @tsv' package.json)
+
+          if git diff --quiet -- package.json; then
+            printf 'updated=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          bun install --config=/dev/null --no-env-file --ignore-scripts
+          bun x --no-install prettier --write package.json
+
+          {
+            printf 'updated=true\n'
+            printf 'pr_body<<EOF_THIRD_PARTY_SKILLS\n'
+            printf 'Automated update of pinned non-npm third-party skills (stable GitHub releases published at least %s days ago):\n\n' "$COOLDOWN_DAYS"
+            cat "$updates_file"
+            printf 'EOF_THIRD_PARTY_SKILLS\n'
+          } >> "$GITHUB_OUTPUT"
+      - name: Create Pull Request
+        if: steps.resolve.outputs.updated == 'true'
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
+        with:
+          token: ${{ secrets.THIRD_PARTY_SKILLS_PR_TOKEN || github.token }}
+          add-paths: |
+            package.json
+            bun.lock
+          branch: chore/update-third-party-skills
+          delete-branch: true
+          commit-message: "chore(deps): update third-party skills"
+          title: "chore(deps): update third-party skills"
+          body: ${{ steps.resolve.outputs.pr_body }}
+          labels: dependencies

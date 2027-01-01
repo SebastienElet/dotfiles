@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Dates** : 2024-10, 2026-08
-- **Révision** : 2026-12-07
+- **Révision** : 2027-01-01 — workflow hebdomadaire avec cooldown de 3 jours pour les skills tierces hors npm (#1123).
 - **Commits** : `bef7198`
 
 ## Contexte
@@ -20,13 +20,26 @@ commit précis, et les mises à jour produisent un commit dédié
 (`chore(nvim): update plugins`) généré par `make update` sur `main`.
 
 Dependabot propose chaque semaine les mises à jour des dépendances directes du
-projet Bun racine, sauf `agent-skills` suivi depuis Git selon l'ADR-040. Les dépendances npm directes restent
+projet Bun racine publiées sur npm, sauf `agent-skills` suivi depuis Git selon l'ADR-040. Les dépendances npm directes restent
 éligibles après une fenêtre de refroidissement explicite d'au moins trois jours
 suivant la publication d'une version. `semctx` est exclu de cette fenêtre, par
 décision utilisateur du 2026-10-13 ; sa mise à jour reste proposée au rythme
 hebdomadaire. Les propositions restent des pull requests sans fusion
-automatique et déclenchent l'installation gelée, les tests Bun et la
-vérification TypeScript communes aux autres pull requests. Cette décision ne
+automatique et déclenchent l'installation gelée et la CI commune aux autres
+pull requests.
+
+Dans `dependabot/dependabot-core`, l'écosystème `bun` ignore les URL d'archives
+HTTP (`archify-upstream` ou une archive de tag) et écarte les dépendances Git
+verrouillées dans `bun.lock` (`design-taste-frontend`). Pour couvrir uniquement
+ces skills tierces hors npm issues de releases GitHub stables sans introduire
+de script versionné ni d'outil tiers, un workflow GitHub Actions hebdomadaire
+(`.github/workflows/update-third-party-skills.yml`, aligné sur lundi 04:00 UTC
+et déclenchable par `workflow_dispatch`) interroge l'API des releases stables
+publiées depuis au moins trois jours (`published_at`), met à jour les références
+exactes dans `package.json` et `bun.lock` via `gh api`, `jq` et `bun install`,
+puis ouvre une pull request via `peter-evans/create-pull-request` épinglée par
+SHA (sans push direct sur `main` ni fusion automatique). `make update` reste
+inchangé et ne met à jour que `@sebastienelet/agent-skills`. Cette décision ne
 couvre aucun autre écosystème ni les mises à jour du runtime Bun.
 
 ## Conséquences
@@ -44,6 +57,11 @@ couvre aucun autre écosystème ni les mises à jour du runtime Bun.
   configuration dans la branche par défaut ; une validation YAML locale ne
   prouve ni son exécution ni la production conjointe du manifeste et du
   lockfile.
+- De même, l'ouverture de pull request par `.github/workflows/update-third-party-skills.yml`
+  dépend de l'autorisation GitHub Actions de création de PR (ou d'un secret
+  `THIRD_PARTY_SKILLS_PR_TOKEN` pour déclencher automatiquement la CI `pull_request`
+  sur la PR ouverte, car les PR créées avec `GITHUB_TOKEN` ne déclenchent pas les
+  workflows `pull_request`).
 
 ## Alternatives écartées
 
@@ -54,3 +72,6 @@ couvre aucun autre écosystème ni les mises à jour du runtime Bun.
 - Renovate pour les dépendances Bun : cette intégration n'est pas retenue ; la
   cible d'installation du CLI local n'en fait pas le gestionnaire de mises à
   jour du dépôt.
+- Écosystème Dependabot `gitsubmodule` : supporterait nativement le cooldown de
+  trois jours, mais ajouterait `.gitmodules`, clonerait des dépôts complets
+  volumineux et suivrait les commits de branche plutôt que les releases stables.

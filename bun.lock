@@ -10,7 +10,7 @@
         "@sebastienelet/agent-skills": "git+https://github.com/SebastienElet/agent-skills.git#main",
         "@sebastienelet/proof-integrity-review": "0.0.3",
         "agent-browser": "0.45.1",
-        "archify-upstream": "https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz",
+        "archify-upstream": "https://github.com/tt-a1i/archify/archive/e34325a0509413d9e69b4c7a51ad7d79e6f28ab8.tar.gz",
         "design-taste-frontend": "github:Leonxlnx/taste-skill#7de35f0ae302b709f3d3e402d637288bd0298632",
         "impeccable": "https://github.com/pbakaus/impeccable/archive/refs/tags/skill-v4.13.22.tar.gz",
       },
@@ -218,7 +218,7 @@
 
     "ansi-regex": ["ansi-regex@6.6.0", "", {}, "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="],
 
-    "archify-upstream": ["archify-repository@https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz", {}, "sha512-jyXfT9/6A8thb1rZDX3NvnBUDrd520RgZF2nuTzAX/30DsQm71zNilGPQN+ph0zdK7cT0qy5kLkES0d+82KsvA=="],
+    "archify-upstream": ["archify-repository@https://github.com/tt-a1i/archify/archive/e34325a0509413d9e69b4c7a51ad7d79e6f28ab8.tar.gz", {}, "sha512-Oa7cw4wvwFpUyY9lPgQG1es2RTNzccv5Mwjb4lXZitiOGfA7tiEylqaTwZyUHqZpD1LV5nnyTMPJu9Q+e1cVHQ=="],
 
     "array-timsort": ["array-timsort@1.0.3", "", {}, "sha512-/+3GRL7dDAGEfM6TseQk/U+mi18TU2Ms9I3UlLdUMhz2hbvGNTKdj9xniwXfUqgYhHxRx0+8UnKkvlNwVU+cWQ=="],
 

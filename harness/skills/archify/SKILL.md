@@ -13,9 +13,9 @@ metadata:
 ## Overview
 
 Use the official Archify distribution through a local companion, alongside `visual-explanation`.
-Bun acquires [Archify 3.2.0](https://github.com/tt-a1i/archify/releases/tag/v3.2.0) from upstream
-commit `208acba8d412335185b2056fedf54b3405df43fb`; `package.json` selects the archive and
-`bun.lock` records its integrity. The upstream files are consumed without modification.
+Bun acquires [Archify](https://github.com/tt-a1i/archify) from the pinned upstream archive
+selected in `package.json`, and `bun.lock` records its integrity. The upstream files are consumed
+without modification.
 
 ## Usage
 
