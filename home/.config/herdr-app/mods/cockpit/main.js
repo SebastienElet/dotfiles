@@ -522,8 +522,8 @@ export default class Cockpit extends View {
     const busyCfg = this.busyAction?.startsWith("cfg:");
     const refreshTip = vm ? `Actualiser · maj ${vm.ageLabel}` : "Actualiser";
     return h_flex()
-      .h(34).pl(14).pr(10).gap(6).flex_none().items_center()
-      .child(div().font_medium().text_size(11.5).text_color(t.dim).child("Cockpit"))
+      .h(36).pl(14).pr(10).gap(8).flex_none().items_center()
+      .child(div().font_medium().text_size(12).text_color(t.foreground).child("Cockpit"))
       .when(Boolean(vm), (row) =>
         row
           .child(
@@ -538,13 +538,13 @@ export default class Cockpit extends View {
             h_flex()
               .id("header-toggle-pause").role("button").px(6).py(2).gap(5).rounded(5).flex_none().items_center()
               .text_size(11).cursor_pointer()
-              .text_color(paused ? t.dim : t.done)
+              .text_color(paused ? t.dim : t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip(paused ? "Auto en pause — cliquer pour activer" : "Auto actif — cliquer pour mettre en pause")
               .on_click((_e, cx) => {
                 if (!busyCfg) this.setConfig("paused", !paused, cx);
               })
-              .child(div().size(6).rounded(3).flex_none().bg(paused ? t.dim : t.done))
+              .child(div().size(5).rounded(3).flex_none().bg(paused ? t.dim : t.done))
               .child(paused ? "Pause" : "Auto"),
           ),
       )
@@ -554,7 +554,7 @@ export default class Cockpit extends View {
           .id("cockpit-refresh").role("button").size(24).flex().items_center().justify_center().rounded(6)
           .cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(refreshTip)
           .on_click((_e, cx) => this.triggerReadOnlyRefresh(cx))
-          .child(this.refreshing ? iconFor(t, "refresh", t.accent, 13).spin(900) : iconFor(t, "refresh", t.dim, 13)),
+          .child(this.refreshing ? iconFor(t, "refresh", t.foreground, 13).spin(900) : iconFor(t, "refresh", t.dim, 13)),
       )
       .when(Boolean(overlay) || canHide, (row) =>
         row.child(
@@ -579,16 +579,15 @@ export default class Cockpit extends View {
         TABS.map((tab, index) => {
           const selected = this.activeTab === tab.id;
           const count = vm ? vm.counts[tab.id] : 0;
-          const urgent = tab.id === "arbitrer" || tab.id === "prs";
-          const countColor = urgent ? t.blocked : selected ? t.muted : t.dim;
+          const countColor = selected ? t.muted : t.dim;
           const showLeftFoot = selected && index > 0 && !compact;
           const showRightFoot = selected && !compact;
           const tabEl = h_flex()
             .id(`tab-${tab.id}`).role("tab").aria_selected(selected)
-            .h(30).px(compact ? 7 : 11).gap(5).rounded_t(9).items_center().flex_none().cursor_pointer()
+            .h(30).px(compact ? 8 : 12).gap(6).rounded_t(9).items_center().flex_none().cursor_pointer()
             .text_size(compact ? 11.5 : 12)
             .when(selected, (el) => el.bg(t.background).font_medium().text_color(t.foreground))
-            .when(!selected, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
+            .when(!selected, (el) => el.text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)))
             .on_click((_e, cx) => {
               this.activeTab = tab.id;
               this.hoveredRow = null;
@@ -776,7 +775,7 @@ export default class Cockpit extends View {
           .when(!firstTabActive, (el) => el.rounded(10))
           .child(
             v_flex()
-              .id("cockpit-panel").role("tab_panel").flex_1().min_h(0).px(compact ? 6 : 8).py(8).gap(4)
+              .id("cockpit-panel").role("tab_panel").flex_1().min_h(0).px(compact ? 8 : 12).py(10).gap(8)
               .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
               .when(!vm, (el) => el.child(this.renderEmptyState(t)))
               .when(Boolean(vm), (el) => {

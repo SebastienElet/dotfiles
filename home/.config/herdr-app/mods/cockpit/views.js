@@ -6,9 +6,13 @@ import {
   SOURCE_ICONS,
   TEMPLATES,
   arbitrateBlockReason,
+  cleanText,
+  extractProductContext,
   formatAge,
+  formatInterventionTitle,
   hasDatedSource,
   isLostRun,
+  isRedundantRunBody,
   isReviewActionable,
   isRunActive,
   isSourceDown,
@@ -24,32 +28,46 @@ export function iconFor(t, key, color = t.dim, size = 13) {
 
 export function badge(t, label, color, bg = null) {
   return div()
-    .px(5).py(1).rounded(4).flex_none()
+    .px(6).py(1).rounded(4).flex_none()
     .text_size(10.5).font_medium()
     .text_color(color).bg(bg ?? `${color}1c`)
     .child(label);
 }
 
+function pill(t, label, textColor = t.muted, bg = t.raised) {
+  return div()
+    .px(6).py(1).rounded(4).flex_none()
+    .text_size(10.5).font_medium()
+    .text_color(textColor).bg(bg)
+    .child(label);
+}
+
 function statusDot(color, tip = null) {
-  const el = div().size(7).rounded(4).flex_none().bg(color);
+  const el = div().size(6).rounded(3).flex_none().bg(color);
   return tip ? el.tooltip(tip) : el;
 }
 
 function drawerBox(t, id, borderColor = t.border) {
-  return v_flex().id(id).p(10).gap(7).rounded(8).bg(t.popover).border_1().border_color(borderColor);
+  return v_flex().id(id).p(12).gap(8).rounded(8).bg(t.popover).border_1().border_color(borderColor);
+}
+
+function groupCard(t, children) {
+  return v_flex()
+    .rounded(8).bg(t.surface).border_1().border_color(t.border).overflow_hidden()
+    .children(
+      children.map((child, idx) =>
+        idx === 0 ? child : div().border_t_1().border_color(t.border).child(child),
+      ),
+    );
 }
 
 function emptyRow(t, text) {
-  return div().px(8).py(10).text_size(12).text_color(t.dim).child(text);
-}
-
-function hairline(t) {
-  return div().h(1).mx(8).my(4).bg(t.border).flex_none();
+  return div().px(10).py(12).text_size(12).text_color(t.dim).child(text);
 }
 
 export function chipButton(t, id, label, active, onClick) {
   return div()
-    .id(id).px(7).py(3).rounded(5).flex_none()
+    .id(id).px(8).py(3).rounded(5).flex_none()
     .text_size(11).font_medium().cursor_pointer()
     .when(active, (el) => el.bg(t.selected).text_color(t.foreground))
     .when(!active, (el) => el.text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)))
@@ -59,15 +77,15 @@ export function chipButton(t, id, label, active, onClick) {
 
 export function actionButton(t, id, label, disabled, onClick, primary = false, disabledReason = null) {
   let el = div()
-    .id(id).role("button").px(7).py(3).rounded(5).flex_none()
+    .id(id).role("button").px(8).py(3).rounded(5).flex_none()
     .text_size(11.5).font_medium();
   if (disabled) {
-    el = el.text_color(t.dim).opacity(0.55);
+    el = el.text_color(t.dim).opacity(0.5);
     if (disabledReason) el = el.tooltip(disabledReason);
   } else if (primary) {
     el = el.bg(t.solid).text_color(t.solid_foreground).cursor_pointer().hover((s) => s.opacity(0.88));
   } else {
-    el = el.text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground));
+    el = el.text_color(t.muted).border_1().border_color(t.border).cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground));
   }
   if (!disabled && onClick) {
     el = el.on_click((_e, cx) => {
@@ -80,7 +98,7 @@ export function actionButton(t, id, label, disabled, onClick, primary = false, d
 
 function stepButton(t, id, label, disabled, onClick) {
   let el = div()
-    .id(id).role("button").size(20).flex().items_center().justify_center().rounded(5).flex_none()
+    .id(id).role("button").size(22).flex().items_center().justify_center().rounded(5).flex_none()
     .text_size(12).text_color(disabled ? t.dim : t.muted);
   if (!disabled && onClick) {
     el = el.cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground)).on_click((_e, cx) => {
@@ -88,19 +106,22 @@ function stepButton(t, id, label, disabled, onClick) {
       onClick(cx);
     });
   } else {
-    el = el.opacity(0.45);
+    el = el.opacity(0.4);
   }
   return el.child(label);
 }
 
-function sectionHeader(t, id, label, count = null, tint = null, right = null, onClick = null) {
+function sectionHeader(t, id, label, count = null, dotColor = null, right = null, onClick = null) {
   let el = h_flex()
-    .id(id).h(28).px(8).pt(6).gap(6).flex_none().items_center()
+    .id(id).px(2).pt(8).pb(4).gap(6).flex_none().items_center()
     .text_size(11).font_medium();
   if (onClick) {
     el = el.cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => onClick(cx));
   }
-  el = el.child(div().text_color(tint ?? t.dim).child(label));
+  if (dotColor) {
+    el = el.child(div().size(5).rounded(3).flex_none().bg(dotColor));
+  }
+  el = el.child(div().text_color(t.muted).child(label));
   if (count !== null) {
     el = el.child(div().text_color(t.dim).child(String(count)));
   }
@@ -109,13 +130,14 @@ function sectionHeader(t, id, label, count = null, tint = null, right = null, on
   return el;
 }
 
-function flatRow(t, id, { hovered, expanded, onHover, onClick }) {
+function listRow(t, id, { expanded, onHover, onClick, tooltip = null }) {
   let el = h_flex()
-    .id(id).px(8).py(6).gap(8).rounded(8).items_center()
+    .id(id).px(12).py(9).gap(10).items_center()
     .when(Boolean(onClick), (r) => r.cursor_pointer())
     .when(expanded, (r) => r.bg(t.selected))
     .when(!expanded, (r) => r.hover((s) => s.bg(t.hover)))
     .on_hover((on, cx) => onHover(id, on, cx));
+  if (tooltip) el = el.tooltip(tooltip);
   if (onClick) {
     el = el.on_click((_e, cx) => onClick(cx));
   }
@@ -142,14 +164,14 @@ function verdictText(t, verdict, headSha) {
 
 function noticeBanner(t, id, tone, tag, message, onDismiss = null) {
   let el = h_flex()
-    .id(id).px(9).py(6).gap(6).rounded(7).items_center()
-    .bg(`${tone}18`).border_1().border_color(`${tone}44`)
+    .id(id).px(10).py(7).gap(8).rounded(8).items_center()
+    .bg(t.surface).border_1().border_color(`${tone}55`)
     .child(badge(t, tag, tone))
     .child(div().flex_1().min_w(0).text_size(11.5).text_color(t.foreground).child(message));
   if (onDismiss) {
     el = el.child(
       div()
-        .id(`${id}-dismiss`).px(4).py(1).rounded(4).cursor_pointer()
+        .id(`${id}-dismiss`).px(5).py(1).rounded(4).cursor_pointer()
         .text_size(12).text_color(t.muted)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => onDismiss(cx))
@@ -175,15 +197,15 @@ export function renderBanners(t, vm, nowMs, compact, actionNotice, onDismissNoti
       : `Source en erreur (${vm.failedSources.length})`;
     banners.push(
       v_flex()
-        .id("banner-sources").p(8).gap(4).rounded(7)
-        .bg(`${t.blocked}14`).border_1().border_color(`${t.blocked}44`)
+        .id("banner-sources").p(10).gap(5).rounded(8)
+        .bg(t.surface).border_1().border_color(`${t.blocked}55`)
         .child(div().font_medium().text_size(11.5).text_color(t.blocked).child(title))
         .children(
           vm.failedSources.slice(0, 4).map((src) =>
             h_flex().gap(6).items_center()
               .child(iconFor(t, src.iconKey, t.blocked, 11))
               .child(
-                div().flex_1().min_w(0).text_size(11).text_color(t.foreground)
+                div().flex_1().min_w(0).text_size(11).text_color(t.muted)
                   .child(`${src.label} (${formatAge(src.observed_at, nowMs)}) : ${oneLine(src.error ?? "indisponible", compact ? 64 : 110)}`),
               ),
           ),
@@ -197,13 +219,13 @@ export function renderLaunchDrawer(t, drawer, ui, handlers) {
   if (!drawer) return null;
   const blocked = Boolean(drawer.blockReason);
   const busy = ui.busyAction === drawer.actionKey;
-  return drawerBox(t, "launch-drawer", t.border)
+  return drawerBox(t, "launch-drawer", t.input)
     .child(
       h_flex().gap(6).items_center()
-        .child(div().text_size(11.5).font_medium().text_color(t.foreground).truncate().flex_1().child(`${drawer.kind} · ${shortRepo(drawer.repo)}`))
+        .child(div().text_size(12).font_medium().text_color(t.foreground).truncate().flex_1().child(`${drawer.kind} · ${shortRepo(drawer.repo)}`))
         .child(actionButton(t, "drawer-cancel", "Fermer", busy, (cx) => handlers.closeDrawer(cx))),
     )
-    .child(div().text_size(12).text_color(t.muted).child(oneLine(drawer.title, 110)))
+    .child(div().text_size(12).text_color(t.muted).child(cleanText(drawer.title)))
     .child(
       h_flex().gap(4).flex_wrap().items_center()
         .child(div().text_size(11).text_color(t.dim).child("Profil"))
@@ -214,13 +236,13 @@ export function renderLaunchDrawer(t, drawer, ui, handlers) {
         ),
     )
     .child(
-      v_flex().p(8).gap(4).rounded(6).bg(t.chrome)
+      v_flex().p(9).gap(5).rounded(6).bg(t.background).border_1().border_color(t.border)
         .child(
           h_flex().items_center().justify_between()
             .child(div().text_size(10.5).text_color(t.dim).truncate().child(drawer.promptPath))
             .child(actionButton(t, "drawer-edit-prompt", "Éditer", false, () => handlers.editPrompt(drawer.promptPath))),
         )
-        .child(div().text_size(11.5).text_color(t.muted).child(drawer.preview)),
+        .child(div().text_size(11.5).line_height(1.4).text_color(t.muted).child(drawer.preview)),
     )
     .when(blocked, (el) =>
       el.child(div().text_size(11).text_color(t.blocked).child(`Bloqué : ${drawer.blockReason}`)),
@@ -241,91 +263,191 @@ export function renderLaunchDrawer(t, drawer, ui, handlers) {
     );
 }
 
-function renderProposalBlock(t, proposal, compact) {
+function renderProposalBlock(t, proposal) {
   const sources = (proposal.sources ?? [])
     .filter((src) => src?.label && src?.date)
     .map((src) => `${src.label} (${src.date})`)
     .join(" · ");
   return v_flex()
-    .p(7).gap(3).rounded(6).bg(t.chrome)
+    .p(9).gap(4).rounded(6).bg(t.background).border_1().border_color(t.border)
     .child(
       h_flex().gap(6).flex_wrap().items_center()
-        .child(div().text_size(11).font_medium().text_color(t.accent).child("Proposition arbitre"))
-        .when(Boolean(proposal.option_key), (row) => row.child(badge(t, `Option ${proposal.option_key}`, t.accent)))
-        .when(Boolean(sources), (row) => row.child(div().text_size(10.5).text_color(t.dim).child(oneLine(sources, 70)))),
+        .child(div().text_size(11).font_medium().text_color(t.foreground).child("Proposition arbitre"))
+        .when(Boolean(proposal.option_key), (row) => row.child(pill(t, `Option ${proposal.option_key}`, t.foreground, t.raised)))
+        .when(Boolean(sources), (row) => row.child(div().text_size(10.5).text_color(t.dim).child(cleanText(sources)))),
     )
     .when(Boolean(proposal.rationale), (el) =>
-      el.child(div().text_size(11).text_color(t.muted).child(oneLine(proposal.rationale, compact ? 100 : 180))),
+      el.child(div().text_size(11.5).line_height(1.4).text_color(t.muted).child(cleanText(proposal.rationale))),
     )
     .when(Boolean(proposal.suggested_answer), (el) =>
-      el.child(div().text_size(11).text_color(t.foreground).child(`Brouillon : ${oneLine(proposal.suggested_answer, compact ? 90 : 160)}`)),
+      el.child(div().text_size(11.5).line_height(1.4).text_color(t.foreground).child(`Brouillon : ${cleanText(proposal.suggested_answer)}`)),
     );
 }
 
-function renderProductDetails(t, item, ui, handlers) {
+function renderProductConfirmDrawer(t, item, confirm, ui, handlers, busy) {
+  const product = item.product;
+  const noteEmpty = ui.replyDraft.trim().length === 0;
+  return drawerBox(t, `prod-drawer-${item.fingerprint}`, t.input)
+    .child(
+      div().font_medium().text_size(12).text_color(t.foreground).child(
+        confirm.action === "defer"
+          ? `Reporter ${product.id} dans inbox.md`
+          : `Décider ${product.id}${confirm.optionKey ? ` · Option ${confirm.optionKey}` : ""} dans inbox.md`,
+      ),
+    )
+    .child(Textarea.new(ui.replyInput).w_full().h(56).text_size(12).text_color(t.foreground))
+    .child(
+      h_flex().gap(6).items_center().justify_end()
+        .child(actionButton(t, `prod-cancel-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelProductConfirm(cx)))
+        .child(
+          actionButton(
+            t,
+            `prod-confirm-${item.fingerprint}`,
+            busy ? "Écriture…" : confirm.action === "defer" ? "Confirmer report" : "Confirmer décision",
+            busy || noteEmpty,
+            (cx) => handlers.submitProductDecision(item, cx),
+            true,
+          ),
+        ),
+    );
+}
+
+function renderProductCard(t, item, ui, handlers) {
+  const rowId = `int-${item.fingerprint}`;
   const product = item.product;
   const options = product?.options ?? [];
   const unlocks = product?.unlocks ?? [];
   const affects = product?.affects ?? [];
   const confirm = ui.productConfirm?.fp === item.fingerprint ? ui.productConfirm : null;
+  const hovered = ui.hoveredRow === rowId;
+  const expanded = Boolean(confirm);
   const busy = ui.busyAction === `product:${item.fingerprint}`;
-  const noteEmpty = ui.replyDraft.trim().length === 0;
+  const keyText = product?.id ?? "inbox";
+  const titleText = formatInterventionTitle(item, keyText);
+  const contextText = extractProductContext(item.body);
 
   return v_flex()
-    .gap(5).pl(10).pr(4).pb(6)
-    .when(unlocks.length > 0 || affects.length > 0, (el) =>
-      el.child(
-        h_flex().gap(5).flex_wrap().items_center()
-          .when(unlocks.length > 0, (row) => row.child(div().text_size(11).text_color(t.done).child(`Débloque : ${unlocks.join(", ")}`)))
-          .when(affects.length > 0 && unlocks.length === 0, (row) => row.child(div().text_size(11).text_color(t.working).child(`Impacte : ${affects.join(", ")}`))),
-      ),
-    )
-    .when(options.length > 0, (el) =>
-      el.child(
-        v_flex().gap(2).children(
-          options.map((opt) => {
-            const selected = confirm?.optionKey === opt.key;
-            const datedRec = hasDatedSource(opt);
-            return h_flex()
-              .id(`opt-${item.fingerprint}-${opt.key}`)
-              .px(7).py(5).gap(6).rounded(6).items_center().cursor_pointer()
-              .bg(selected ? t.selected : t.chrome)
-              .hover((s) => s.bg(selected ? t.selected : t.hover))
-              .on_click((_e, cx) => handlers.openProductConfirm(item, "decide", opt.key, cx))
-              .child(div().text_size(11).font_medium().text_color(selected ? t.accent : t.dim).child(opt.key))
-              .child(div().flex_1().min_w(0).text_size(11.5).text_color(t.foreground).child(oneLine(opt.label, ui.compact ? 58 : 108)))
-              .when(datedRec, (row) => row.child(badge(t, `recommandé · ${opt.source_date}`, t.accent)));
-          }),
-        ),
-      ),
-    )
-    .when(Boolean(confirm), (el) =>
-      el.child(
-        drawerBox(t, `prod-drawer-${item.fingerprint}`, t.border)
-          .child(
-            div().font_medium().text_size(11.5).text_color(t.foreground).child(
-              confirm.action === "defer"
-                ? `Reporter ${product.id} dans inbox.md`
-                : `Décider ${product.id}${confirm.optionKey ? ` · Option ${confirm.optionKey}` : ""} dans inbox.md`,
-            ),
-          )
-          .child(Textarea.new(ui.replyInput).w_full().h(52).text_size(12).text_color(t.foreground))
-          .child(
-            h_flex().gap(6).items_center().justify_end()
-              .child(actionButton(t, `prod-cancel-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelProductConfirm(cx)))
+    .id(rowId)
+    .p(12).gap(9).rounded(8).bg(t.surface)
+    .border_1().border_color(expanded ? t.input : t.border)
+    .on_hover((on, cx) => handlers.setHoveredRow(rowId, on, cx))
+    .child(
+      h_flex().gap(6).items_center()
+        .child(pill(t, keyText, t.foreground, t.raised))
+        .when(Boolean(product?.project), (row) =>
+          row.child(div().text_size(11.5).text_color(t.muted).child(product.project)),
+        )
+        .when(unlocks.length > 0, (row) =>
+          row.child(
+            div()
+              .px(6).py(1).rounded(4).flex_none()
+              .text_size(10.5).text_color(t.muted)
+              .border_1().border_color(t.border)
+              .child(`Débloque ${unlocks.join(", ")}`),
+          ),
+        )
+        .when(unlocks.length === 0 && affects.length > 0, (row) =>
+          row.child(
+            div()
+              .px(6).py(1).rounded(4).flex_none()
+              .text_size(10.5).text_color(t.muted)
+              .border_1().border_color(t.border)
+              .child(`Impacte ${affects.join(", ")}`),
+          ),
+        )
+        .child(div().flex_1())
+        .when(!(hovered || expanded), (row) =>
+          row.child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs))),
+        )
+        .when((hovered || expanded) && item.canDecideProduct && !expanded, (row) =>
+          row.child(
+            h_flex().gap(4).flex_none().items_center()
               .child(
                 actionButton(
                   t,
-                  `prod-confirm-${item.fingerprint}`,
-                  busy ? "Écriture…" : confirm.action === "defer" ? "Confirmer report" : "Confirmer décision",
-                  busy || noteEmpty,
-                  (cx) => handlers.submitProductDecision(item, cx),
+                  `prod-defer-${item.fingerprint}`,
+                  "Différer",
+                  busy,
+                  (cx) => handlers.openProductConfirm(item, "defer", null, cx),
+                ),
+              )
+              .child(
+                actionButton(
+                  t,
+                  `prod-decide-${item.fingerprint}`,
+                  item.proposal ? "Valider" : "Décider",
+                  busy,
+                  (cx) => handlers.openProductConfirm(item, "decide", item.proposal?.option_key ?? null, cx),
                   true,
                 ),
               ),
           ),
+        ),
+    )
+    .child(
+      v_flex().gap(4)
+        .child(
+          div()
+            .text_size(13.5).line_height(1.38).font_medium().text_color(t.foreground)
+            .child(titleText),
+        )
+        .when(Boolean(contextText), (el) =>
+          el.child(
+            div()
+              .text_size(11.5).line_height(1.4).text_color(t.muted)
+              .child(contextText),
+          ),
+        ),
+    )
+    .when(Boolean(item.proposal), (el) => el.child(renderProposalBlock(t, item.proposal)))
+    .when(options.length > 0, (el) =>
+      el.child(
+        v_flex().gap(6).children(
+          options.map((opt) => {
+            const selected = confirm?.optionKey === opt.key;
+            const datedRec = hasDatedSource(opt);
+            const label = cleanText(opt.label).replace(/`/g, "");
+            return h_flex()
+              .id(`opt-${item.fingerprint}-${opt.key}`)
+              .px(10).py(8).gap(10).rounded(6).items_start().cursor_pointer()
+              .bg(selected ? t.selected : t.background)
+              .border_1().border_color(selected ? t.foreground : t.border)
+              .hover((s) => s.bg(selected ? t.selected : t.hover).border_color(selected ? t.foreground : t.input))
+              .on_click((_e, cx) => handlers.openProductConfirm(item, "decide", opt.key, cx))
+              .child(
+                div()
+                  .size(20).mt(1).rounded(4).flex().items_center().justify_center().flex_none()
+                  .text_size(11).font_medium()
+                  .bg(selected ? t.solid : t.raised)
+                  .text_color(selected ? t.solid_foreground : t.muted)
+                  .child(opt.key),
+              )
+              .child(
+                v_flex().flex_1().min_w(0).gap(4)
+                  .when(datedRec, (col) =>
+                    col.child(
+                      h_flex().gap(5).items_center()
+                        .child(div().size(5).rounded(3).flex_none().bg(t.done))
+                        .child(
+                          div()
+                            .text_size(10.5).font_medium().text_color(t.muted)
+                            .tooltip(`Source datée du ${opt.source_date}`)
+                            .child(`Recommandé · ${opt.source_date}`),
+                        ),
+                    ),
+                  )
+                  .child(
+                    div()
+                      .text_size(12).line_height(1.42)
+                      .text_color(selected || datedRec ? t.foreground : t.muted)
+                      .child(label),
+                  ),
+              );
+          }),
+        ),
       ),
-    );
+    )
+    .when(Boolean(confirm), (el) => el.child(renderProductConfirmDrawer(t, item, confirm, ui, handlers, busy)));
 }
 
 function renderArbitratorDrawer(t, vm, ui, handlers) {
@@ -333,10 +455,10 @@ function renderArbitratorDrawer(t, vm, ui, handlers) {
   const repo = ui.arbitrateRepo;
   const blockReason = arbitrateBlockReason(vm, repo);
   const busy = ui.busyAction === "arbitrate";
-  return drawerBox(t, "arbitrator-bar", t.border)
+  return drawerBox(t, "arbitrator-bar", t.input)
     .child(
       h_flex().gap(6).items_center().justify_between()
-        .child(div().font_medium().text_size(11.5).text_color(t.foreground).child("Arbitre · par dépôt"))
+        .child(div().font_medium().text_size(12).text_color(t.foreground).child("Arbitre · par dépôt"))
         .child(actionButton(t, "arb-close", "Fermer", false, (cx) => handlers.toggleArbitrateDrawer(cx))),
     )
     .child(
@@ -379,57 +501,52 @@ function renderArbitratorDrawer(t, vm, ui, handlers) {
       panel.child(div().text_size(11).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
     )
     .child(
-      v_flex().gap(2).p(7).rounded(6).bg(t.chrome)
+      v_flex().gap(3).p(8).rounded(6).bg(t.background).border_1().border_color(t.border)
         .child(div().text_size(10.5).text_color(t.dim).child("Full auto verrouillé — prérequis P0 :"))
         .children(
           vm.arbitrator.full_auto_blockers.map((blocker) =>
-            div().text_size(10.5).text_color(t.muted).child(`• ${blocker}`),
+            div().text_size(10.5).line_height(1.4).text_color(t.muted).child(`• ${blocker}`),
           ),
         ),
     );
 }
 
-function renderInterventionItem(t, vm, item, ui, handlers) {
+function renderAgentInterventionRow(t, vm, item, ui, handlers) {
   const rowId = `int-${item.fingerprint}`;
   const canFocus = Boolean(item.terminal_id && !vm.hcDown && !item.terminalMissing);
   const isReplying = ui.replyingFp === item.fingerprint;
-  const isProductConfirming = ui.productConfirm?.fp === item.fingerprint;
   const hovered = ui.hoveredRow === rowId;
-  const expanded = isReplying || isProductConfirming;
+  const expanded = isReplying;
   const showActions = hovered || expanded;
   const busy =
     ui.busyAction === `reply:${item.fingerprint}` ||
-    ui.busyAction === `close:${item.fingerprint}` ||
-    ui.busyAction === `product:${item.fingerprint}`;
+    ui.busyAction === `close:${item.fingerprint}`;
   const draftEmpty = ui.replyDraft.trim().length === 0;
-  const keyText = item.product?.id ?? item.terminal_id ?? (item.origin === "product" ? "inbox" : "hc");
+  const keyText = item.terminal_id ?? "hc";
+  const titleText = formatInterventionTitle(item, keyText);
+  const showBody = Boolean(item.body) && !isRedundantRunBody(item);
   const subParts = [
-    item.repo ? shortRepo(item.repo) : item.product?.project,
+    item.repo ? shortRepo(item.repo) : null,
     item.terminalMissing ? "Terminal disparu" : null,
     item.blockedTerminal ? "Blocage CLI" : null,
     item.delivery && item.delivery !== "none" ? `Remise : ${item.delivery}` : null,
-    item.body ? oneLine(item.body, 70) : null,
+    showBody ? oneLine(item.body, 96) : null,
   ].filter(Boolean);
   const dotColor =
     item.blockedTerminal || item.delivery === "uncertain" || item.delivery === "stale"
       ? t.blocked
-      : item.origin === "product"
-        ? t.accent
-        : item.terminalMissing
-          ? t.working
-          : t.muted;
+      : item.terminalMissing
+        ? t.working
+        : t.dim;
 
   return v_flex()
-    .gap(2)
     .child(
-      flatRow(t, rowId, {
-        hovered,
+      listRow(t, rowId, {
         expanded,
         onHover: handlers.setHoveredRow,
+        tooltip: item.body ? cleanText(item.body) : null,
         onClick: (cx) => {
-          if (item.canDecideProduct) {
-            handlers.openProductConfirm(item, "decide", item.proposal?.option_key ?? null, cx);
-          } else if (item.canInlineReply && !isReplying) {
+          if (item.canInlineReply && !isReplying) {
             handlers.openReply(item.fingerprint, cx, item.delivery === "uncertain", item.proposal?.suggested_answer ?? "");
           } else if (canFocus) {
             handlers.focusTerminal(item.terminal_id);
@@ -437,46 +554,28 @@ function renderInterventionItem(t, vm, item, ui, handlers) {
         },
       })
         .child(
-          v_flex().flex_1().min_w(0).gap(1)
+          v_flex().flex_1().min_w(0).gap(3)
             .child(
-              h_flex().gap(6).items_center().min_w(0)
-                .child(div().text_size(11.5).text_color(t.dim).flex_none().child(keyText))
-                .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(oneLine(item.title, 110))),
+              h_flex().gap(7).items_center().min_w(0)
+                .child(pill(t, keyText, t.muted, t.raised))
+                .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(titleText)),
             )
             .when(subParts.length > 0, (el) =>
               el.child(
-                div().text_size(11).text_color(item.blockedTerminal ? t.blocked : t.dim).truncate().child(subParts.join(" · ")),
+                div().text_size(11.5).text_color(item.blockedTerminal ? t.blocked : t.dim).truncate().child(subParts.join(" · ")),
               ),
             ),
         )
         .when(!showActions, (row) =>
           row.child(
-            h_flex().gap(7).flex_none().items_center()
+            h_flex().gap(8).flex_none().items_center()
               .child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
               .child(statusDot(dotColor)),
           ),
         )
         .when(showActions, (row) =>
           row.child(
-            h_flex().gap(2).flex_none().items_center()
-              .when(item.canDecideProduct && !isProductConfirming, (acts) =>
-                acts
-                  .child(
-                    actionButton(
-                      t,
-                      `prod-decide-${item.fingerprint}`,
-                      item.proposal ? "Valider" : "Décider",
-                      busy,
-                      (cx) => handlers.openProductConfirm(item, "decide", item.proposal?.option_key ?? null, cx),
-                      true,
-                    ),
-                  )
-                  .child(
-                    actionButton(t, `prod-defer-${item.fingerprint}`, "Différer", busy, (cx) =>
-                      handlers.openProductConfirm(item, "defer", null, cx),
-                    ),
-                  ),
-              )
+            h_flex().gap(4).flex_none().items_center()
               .when(item.canInlineReply && !isReplying && item.delivery !== "sent" && item.delivery !== "uncertain", (acts) =>
                 acts.child(
                   actionButton(
@@ -515,29 +614,28 @@ function renderInterventionItem(t, vm, item, ui, handlers) {
           ),
         ),
     )
-    .when(Boolean(item.proposal), (el) => el.child(div().pl(10).pr(4).child(renderProposalBlock(t, item.proposal, ui.compact))))
-    .when(item.canDecideProduct && (isProductConfirming || (item.product?.options?.length ?? 0) > 0), (el) =>
-      el.child(renderProductDetails(t, item, ui, handlers)),
-    )
+    .when(Boolean(item.proposal), (el) => el.child(div().px(12).pb(10).child(renderProposalBlock(t, item.proposal))))
     .when(isReplying && item.canInlineReply, (el) => {
       const isRetry = item.delivery === "uncertain";
       return el.child(
-        drawerBox(t, `reply-box-${item.fingerprint}`, t.border)
-          .child(Textarea.new(ui.replyInput).w_full().h(52).text_size(12).text_color(t.foreground))
-          .child(
-            h_flex().gap(6).items_center().justify_end()
-              .child(actionButton(t, `cancel-reply-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelReply(cx)))
-              .child(
-                actionButton(
-                  t,
-                  `send-${item.fingerprint}`,
-                  busy ? "Envoi…" : isRetry ? "Confirmer renvoi" : "Envoyer",
-                  busy || draftEmpty,
-                  (cx) => handlers.submitReply(item, isRetry, cx),
-                  true,
+        div().px(12).pb(10).child(
+          drawerBox(t, `reply-box-${item.fingerprint}`, t.input)
+            .child(Textarea.new(ui.replyInput).w_full().h(56).text_size(12).text_color(t.foreground))
+            .child(
+              h_flex().gap(6).items_center().justify_end()
+                .child(actionButton(t, `cancel-reply-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelReply(cx)))
+                .child(
+                  actionButton(
+                    t,
+                    `send-${item.fingerprint}`,
+                    busy ? "Envoi…" : isRetry ? "Confirmer renvoi" : "Envoyer",
+                    busy || draftEmpty,
+                    (cx) => handlers.submitReply(item, isRetry, cx),
+                    true,
+                  ),
                 ),
-              ),
-          ),
+            ),
+        ),
       );
     });
 }
@@ -562,37 +660,37 @@ function renderLostRunRow(t, vm, run, ui, handlers) {
     "Relançable",
   ].filter(Boolean);
 
-  return flatRow(t, rowId, {
-    hovered,
+  return listRow(t, rowId, {
     expanded: closing,
     onHover: handlers.setHoveredRow,
     onClick: null,
+    tooltip: `${run.work_id} · ${run.run_id}`,
   })
     .child(
-      v_flex().flex_1().min_w(0).gap(1)
+      v_flex().flex_1().min_w(0).gap(3)
         .child(
-          h_flex().gap(6).items_center().min_w(0)
+          h_flex().gap(7).items_center().min_w(0)
             .when(Boolean(run.workTitle), (row) =>
               row
-                .child(div().text_size(11.5).text_color(t.dim).flex_none().child(run.workKey))
-                .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(oneLine(run.workTitle, 110))),
+                .child(pill(t, run.workKey, t.muted, t.raised))
+                .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(cleanText(run.workTitle))),
             )
             .when(!run.workTitle, (row) =>
-              row.child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(run.workKey)),
+              row.child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(run.workKey)),
             ),
         )
-        .child(div().text_size(11).text_color(t.dim).truncate().child(subParts.join(" · "))),
+        .child(div().text_size(11.5).text_color(t.dim).truncate().child(subParts.join(" · "))),
     )
     .when(!showActions, (row) =>
       row.child(
-        h_flex().gap(7).flex_none().items_center()
+        h_flex().gap(8).flex_none().items_center()
           .child(div().text_size(11).text_color(t.dim).child(formatAge(run.updated_at ?? run.started_at, ui.nowMs)))
           .child(statusDot(t.working, "Terminal disparu · Relançable")),
       ),
     )
     .when(showActions, (row) =>
       row.child(
-        h_flex().gap(2).flex_none().items_center()
+        h_flex().gap(4).flex_none().items_center()
           .child(
             actionButton(
               t,
@@ -617,50 +715,76 @@ export function renderArbitrerTab(t, vm, ui, handlers) {
   }));
 
   return v_flex()
-    .gap(2)
+    .gap(6)
     .child(
-      h_flex().px(6).pb(4).gap(2).items_center()
-        .child(chipButton(t, "flt-all", "Tous", originFilter === "all", (cx) => handlers.setOrigin("all", cx)))
-        .child(chipButton(t, "flt-agent", "Agents", originFilter === "agent", (cx) => handlers.setOrigin("agent", cx)))
-        .child(chipButton(t, "flt-product", "Produit", originFilter === "product", (cx) => handlers.setOrigin("product", cx)))
+      h_flex().pb(2).gap(8).items_center()
+        .child(
+          h_flex()
+            .p(2).gap(2).rounded(7).bg(t.surface).border_1().border_color(t.border).items_center()
+            .child(chipButton(t, "flt-all", "Tous", originFilter === "all", (cx) => handlers.setOrigin("all", cx)))
+            .child(chipButton(t, "flt-agent", "Agents", originFilter === "agent", (cx) => handlers.setOrigin("agent", cx)))
+            .child(chipButton(t, "flt-product", "Produit", originFilter === "product", (cx) => handlers.setOrigin("product", cx))),
+        )
         .child(div().flex_1())
         .child(
-          chipButton(
-            t,
-            "arb-toggle",
-            vm.arbitrator.active_repos.length > 0 ? `⚡ Arbitre (${vm.arbitrator.active_repos.length})` : "⚡ Arbitre",
-            ui.arbitrateDrawerOpen,
-            (cx) => handlers.toggleArbitrateDrawer(cx),
-          ),
+          div()
+            .id("arb-toggle").px(9).py(4).rounded(6).flex_none()
+            .text_size(11).font_medium().cursor_pointer()
+            .border_1().border_color(ui.arbitrateDrawerOpen ? t.input : t.border)
+            .bg(ui.arbitrateDrawerOpen ? t.selected : t.surface)
+            .text_color(ui.arbitrateDrawerOpen ? t.foreground : t.muted)
+            .hover((s) => s.bg(t.hover).text_color(t.foreground))
+            .on_click((_e, cx) => handlers.toggleArbitrateDrawer(cx))
+            .child(vm.arbitrator.active_repos.length > 0 ? `Arbitre (${vm.arbitrator.active_repos.length})` : "Arbitre"),
         ),
     )
     .when(ui.arbitrateDrawerOpen, (el) => el.child(renderArbitratorDrawer(t, vm, ui, handlers)))
     .when(vm.lostRuns.length > 0, (el) =>
-      el
-        .child(sectionHeader(t, "sec-lost", "Terminaux disparus", vm.lostRuns.length, t.working))
-        .children(vm.lostRuns.map((run) => renderLostRunRow(t, vm, run, ui, handlers))),
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-lost", "Terminaux disparus", vm.lostRuns.length, t.working))
+          .child(groupCard(t, vm.lostRuns.map((run) => renderLostRunRow(t, vm, run, ui, handlers)))),
+      ),
     )
     .children(
       sections
         .filter((section) => section.items.length > 0)
         .map((section) => {
           const folded = foldedSections.has(section.id);
-          const tint = section.id === "external_wait" ? t.dim : section.id === "decision" ? t.accent : t.blocked;
+          const dotColor =
+            section.id === "human_action"
+              ? t.blocked
+              : section.id === "validation"
+                ? t.working
+                : null;
+          const productItems = section.items.filter((item) => item.origin === "product");
+          const agentItems = section.items.filter((item) => item.origin !== "product");
           return v_flex()
-            .gap(1)
             .child(
               sectionHeader(
                 t,
                 `sec-${section.id}`,
                 section.label,
                 section.items.length,
-                tint,
+                dotColor,
                 folded ? div().text_size(11).text_color(t.dim).child("▸") : null,
                 (cx) => handlers.toggleSection(section.id, cx),
               ),
             )
             .when(!folded, (el) =>
-              el.child(v_flex().gap(1).children(section.items.map((item) => renderInterventionItem(t, vm, item, ui, handlers)))),
+              el.child(
+                v_flex()
+                  .gap(8)
+                  .children(productItems.map((item) => renderProductCard(t, item, ui, handlers)))
+                  .when(agentItems.length > 0, (col) =>
+                    col.child(
+                      groupCard(
+                        t,
+                        agentItems.map((item) => renderAgentInterventionRow(t, vm, item, ui, handlers)),
+                      ),
+                    ),
+                  ),
+              ),
             );
         }),
     )
@@ -674,141 +798,155 @@ export function renderFileTab(t, vm, ui, handlers) {
   const busyCfg = ui.busyAction?.startsWith("cfg:");
 
   return v_flex()
-    .gap(2)
+    .gap(6)
     .child(
-      sectionHeader(
-        t,
-        "sec-cap",
-        "Capacité",
-        null,
-        t.dim,
-        h_flex().gap(3).items_center()
-          .child(div().text_size(11).text_color((capacity?.active ?? 0) >= maxActive ? t.working : t.dim).child(`${capacity?.active ?? 0}/${maxActive}`))
-          .child(stepButton(t, "cap-mac-dec", "−", busyCfg || maxActive <= 0, (cx) => handlers.setConfig("max_active", Math.max(0, maxActive - 1), cx)))
-          .child(stepButton(t, "cap-mac-inc", "+", busyCfg, (cx) => handlers.setConfig("max_active", maxActive + 1, cx))),
-      ),
-    )
-    .children(
-      repoEntries.map(([repo, cap]) =>
-        h_flex()
-          .id(`cap-repo-${repo}`).h(28).px(8).gap(6).rounded(7).items_center()
-          .hover((s) => s.bg(t.hover))
-          .child(
-            h_flex().flex_1().min_w(0).gap(5).items_center()
-              .child(div().text_size(12.5).text_color(t.foreground).truncate().child(shortRepo(repo)))
-              .when(cap.public, (row) => row.child(div().text_size(11).text_color(t.dim).child("· public"))),
-          )
-          .child(
-            div()
-              .id(`auto-tkt-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
-              .text_size(11).cursor_pointer()
-              .text_color(cap.auto_tickets ? t.done : t.dim)
-              .hover((s) => s.bg(t.raised).text_color(t.foreground))
-              .tooltip("Activer ou désactiver le lancement auto des tickets")
-              .on_click((_e, cx) => {
-                if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx);
-              })
-              .child(`Tickets ${cap.auto_tickets ? "ON" : "OFF"}`),
-          )
-          .child(
-            div()
-              .id(`auto-rev-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
-              .text_size(11)
-              .text_color(cap.public ? t.dim : cap.auto_review ? t.done : t.dim)
-              .when(cap.public, (el) => el.opacity(0.45).tooltip("Auto-review verrouillé sur les dépôts publics"))
-              .when(!cap.public, (el) =>
-                el.cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground))
-                  .tooltip("Activer ou désactiver l'auto-review des PR")
-                  .on_click((_e, cx) => {
-                    if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx);
-                  }),
-              )
-              .child(cap.public ? "PR" : `PR ${cap.auto_review ? "ON" : "OFF"}`),
-          )
-          .child(div().text_size(11).text_color(t.dim).child(`${cap.active}/${cap.max_active}`))
-          .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
-          .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx))),
-      ),
-    )
-    .child(hairline(t))
-    .child(sectionHeader(t, "sec-queue", "File d'attente", queue.length))
-    .when(queue.length === 0, (el) => el.child(emptyRow(t, "File vide.")))
-    .children(
-      queue.map((entry) => {
-        const rowId = `q-${entry.rank}-${entry.work_id}`;
-        const sourceKind = entry.kind === "review" ? "forge" : "tracker";
-        const manualBlock = launchBlockReason(vm, { repo: entry.repo, sourceKind });
-        const repoCap = capacity?.repos?.[entry.repo];
-        const autoOff =
-          entry.kind === "review"
-            ? repoCap?.public
-              ? "Auto-review verrouillé"
-              : !repoCap?.auto_review
-                ? "Auto-review OFF"
-                : null
-            : entry.kind === "ticket" && !repoCap?.auto_tickets
-              ? "Auto-tickets OFF"
-              : null;
-        const statusText = manualBlock
-          ? `Lancer désactivé : ${manualBlock}`
-          : vm.state.paused
-            ? "Auto en pause"
-            : autoOff
-              ? autoOff
-              : !entry.launchable
-                ? entry.wait_reason ?? "En attente"
-                : "Prêt (auto)";
-        const autoReady = !manualBlock && !vm.state.paused && !autoOff && entry.launchable;
-        const hovered = ui.hoveredRow === rowId;
-        const expanded = ui.drawer?.workId === entry.work_id;
-        const showActions = hovered || expanded;
-
-        return flatRow(t, rowId, {
-          hovered,
-          expanded,
-          onHover: handlers.setHoveredRow,
-          onClick: (cx) => {
-            if (!manualBlock) handlers.openQueueLaunch(entry, manualBlock, cx);
-          },
-        })
-          .child(div().text_size(11.5).text_color(entry.pinned ? t.accent : t.dim).flex_none().child(`${entry.rank}.`))
-          .child(
-            v_flex().flex_1().min_w(0).gap(1)
-              .child(div().text_size(13).text_color(t.foreground).truncate().child(oneLine(entry.title, 110)))
-              .child(
-                div().text_size(11).text_color(manualBlock ? t.blocked : t.dim).truncate()
-                  .child(`${shortRepo(entry.repo)} · ${statusText}`),
+      v_flex()
+        .child(
+          sectionHeader(
+            t,
+            "sec-cap",
+            "Capacité",
+            null,
+            null,
+            h_flex().gap(4).items_center()
+              .child(div().text_size(11).text_color((capacity?.active ?? 0) >= maxActive ? t.working : t.dim).child(`${capacity?.active ?? 0}/${maxActive}`))
+              .child(stepButton(t, "cap-mac-dec", "−", busyCfg || maxActive <= 0, (cx) => handlers.setConfig("max_active", Math.max(0, maxActive - 1), cx)))
+              .child(stepButton(t, "cap-mac-inc", "+", busyCfg, (cx) => handlers.setConfig("max_active", maxActive + 1, cx))),
+          ),
+        )
+        .when(repoEntries.length > 0, (el) =>
+          el.child(
+            groupCard(
+              t,
+              repoEntries.map(([repo, cap]) =>
+                h_flex()
+                  .id(`cap-repo-${repo}`).h(34).px(12).gap(8).items_center()
+                  .hover((s) => s.bg(t.hover))
+                  .child(
+                    h_flex().flex_1().min_w(0).gap(6).items_center()
+                      .child(div().text_size(12.5).font_medium().text_color(t.foreground).truncate().child(shortRepo(repo)))
+                      .when(cap.public, (row) => row.child(div().text_size(11).text_color(t.dim).child("public"))),
+                  )
+                  .child(
+                    div()
+                      .id(`auto-tkt-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
+                      .text_size(11).cursor_pointer()
+                      .text_color(cap.auto_tickets ? t.done : t.dim)
+                      .hover((s) => s.bg(t.raised).text_color(t.foreground))
+                      .tooltip("Activer ou désactiver le lancement auto des tickets")
+                      .on_click((_e, cx) => {
+                        if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx);
+                      })
+                      .child(`Tickets ${cap.auto_tickets ? "ON" : "OFF"}`),
+                  )
+                  .child(
+                    div()
+                      .id(`auto-rev-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
+                      .text_size(11)
+                      .text_color(cap.public ? t.dim : cap.auto_review ? t.done : t.dim)
+                      .when(cap.public, (item) => item.opacity(0.45).tooltip("Auto-review verrouillé sur les dépôts publics"))
+                      .when(!cap.public, (item) =>
+                        item.cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground))
+                          .tooltip("Activer ou désactiver l'auto-review des PR")
+                          .on_click((_e, cx) => {
+                            if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx);
+                          }),
+                      )
+                      .child(cap.public ? "PR" : `PR ${cap.auto_review ? "ON" : "OFF"}`),
+                  )
+                  .child(div().text_size(11).text_color(t.dim).child(`${cap.active}/${cap.max_active}`))
+                  .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
+                  .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx))),
               ),
-          )
-          .when(!showActions, (row) =>
-            row.child(statusDot(manualBlock ? t.blocked : autoReady ? t.done : t.dim, statusText)),
-          )
-          .when(showActions, (row) =>
-            row.child(
-              h_flex().gap(2).flex_none().items_center()
-                .child(
-                  actionButton(
-                    t,
-                    `pin-q-${entry.rank}`,
-                    entry.pinned ? "↑ #1" : "↑",
-                    busyCfg,
-                    (cx) => handlers.togglePin(entry.work_id, !entry.pinned, cx),
-                  ).tooltip(entry.pinned ? "Retirer de la priorité #1" : "Passer en #1"),
-                )
-                .child(
-                  actionButton(
-                    t,
-                    `launch-q-${entry.rank}`,
-                    "Lancer",
-                    Boolean(manualBlock),
-                    (cx) => handlers.openQueueLaunch(entry, manualBlock, cx),
-                    !manualBlock,
-                    manualBlock,
-                  ),
-                ),
             ),
-          );
-      }),
+          ),
+        ),
+    )
+    .child(
+      v_flex()
+        .child(sectionHeader(t, "sec-queue", "File d'attente", queue.length))
+        .when(queue.length === 0, (el) => el.child(emptyRow(t, "File vide.")))
+        .when(queue.length > 0, (el) =>
+          el.child(
+            groupCard(
+              t,
+              queue.map((entry) => {
+                const rowId = `q-${entry.rank}-${entry.work_id}`;
+                const sourceKind = entry.kind === "review" ? "forge" : "tracker";
+                const manualBlock = launchBlockReason(vm, { repo: entry.repo, sourceKind });
+                const repoCap = capacity?.repos?.[entry.repo];
+                const autoOff =
+                  entry.kind === "review"
+                    ? repoCap?.public
+                      ? "Auto-review verrouillé"
+                      : !repoCap?.auto_review
+                        ? "Auto-review OFF"
+                        : null
+                    : entry.kind === "ticket" && !repoCap?.auto_tickets
+                      ? "Auto-tickets OFF"
+                      : null;
+                const statusText = manualBlock
+                  ? `Lancer désactivé : ${manualBlock}`
+                  : vm.state.paused
+                    ? "Auto en pause"
+                    : autoOff
+                      ? autoOff
+                      : !entry.launchable
+                        ? entry.wait_reason ?? "En attente"
+                        : "Prêt (auto)";
+                const autoReady = !manualBlock && !vm.state.paused && !autoOff && entry.launchable;
+                const hovered = ui.hoveredRow === rowId;
+                const expanded = ui.drawer?.workId === entry.work_id;
+                const showActions = hovered || expanded;
+
+                return listRow(t, rowId, {
+                  expanded,
+                  onHover: handlers.setHoveredRow,
+                  onClick: (cx) => {
+                    if (!manualBlock) handlers.openQueueLaunch(entry, manualBlock, cx);
+                  },
+                })
+                  .child(div().text_size(11.5).text_color(entry.pinned ? t.foreground : t.dim).flex_none().child(`${entry.rank}.`))
+                  .child(
+                    v_flex().flex_1().min_w(0).gap(2)
+                      .child(div().text_size(12.5).font_medium().text_color(t.foreground).truncate().child(cleanText(entry.title)))
+                      .child(
+                        div().text_size(11.5).text_color(manualBlock ? t.blocked : t.dim).truncate()
+                          .child(`${shortRepo(entry.repo)} · ${statusText}`),
+                      ),
+                  )
+                  .when(!showActions, (row) =>
+                    row.child(statusDot(manualBlock ? t.blocked : autoReady ? t.done : t.dim, statusText)),
+                  )
+                  .when(showActions, (row) =>
+                    row.child(
+                      h_flex().gap(4).flex_none().items_center()
+                        .child(
+                          actionButton(
+                            t,
+                            `pin-q-${entry.rank}`,
+                            entry.pinned ? "↑ #1" : "↑",
+                            busyCfg,
+                            (cx) => handlers.togglePin(entry.work_id, !entry.pinned, cx),
+                          ).tooltip(entry.pinned ? "Retirer de la priorité #1" : "Passer en #1"),
+                        )
+                        .child(
+                          actionButton(
+                            t,
+                            `launch-q-${entry.rank}`,
+                            "Lancer",
+                            Boolean(manualBlock),
+                            (cx) => handlers.openQueueLaunch(entry, manualBlock, cx),
+                            !manualBlock,
+                            manualBlock,
+                          ),
+                        ),
+                    ),
+                  );
+              }),
+            ),
+          ),
+        ),
     );
 }
 
@@ -864,8 +1002,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
             ? statusDot(t.working, "Terminal disparu")
             : null;
 
-    return flatRow(t, rowId, {
-      hovered,
+    return listRow(t, rowId, {
       expanded,
       onHover: handlers.setHoveredRow,
       onClick: (cx) => {
@@ -879,27 +1016,27 @@ export function renderTicketsTab(t, vm, ui, handlers) {
       },
     })
       .child(
-        v_flex().flex_1().min_w(0).gap(1)
+        v_flex().flex_1().min_w(0).gap(3)
           .child(
-            h_flex().gap(6).items_center().min_w(0)
-              .child(div().text_size(11.5).text_color(t.dim).flex_none().child(ticket.key))
-              .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(active ? t.muted : t.foreground).child(oneLine(ticket.title, 110))),
+            h_flex().gap(7).items_center().min_w(0)
+              .child(pill(t, ticket.key, t.muted, t.raised))
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(active ? t.muted : t.foreground).child(cleanText(ticket.title))),
           )
           .child(
-            div().text_size(11).text_color(subError ? t.blocked : t.dim).truncate()
+            div().text_size(11.5).text_color(subError ? t.blocked : t.dim).truncate()
               .child(subError ?? subParts.join(" · ")),
           ),
       )
       .when(!showActions, (row) =>
         row.child(
-          h_flex().gap(7).flex_none().items_center()
+          h_flex().gap(8).flex_none().items_center()
             .child(div().text_size(11).text_color(t.dim).child(formatAge(ticket.updated_at, ui.nowMs)))
             .when(Boolean(dot), (r) => r.child(dot)),
         ),
       )
       .when(showActions, (row) =>
         row.child(
-          h_flex().gap(2).flex_none().items_center()
+          h_flex().gap(4).flex_none().items_center()
             .when(ticket.state === "ready" && !active, (acts) =>
               acts
                 .child(
@@ -952,19 +1089,26 @@ export function renderTicketsTab(t, vm, ui, handlers) {
       : null;
 
   return v_flex()
-    .gap(1)
-    .child(sectionHeader(t, "sec-tkt-ready", "Prêts", ready.length, t.dim, toggleAll))
-    .when(ready.length === 0, (el) => el.child(emptyRow(t, "Aucun ticket prêt.")))
-    .children(ready.map(drawRow))
+    .gap(6)
+    .child(
+      v_flex()
+        .child(sectionHeader(t, "sec-tkt-ready", "Prêts", ready.length, null, toggleAll))
+        .when(ready.length === 0, (el) => el.child(emptyRow(t, "Aucun ticket prêt.")))
+        .when(ready.length > 0, (el) => el.child(groupCard(t, ready.map(drawRow)))),
+    )
     .when(running.length > 0, (el) =>
-      el
-        .child(sectionHeader(t, "sec-tkt-running", "En cours", running.length, t.working))
-        .children(running.map(drawRow)),
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-tkt-running", "En cours", running.length, t.working))
+          .child(groupCard(t, running.map(drawRow))),
+      ),
     )
     .when(!ui.actionableOnly && others.length > 0, (el) =>
-      el
-        .child(sectionHeader(t, "sec-tkt-others", "Autres", others.length, t.dim))
-        .children(others.map(drawRow)),
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-tkt-others", "Autres", others.length, null))
+          .child(groupCard(t, others.map(drawRow))),
+      ),
     );
 }
 
@@ -1015,8 +1159,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
           ? statusDot(t.working, "En cours")
           : statusDot(ci.color, ci.label);
 
-    return flatRow(t, rowId, {
-      hovered,
+    return listRow(t, rowId, {
       expanded,
       onHover: handlers.setHoveredRow,
       onClick: (cx) => {
@@ -1028,27 +1171,27 @@ export function renderPrsTab(t, vm, ui, handlers) {
       },
     })
       .child(
-        v_flex().flex_1().min_w(0).gap(1)
+        v_flex().flex_1().min_w(0).gap(3)
           .child(
-            h_flex().gap(6).items_center().min_w(0)
-              .child(div().text_size(11.5).text_color(t.dim).flex_none().child(`#${review.number}`))
-              .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(active ? t.muted : t.foreground).child(oneLine(review.title, 110))),
+            h_flex().gap(7).items_center().min_w(0)
+              .child(pill(t, `#${review.number}`, t.muted, t.raised))
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(active ? t.muted : t.foreground).child(cleanText(review.title))),
           )
           .child(
-            div().text_size(11).text_color(subError ? t.blocked : verdict?.color ?? t.dim).truncate()
+            div().text_size(11.5).text_color(subError ? t.blocked : verdict?.color ?? t.dim).truncate()
               .child(subError ?? subParts.join(" · ")),
           ),
       )
       .when(!showActions, (row) =>
         row.child(
-          h_flex().gap(7).flex_none().items_center()
+          h_flex().gap(8).flex_none().items_center()
             .child(div().text_size(11).text_color(t.dim).child(formatAge(review.updated_at, ui.nowMs)))
             .child(dot),
         ),
       )
       .when(showActions, (row) =>
         row.child(
-          h_flex().gap(2).flex_none().items_center()
+          h_flex().gap(4).flex_none().items_center()
             .when(actionable && !active, (acts) =>
               acts.child(
                 actionButton(
@@ -1083,18 +1226,25 @@ export function renderPrsTab(t, vm, ui, handlers) {
       : null;
 
   return v_flex()
-    .gap(1)
-    .child(sectionHeader(t, "sec-pr-todo", "À relire", todo.length, t.dim, toggleAll))
-    .when(todo.length === 0, (el) => el.child(emptyRow(t, "Aucune PR à relire.")))
-    .children(todo.map(drawRow))
+    .gap(6)
+    .child(
+      v_flex()
+        .child(sectionHeader(t, "sec-pr-todo", "À relire", todo.length, null, toggleAll))
+        .when(todo.length === 0, (el) => el.child(emptyRow(t, "Aucune PR à relire.")))
+        .when(todo.length > 0, (el) => el.child(groupCard(t, todo.map(drawRow)))),
+    )
     .when(running.length > 0, (el) =>
-      el
-        .child(sectionHeader(t, "sec-pr-running", "En cours", running.length, t.working))
-        .children(running.map(drawRow)),
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-pr-running", "En cours", running.length, t.working))
+          .child(groupCard(t, running.map(drawRow))),
+      ),
     )
     .when(!ui.actionableOnly && others.length > 0, (el) =>
-      el
-        .child(sectionHeader(t, "sec-pr-others", "Autres", others.length, t.dim))
-        .children(others.map(drawRow)),
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-pr-others", "Autres", others.length, null))
+          .child(groupCard(t, others.map(drawRow))),
+      ),
     );
 }
