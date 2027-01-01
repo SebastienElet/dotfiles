@@ -255,15 +255,11 @@ export default class Cockpit extends View {
   }
 
   setConfig(key, value, cx) {
-    this.runMutation(`cfg:${key}`, "cockpit-config", ["set", key, JSON.stringify(value)], cx, ACTION_TIMEOUT_MS, () => {
-      this.setNotice("ok", `Configuration mise à jour (${key} = ${JSON.stringify(value)}).`);
-    });
+    this.runMutation(`cfg:${key}`, "cockpit-config", ["set", key, JSON.stringify(value)], cx, ACTION_TIMEOUT_MS, () => {});
   }
 
   togglePin(workId, pin, cx) {
-    this.runMutation(`cfg:pin:${workId}`, "cockpit-config", [pin ? "pin" : "unpin", workId], cx, ACTION_TIMEOUT_MS, () => {
-      this.setNotice("ok", pin ? `${workId} priorisé en #1.` : `${workId} retiré des priorités.`);
-    });
+    this.runMutation(`cfg:pin:${workId}`, "cockpit-config", [pin ? "pin" : "unpin", workId], cx, ACTION_TIMEOUT_MS, () => {});
   }
 
   openLaunchDrawer(spec, cx) {
@@ -302,16 +298,14 @@ export default class Cockpit extends View {
           ];
     this.runMutation(drawer.actionKey, "cockpit-tick", args, cx, LAUNCH_TIMEOUT_MS, (stdout) => {
       this.drawer = null;
-      let detail = "Session démarrée.";
       try {
         const parsed = JSON.parse(stdout);
-        detail = parsed.first_message_sent
-          ? `Session ${parsed.terminal_id} lancée (${parsed.run_id}).`
-          : `Session ${parsed.terminal_id} ouverte — premier message non confirmé (${parsed.reason ?? "vérifier la CLI"}).`;
+        if (parsed.first_message_sent === false) {
+          this.setNotice("warn", `Session ${parsed.terminal_id} ouverte — premier message non confirmé (${parsed.reason ?? "vérifier la CLI"}).`);
+        }
       } catch {
-        // Keep generic message.
+        // Ignore unparseable stdout when exit code is 0.
       }
-      this.setNotice("ok", detail);
     });
   }
 
@@ -367,12 +361,6 @@ export default class Cockpit extends View {
       this.productConfirm = null;
       this.replyInput.set_value("");
       this.replyInput.blur();
-      this.setNotice(
-        "ok",
-        confirm.action === "defer"
-          ? `${item.product.id} différé dans inbox.md.`
-          : `Décision ${item.product.id} enregistrée dans inbox.md.`,
-      );
     });
   }
 
@@ -381,16 +369,8 @@ export default class Cockpit extends View {
     const ctx = focused();
     const args = ["arbitrate", "--repo", repo, "--mode", "prepare"];
     if (ctx?.space) args.push("--space", ctx.space);
-    this.runMutation("arbitrate", "cockpit-tick", args, cx, LAUNCH_TIMEOUT_MS, (stdout) => {
+    this.runMutation("arbitrate", "cockpit-tick", args, cx, LAUNCH_TIMEOUT_MS, () => {
       this.arbitrateDrawerOpen = false;
-      let detail = `Batch arbitre lancé sur ${repo} (Avec validation).`;
-      try {
-        const parsed = JSON.parse(stdout);
-        detail = `Arbitre ${parsed.batch_id} lancé sur ${parsed.repo} (${parsed.item_count} demande(s), mode Avec validation).`;
-      } catch {
-        // Keep generic message.
-      }
-      this.setNotice("ok", detail);
     });
   }
 
@@ -427,7 +407,6 @@ export default class Cockpit extends View {
           this.replyingFp = null;
           this.replyInput.set_value("");
           this.replyInput.blur();
-          this.setNotice("ok", `Réponse remise à ${item.terminal_id}.`);
           await exec("cockpit-tick", ["once", "--read-only", "--json"], { timeout: REFRESH_TIMEOUT_MS }).catch(() => null);
         } else if (res.code === 6) {
           this.localDeliveries[fp] = { state: "uncertain", updatedAt: Date.now() };
@@ -455,7 +434,7 @@ export default class Cockpit extends View {
       ["interrupt", "--terminal", item.terminal_id, "--fingerprint", item.fingerprint],
       cx,
       ACTION_TIMEOUT_MS,
-      () => this.setNotice("ok", `Signal d'interruption envoyé à ${item.terminal_id}.`),
+      () => {},
     );
   }
 
@@ -467,7 +446,7 @@ export default class Cockpit extends View {
       ["close", "--terminal", terminalId, "--fingerprint", fingerprint, "--state", "abandoned"],
       cx,
       ACTION_TIMEOUT_MS,
-      () => this.setNotice("ok", `Terminal ${terminalId} fermé et retiré.`),
+      () => {},
     );
   }
 
@@ -766,7 +745,10 @@ export default class Cockpit extends View {
                     ? renderTicketsTab(t, vm, ui, handlers)
                     : renderPrsTab(t, vm, ui, handlers);
             return el
-              .children(renderBanners(t, vm, nowMs, compact, this.actionNotice))
+              .children(renderBanners(t, vm, nowMs, compact, this.actionNotice, (nextCx) => {
+                this.actionNotice = null;
+                nextCx.notify();
+              }))
               .when(Boolean(this.drawer), (panel) => panel.child(renderLaunchDrawer(t, this.drawer, ui, handlers)))
               .child(body);
           }),
