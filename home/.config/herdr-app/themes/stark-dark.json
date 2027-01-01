@@ -40,9 +40,9 @@
     "solid": "#f4f4f6",
     "solid_foreground": "#09090b",
     "selection": "#2c2c36",
-    "working": "#e5a93c",
+    "working": "#b4b4bd",
     "blocked": "#f87171",
-    "done": "#34d399",
+    "done": "#9696a2",
     "idle": "#9696a2",
     "unknown": "#9696a2"
   }

@@ -145,8 +145,12 @@
       "kind": "choice",
       "label": "Space marks",
       "description": "How spaces are marked in the sidebar.",
-      "default": "color",
+      "default": "neutral",
       "choices": [
+        {
+          "value": "neutral",
+          "label": "Neutral"
+        },
         {
           "value": "color",
           "label": "Color"

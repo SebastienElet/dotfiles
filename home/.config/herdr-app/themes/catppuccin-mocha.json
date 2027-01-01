@@ -2,7 +2,7 @@
   "background": "#1e1e2e",
   "foreground": "#cdd6f4",
   "selection": "#45475a",
-  "cursor": "#f5e0dc",
+  "cursor": "#cdd6f4",
   "ansi": [
     "#45475a",
     "#f38ba8",
@@ -35,14 +35,14 @@
     "foreground": "#cdd6f4",
     "muted": "#a6adc8",
     "dim": "#9399b2",
-    "accent": "#89b4fa",
+    "accent": "#cdd6f4",
     "accent_foreground": "#11111b",
-    "solid": "#89b4fa",
+    "solid": "#cdd6f4",
     "solid_foreground": "#11111b",
     "selection": "#45475a",
-    "working": "#f9e2af",
+    "working": "#a6adc8",
     "blocked": "#f38ba8",
-    "done": "#a6e3a1",
+    "done": "#9399b2",
     "idle": "#9399b2",
     "unknown": "#7f849c"
   }
