@@ -116,6 +116,16 @@ export function cleanText(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
+export function formatBodyText(value) {
+  return String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export function oneLine(value, maxLen = 140) {
   const clean = cleanText(value);
   return clean.length <= maxLen ? clean : `${clean.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
@@ -165,7 +175,10 @@ export function extractProductContext(body) {
 export function isRedundantRunBody(item) {
   const body = cleanText(item?.body);
   if (!body) return true;
-  return /^Run\s+\S+\s+\([^)]*\)\s*:/.test(body);
+  const match = /^Run\s+\S+\s+\([^)]*\)\s*:\s*(.*)$/.exec(body);
+  if (!match) return false;
+  const detail = match[1].trim();
+  return detail.length === 0 || cleanText(item?.title).includes(detail);
 }
 
 export function parseState(text) {
@@ -181,7 +194,7 @@ export function parseState(text) {
   }
 }
 
-const OPTIMISTIC_REPO_KEY_RE = /^repo\.([^/]+\/.+)\.(max_active|auto_tickets|auto_review)$/;
+const OPTIMISTIC_REPO_KEY_RE = /^repo\.([^/]+\/.+)\.(max_active|auto_tickets|auto_review|auto_rebase)$/;
 
 export function applyOptimisticConfig(state, pendingConfig) {
   if (!state || !pendingConfig) return state;
@@ -511,6 +524,18 @@ export function validProposalFor(item) {
   return proposal;
 }
 
+export function isArbitrableItem(item, repo = null) {
+  if (!item || item.delivery === "applied") return false;
+  if (repo !== null && item.repo !== repo) return false;
+  return item.origin === "product" || item.category === "decision";
+}
+
+export function closeActionBlockReason(vm, busyAction) {
+  if (vm?.hcDown) return "Herdr Core indisponible";
+  if (busyAction) return "Action en cours";
+  return null;
+}
+
 export function arbitrateBlockReason(vm, repo) {
   if (!vm) return "État indisponible";
   if (vm.stale) return "État obsolète (> 15 min)";
@@ -522,10 +547,16 @@ export function arbitrateBlockReason(vm, repo) {
   if ((cap?.active ?? 0) >= (cap?.max_active ?? 0)) {
     return `Cap ce Mac atteint (${cap?.active ?? 0}/${cap?.max_active ?? 0})`;
   }
-  const hasOpen = vm.interventions.some(
-    (item) => item.repo === repo && CATEGORY_META[item.category]?.actionable && item.delivery !== "applied",
-  );
-  if (!hasOpen) return `Aucune demande ouverte pour ${shortRepo(repo)}`;
+  const hasArbitrable = vm.interventions.some((item) => isArbitrableItem(item, repo));
+  if (!hasArbitrable) {
+    const hasNonArbitrableOpen = vm.interventions.some(
+      (item) => item.repo === repo && item.delivery !== "applied" && CATEGORY_META[item.category]?.actionable,
+    );
+    if (hasNonArbitrableOpen) {
+      return `Seules des interventions non arbitrables par la CLI sont ouvertes pour ${shortRepo(repo)} (utiliser Répondre, Reprendre ou Clore)`;
+    }
+    return `Aucune demande arbitrable ouverte pour ${shortRepo(repo)}`;
+  }
   return null;
 }
 
