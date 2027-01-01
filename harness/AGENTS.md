@@ -193,10 +193,15 @@ transactions). Aucun rappel de fondamentaux sur ces sujets : aller au fait.
   mandat ; si la fréquence est inconnue, l'indiquer sans inventer de probabilité ni exiger
   une preuve d'absence de risque.
   Tracer un défaut reproductible découvert hors périmètre ne demande pas de confirmation
-  lorsqu'il est non sensible et qu'aucune issue ne le suit : ouvrir l'issue de suivi
-  (vérification de doublon, preuves de reproduction, équipe et réglages par défaut déjà
-  utilisés dans la session) ou, sans outil de création, le consigner dans le rapport final,
-  sans s'arrêter sur une question.
+  lorsqu'il est non sensible, hors lecture seule, avec destination vérifiée et sans issue
+  couvrante (sinon la référencer) : ouvrir l'issue de suivi dans le backlog sans lancer de
+  développement (doublon vérifié, preuves de reproduction, sans reprendre d'assignation ni
+  de déclencheur de session ; vérifier les règles d'automatisation accessibles et appliquer
+  dès la création une exclusion existante si l'auteur est sélectionné, sans créer de label ni
+  modifier les règles) ; sans outil de création ou si une voie peut lancer le développement
+  sans exclusion disponible dès la création, ne pas publier et consigner le constat utile
+  dans le rapport final sans interrompre le travail indépendant ni s'arrêter sur une
+  question.
 - **Herdr.** Un espace principal par dépôt, nommé comme lui, branche native ;
   coordinateur en onglet, worktrees permis pour les tâches.
 - **Blocage.** Enquête supplémentaire : quinze minutes, un avis indépendant au plus.
