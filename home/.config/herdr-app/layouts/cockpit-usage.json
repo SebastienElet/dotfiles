@@ -248,9 +248,9 @@
           "id": "ai-usage-sidebar",
           "type": "block",
           "size": {
-            "px": 110
+            "px": 88
           },
-          "min": 56,
+          "min": 38,
           "max": 320,
           "content": {
             "mod": "ai-usage-monitor",
