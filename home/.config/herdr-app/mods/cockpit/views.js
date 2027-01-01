@@ -8,6 +8,7 @@ import {
   arbitrateBlockReason,
   cleanText,
   extractProductContext,
+  fixLaunchBlockReason,
   formatAge,
   formatInterventionTitle,
   hasDatedSource,
@@ -16,10 +17,12 @@ import {
   isReviewActionable,
   isRunActive,
   isSourceDown,
-  launchBlockReason,
   oneLine,
+  resolveQueueLaunch,
+  reviewLaunchBlockReason,
   shortRepo,
   shortSha,
+  ticketLaunchBlockReason,
 } from "./model.js";
 
 export function iconFor(t, key, color = t.dim, size = 13) {
@@ -412,7 +415,8 @@ function renderProductCard(t, item, ui, handlers) {
       el.child(
         v_flex().gap(6).children(
           options.map((opt) => {
-            const selected = confirm?.optionKey === opt.key;
+            const selected = confirm?.action === "decide" && confirm?.optionKey === opt.key;
+            const canSelectOption = item.canDecideProduct && confirm?.action !== "defer" && !selected;
             const datedRec = hasDatedSource(opt);
             const label = cleanText(opt.label).replace(/`/g, "");
             return h_flex()
@@ -420,11 +424,11 @@ function renderProductCard(t, item, ui, handlers) {
               .px(10).py(8).gap(10).rounded(6).items_start()
               .bg(selected ? t.selected : t.background)
               .border_1().border_color(selected ? t.foreground : t.border)
-              .when(item.canDecideProduct, (row) =>
+              .when(canSelectOption, (row) =>
                 row
                   .cursor_pointer()
-                  .hover((s) => s.bg(selected ? t.selected : t.hover).border_color(selected ? t.foreground : t.input))
-                  .on_click((_e, cx) => handlers.openProductConfirm(item, "decide", opt.key, cx)),
+                  .hover((s) => s.bg(t.hover).border_color(t.input))
+                  .on_click((_e, cx) => handlers.selectProductOption(item, opt.key, cx)),
               )
               .child(
                 div()
@@ -561,7 +565,7 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
         onHover: handlers.setHoveredRow,
         tooltip: item.body ? cleanText(item.body) : null,
         onClick: (cx) => {
-          if (item.canInlineReply && !isReplying) {
+          if (item.canInlineReply && !isReplying && item.delivery !== "sending") {
             handlers.openReply(item.fingerprint, cx, item.delivery === "uncertain", item.proposal?.suggested_answer ?? "");
           } else if (canFocus) {
             handlers.focusTerminal(item.terminal_id);
@@ -590,7 +594,7 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
         .when(showActions, (row) =>
           row.child(
             hoverActionsOverlay(rowBg)
-              .when(item.canInlineReply && !isReplying && item.delivery !== "sent" && item.delivery !== "uncertain", (acts) =>
+              .when(item.canInlineReply && !isReplying && item.delivery !== "sending" && item.delivery !== "uncertain", (acts) =>
                 acts.child(
                   actionButton(
                     t,
@@ -888,8 +892,8 @@ export function renderFileTab(t, vm, ui, handlers) {
               t,
               queue.map((entry) => {
                 const rowId = `q-${entry.rank}-${entry.work_id}`;
-                const sourceKind = entry.kind === "review" ? "forge" : "tracker";
-                const manualBlock = launchBlockReason(vm, { repo: entry.repo, sourceKind });
+                const resolved = resolveQueueLaunch(vm, entry);
+                const manualBlock = resolved.blockReason;
                 const repoCap = capacity?.repos?.[entry.repo];
                 const autoOff =
                   entry.kind === "review"
@@ -912,7 +916,9 @@ export function renderFileTab(t, vm, ui, handlers) {
                         : "Prêt (auto)";
                 const autoReady = !manualBlock && !vm.state.paused && !autoOff && entry.launchable;
                 const hovered = ui.hoveredRow === rowId;
-                const expanded = ui.drawer?.workId === entry.work_id;
+                const expanded =
+                  ui.drawer?.workId === entry.work_id ||
+                  (resolved.kind === "fix" && Boolean(resolved.target) && ui.drawer?.actionKey === `fix:${resolved.target.work_id}`);
                 const showActions = hovered || expanded;
                 const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
 
@@ -921,7 +927,7 @@ export function renderFileTab(t, vm, ui, handlers) {
                   expanded,
                   onHover: handlers.setHoveredRow,
                   onClick: (cx) => {
-                    if (!manualBlock) handlers.openQueueLaunch(entry, manualBlock, cx);
+                    if (!manualBlock) handlers.openQueueLaunch(entry, cx);
                   },
                 })
                   .child(div().text_size(11.5).text_color(entry.pinned ? t.foreground : t.dim).flex_none().child(`${entry.rank}.`))
@@ -956,7 +962,7 @@ export function renderFileTab(t, vm, ui, handlers) {
                             `launch-q-${entry.rank}`,
                             "Lancer",
                             Boolean(manualBlock),
-                            (cx) => handlers.openQueueLaunch(entry, manualBlock, cx),
+                            (cx) => handlers.openQueueLaunch(entry, cx),
                             !manualBlock,
                             manualBlock,
                           ),
@@ -980,9 +986,9 @@ export function renderTicketsTab(t, vm, ui, handlers) {
     const lost = isLostRun(run, vm.liveIds, !vm.hcDown);
     const active = isRunActive(run, vm.liveIds, !vm.hcDown);
     const pinned = vm.pinnedIds.has(ticket.work_id);
-    const blockReason = launchBlockReason(vm, { repo: ticket.repo, sourceKind: "tracker", blockedBy: ticket.blocked_by, activeRun: lost ? null : run });
+    const blockReason = ticketLaunchBlockReason(vm, ticket);
     const canFix = Boolean(ticket.pr && (ticket.pr.ci === "fail" || ticket.pr.review === "changes-needed"));
-    const fixReason = launchBlockReason(vm, { repo: ticket.repo, sourceKind: "forge", activeRun: lost ? null : run });
+    const fixReason = canFix ? fixLaunchBlockReason(vm, ticket) : null;
     return { ticket, down, run, lost, active, pinned, blockReason, canFix, fixReason };
   });
 
@@ -1032,9 +1038,9 @@ export function renderTicketsTab(t, vm, ui, handlers) {
         if (active && run?.terminal_id && !vm.hcDown) {
           handlers.focusTerminal(run.terminal_id);
         } else if (ticket.state === "ready" && !active && !blockReason) {
-          handlers.openTicketLaunch(ticket, blockReason, cx);
+          handlers.openTicketLaunch(ticket, cx);
         } else if (canFix && !fixReason) {
-          handlers.openFixLaunch(ticket, fixReason, cx);
+          handlers.openFixLaunch(ticket, cx);
         }
       },
     })
@@ -1071,7 +1077,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
                     `launch-tkt-${ticket.work_id}`,
                     "Lancer",
                     Boolean(blockReason),
-                    (cx) => handlers.openTicketLaunch(ticket, blockReason, cx),
+                    (cx) => handlers.openTicketLaunch(ticket, cx),
                     !blockReason,
                     blockReason,
                   ),
@@ -1084,7 +1090,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
                   `fix-tkt-${ticket.work_id}`,
                   "Fix",
                   Boolean(fixReason),
-                  (cx) => handlers.openFixLaunch(ticket, fixReason, cx),
+                  (cx) => handlers.openFixLaunch(ticket, cx),
                   !fixReason,
                   fixReason,
                 ),
@@ -1143,7 +1149,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
     const run = review.run_id ? vm.runs.get(review.run_id) : null;
     const lost = isLostRun(run, vm.liveIds, !vm.hcDown);
     const active = isRunActive(run, vm.liveIds, !vm.hcDown);
-    const blockReason = launchBlockReason(vm, { repo: review.repo, sourceKind: "forge", activeRun: lost ? null : run });
+    const blockReason = reviewLaunchBlockReason(vm, review);
     const actionable = isReviewActionable(review);
     return { review, down, repoCap, run, lost, active, blockReason, actionable };
   });
@@ -1191,7 +1197,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
         if (active && run?.terminal_id && !vm.hcDown) {
           handlers.focusTerminal(run.terminal_id);
         } else if (actionable && !active && !blockReason) {
-          handlers.openReviewLaunch(review, blockReason, cx);
+          handlers.openReviewLaunch(review, cx);
         }
       },
     })
@@ -1223,7 +1229,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
                   `launch-pr-${review.work_id}`,
                   "Relire",
                   Boolean(blockReason),
-                  (cx) => handlers.openReviewLaunch(review, blockReason, cx),
+                  (cx) => handlers.openReviewLaunch(review, cx),
                   !blockReason,
                   blockReason,
                 ),

@@ -21,10 +21,17 @@ import {
   TABS,
   buildPromptPreview,
   buildViewModel,
+  defaultProductConfirmNote,
+  drawerLaunchBlockReason,
+  fixLaunchBlockReason,
   mergeDeliveryState,
   oneLine,
   parseState,
   pickNextFocusTarget,
+  prWorkIdForTicket,
+  resolveQueueLaunch,
+  reviewLaunchBlockReason,
+  ticketLaunchBlockReason,
 } from "./model.js";
 import {
   actionButton,
@@ -61,7 +68,6 @@ export default class Cockpit extends View {
     this.watching = false;
     this.watchHandle = null;
     this.polling = false;
-    this.pollToken = 0;
     this.reading = false;
     this.refreshing = false;
     this.busyAction = null;
@@ -98,8 +104,6 @@ export default class Cockpit extends View {
 
   async close() {
     this.closed = true;
-    this.polling = false;
-    this.pollToken += 1;
     this.stopWatcher();
     this.replyInput?.release?.();
   }
@@ -148,15 +152,13 @@ export default class Cockpit extends View {
   startPolling(cx) {
     if (this.closed || this.polling || checking()) return;
     this.polling = true;
-    const token = ++this.pollToken;
     cx.timer.every(FALLBACK_POLL_MS, (cx) => {
-      if (this.closed || token !== this.pollToken) return;
+      if (this.closed) return;
       if (window()?.visible === false) {
-        this.polling = false;
-        this.pollToken += 1;
         this.stopWatcher();
         return;
       }
+      if (!this.watching) this.startWatcher(cx);
       this.loadState(cx);
     });
   }
@@ -267,6 +269,7 @@ export default class Cockpit extends View {
       cx.notify();
       return;
     }
+    if (spec.blockReason) return;
     const promptPath = `${home()}/.config/herdr-cockpit/prompts/default/${spec.kind}.md`;
     this.drawer = {
       ...spec,
@@ -286,7 +289,14 @@ export default class Cockpit extends View {
 
   confirmLaunch(cx) {
     const drawer = this.drawer;
-    if (!drawer || drawer.blockReason) return;
+    if (!drawer) return;
+    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const liveBlockReason = drawerLaunchBlockReason(vm, drawer);
+    if (liveBlockReason) {
+      this.drawer = { ...drawer, blockReason: liveBlockReason };
+      cx.notify();
+      return;
+    }
     const args =
       drawer.kind === "fix"
         ? ["fix", "--id", drawer.workId, "--if-sha", drawer.ifSha, "--template", drawer.template]
@@ -319,6 +329,10 @@ export default class Cockpit extends View {
   }
 
   openReplyComposer(fp, cx, restoreDraft = false, prefill = "") {
+    if (this.replyingFp === fp) return;
+    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const item = vm?.interventions.find((entry) => entry.fingerprint === fp);
+    if (!item || !item.canInlineReply || item.delivery === "sending") return;
     this.productConfirm = null;
     this.replyingFp = fp;
     const initial = restoreDraft ? (this.lastDraftByFp[fp] ?? prefill) : prefill;
@@ -335,15 +349,29 @@ export default class Cockpit extends View {
 
   openProductConfirm(item, action, optionKey, cx) {
     if (!item?.canDecideProduct) return;
+    if (this.productConfirm?.fp === item.fingerprint) return;
     this.replyingFp = null;
-    const initial =
-      action === "decide" && item.proposal?.suggested_answer
-        ? item.proposal.suggested_answer
-        : optionKey
-          ? `Option ${optionKey} retenue.`
-          : "";
+    const initial = defaultProductConfirmNote(item, action, optionKey);
     this.productConfirm = { fp: item.fingerprint, action, optionKey };
     this.replyInput.set_value(initial);
+    this.replyInput.focus();
+    cx.notify();
+  }
+
+  selectProductOption(item, optionKey, cx) {
+    if (!item?.canDecideProduct) return;
+    const current = this.productConfirm;
+    if (!current || current.fp !== item.fingerprint) {
+      this.openProductConfirm(item, "decide", optionKey, cx);
+      return;
+    }
+    if (current.action !== "decide" || current.optionKey === optionKey) return;
+    const prevDefault = defaultProductConfirmNote(item, current.action, current.optionKey);
+    const currentNote = this.replyInput.value();
+    this.productConfirm = { ...current, optionKey };
+    if (currentNote.trim().length === 0 || currentNote === prevDefault) {
+      this.replyInput.set_value(defaultProductConfirmNote(item, "decide", optionKey));
+    }
     this.replyInput.focus();
     cx.notify();
   }
@@ -388,20 +416,23 @@ export default class Cockpit extends View {
     }
     if (!this.replyingFp) return;
     const item = vm?.interventions.find((entry) => entry.fingerprint === this.replyingFp);
-    if (!item || !item.canInlineReply) return;
+    if (!item || !item.canInlineReply || item.delivery === "sending") return;
     this.submitReply(item, item.delivery === "uncertain", cx);
   }
 
   submitReply(item, confirmRetry, cx) {
     const answer = this.replyInput.value().trim();
-    if (!answer || !item.terminal_id || this.busyAction) return;
-    const fp = item.fingerprint;
+    if (!answer || !item?.fingerprint || this.busyAction) return;
+    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const liveItem = vm?.interventions.find((entry) => entry.fingerprint === item.fingerprint);
+    if (!liveItem || !liveItem.canInlineReply || liveItem.delivery === "sending" || !liveItem.terminal_id) return;
+    const fp = liveItem.fingerprint;
     this.lastDraftByFp[fp] = answer;
     this.busyAction = `reply:${fp}`;
     this.localDeliveries[fp] = { state: "sending", updatedAt: Date.now() };
     this.actionNotice = null;
     cx.notify();
-    const args = ["reply", "--id", item.fingerprint, "--terminal", item.terminal_id, "--fingerprint", fp, "--answer", answer];
+    const args = ["reply", "--id", liveItem.fingerprint, "--terminal", liveItem.terminal_id, "--fingerprint", fp, "--answer", answer];
     if (confirmRetry) args.push("--confirm-retry");
     cx.spawn(async (cx) => {
       try {
@@ -431,8 +462,12 @@ export default class Cockpit extends View {
     });
   }
 
+  isHcDown() {
+    return (this.parsed.state?.sources?.hc?.ok ?? false) === false;
+  }
+
   interruptTerminal(item, cx) {
-    if (!item.terminal_id) return;
+    if (!item.terminal_id || this.isHcDown()) return;
     this.runMutation(
       `interrupt:${item.fingerprint}`,
       "cockpit-tick",
@@ -444,7 +479,7 @@ export default class Cockpit extends View {
   }
 
   closeRun(terminalId, fingerprint, cx) {
-    if (!terminalId) return;
+    if (!terminalId || this.isHcDown()) return;
     this.runMutation(
       `close:${fingerprint}`,
       "cockpit-tick",
@@ -456,12 +491,12 @@ export default class Cockpit extends View {
   }
 
   focusTerminal(terminalId) {
-    if (!terminalId) return;
+    if (!terminalId || this.isHcDown()) return;
     run("pane.focus", { terminal: terminalId });
   }
 
   peekTerminal(terminalId) {
-    if (!terminalId) return;
+    if (!terminalId || this.isHcDown()) return;
     run("terminal.peek", { terminal: terminalId });
   }
 
@@ -470,7 +505,7 @@ export default class Cockpit extends View {
     const target = pickNextFocusTarget(vm);
     if (!target) return;
     this.activeTab = target.tab;
-    if (target.kind === "terminal") this.focusTerminal(target.terminal);
+    if (target.kind === "terminal" && !vm.hcDown) this.focusTerminal(target.terminal);
     else this.handle.focus();
     cx.notify();
   }
@@ -666,6 +701,7 @@ export default class Cockpit extends View {
       openReply: (fp, nextCx, restoreDraft = false, prefill = "") => this.openReplyComposer(fp, nextCx, restoreDraft, prefill),
       cancelReply: (nextCx) => this.closeReplyComposer(nextCx),
       openProductConfirm: (item, action, optionKey, nextCx) => this.openProductConfirm(item, action, optionKey, nextCx),
+      selectProductOption: (item, optionKey, nextCx) => this.selectProductOption(item, optionKey, nextCx),
       cancelProductConfirm: (nextCx) => this.cancelProductConfirm(nextCx),
       submitProductDecision: (item, nextCx) => this.submitProductDecision(item, nextCx),
       toggleArbitrateDrawer: (nextCx) => {
@@ -693,27 +729,30 @@ export default class Cockpit extends View {
       },
       editPrompt: (path) => this.editPrompt(path),
       confirmLaunch: (nextCx) => this.confirmLaunch(nextCx),
-      openTicketLaunch: (ticket, blockReason, nextCx) =>
+      openTicketLaunch: (ticket, nextCx) => {
+        const blockReason = ticketLaunchBlockReason(vm, ticket);
         this.openLaunchDrawer(
           { actionKey: `launch:${ticket.work_id}`, kind: "ticket", workId: ticket.work_id, repo: ticket.repo, title: ticket.title, ifUpdatedAt: ticket.updated_at, blockReason, target: ticket },
           nextCx,
-        ),
-      openReviewLaunch: (review, blockReason, nextCx) =>
+        );
+      },
+      openReviewLaunch: (review, nextCx) => {
+        const blockReason = reviewLaunchBlockReason(vm, review);
         this.openLaunchDrawer(
           { actionKey: `launch:${review.work_id}`, kind: "review", workId: review.work_id, repo: review.repo, title: review.title, ifSha: review.head_sha, blockReason, target: review },
           nextCx,
-        ),
-      openFixLaunch: (ticket, blockReason, nextCx) => {
-        const forge = ticket.pr.url.includes("bitbucket.org") ? "bitbucket" : "github";
-        const prWorkId =
-          forge === "bitbucket"
-            ? `bitbucket:${ticket.repo}/pull-requests/${ticket.pr.number}`
-            : `github:${ticket.repo}/pull/${ticket.pr.number}`;
+        );
+      },
+      openFixLaunch: (ticket, nextCx) => {
+        const prWorkId = prWorkIdForTicket(ticket);
+        if (!prWorkId) return;
+        const blockReason = fixLaunchBlockReason(vm, ticket);
         this.openLaunchDrawer(
           {
             actionKey: `fix:${ticket.work_id}`,
             kind: "fix",
             workId: prWorkId,
+            sourceWorkId: ticket.work_id,
             repo: ticket.repo,
             title: `${ticket.title} (PR #${ticket.pr.number})`,
             ifSha: ticket.pr.head_sha,
@@ -723,12 +762,12 @@ export default class Cockpit extends View {
           nextCx,
         );
       },
-      openQueueLaunch: (entry, blockReason, nextCx) => {
-        const ticket = (vm?.state?.tickets ?? []).find((item) => item.work_id === entry.work_id);
-        const review = (vm?.state?.reviews ?? []).find((item) => item.work_id === entry.work_id);
-        if (entry.kind === "ticket" && ticket) handlers.openTicketLaunch(ticket, blockReason, nextCx);
-        else if (entry.kind === "review" && review) handlers.openReviewLaunch(review, blockReason, nextCx);
-        else if (entry.kind === "fix" && ticket?.pr) handlers.openFixLaunch(ticket, blockReason, nextCx);
+      openQueueLaunch: (entry, nextCx) => {
+        const resolved = resolveQueueLaunch(vm, entry);
+        if (resolved.blockReason || !resolved.target) return;
+        if (resolved.kind === "ticket") handlers.openTicketLaunch(resolved.target, nextCx);
+        else if (resolved.kind === "review") handlers.openReviewLaunch(resolved.target, nextCx);
+        else if (resolved.kind === "fix") handlers.openFixLaunch(resolved.target, nextCx);
       },
     };
 
@@ -737,11 +776,15 @@ export default class Cockpit extends View {
         ? this.arbitrateRepo
         : (vm?.arbitratableRepos?.[0] ?? null);
 
+    const activeDrawer = this.drawer
+      ? { ...this.drawer, blockReason: drawerLaunchBlockReason(vm, this.drawer) }
+      : null;
+
     const ui = {
       nowMs,
       compact,
       hoveredRow: this.hoveredRow,
-      drawer: this.drawer,
+      drawer: activeDrawer,
       originFilter: this.originFilter,
       foldedSections: this.foldedSections,
       actionableOnly: this.activeTab === "tickets" ? this.ticketsActionableOnly : this.prsActionableOnly,
@@ -795,7 +838,7 @@ export default class Cockpit extends View {
                       nextCx.notify();
                     }),
                   )
-                  .when(Boolean(this.drawer), (panel) => panel.child(renderLaunchDrawer(t, this.drawer, ui, handlers)))
+                  .when(Boolean(activeDrawer), (panel) => panel.child(renderLaunchDrawer(t, activeDrawer, ui, handlers)))
                   .child(body);
               }),
           ),

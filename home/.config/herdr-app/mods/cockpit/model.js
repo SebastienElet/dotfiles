@@ -61,6 +61,14 @@ export function shortKeyFromWorkId(workId) {
   return colon >= 0 ? value.slice(colon + 1) : value;
 }
 
+export function prWorkIdForTicket(ticket) {
+  if (!ticket?.pr?.number || !ticket.repo) return null;
+  const prUrl = String(ticket.pr.url ?? "");
+  return prUrl.includes("bitbucket.org")
+    ? `bitbucket:${ticket.repo}/pull-requests/${ticket.pr.number}`
+    : `github:${ticket.repo}/pull/${ticket.pr.number}`;
+}
+
 export function buildWorkIndex(state) {
   const index = new Map();
   const add = (workId, key, title) => {
@@ -77,11 +85,8 @@ export function buildWorkIndex(state) {
     if (entry) add(entry.work_id, null, entry.title);
   }
   for (const ticket of state?.tickets ?? []) {
-    if (!ticket?.pr?.number || !ticket.repo) continue;
-    const prUrl = String(ticket.pr.url ?? "");
-    const prWorkId = prUrl.includes("bitbucket.org")
-      ? `bitbucket:${ticket.repo}/pull-requests/${ticket.pr.number}`
-      : `github:${ticket.repo}/pull/${ticket.pr.number}`;
+    const prWorkId = prWorkIdForTicket(ticket);
+    if (!prWorkId) continue;
     add(prWorkId, `PR #${ticket.pr.number}`, ticket.title);
   }
   return index;
@@ -211,19 +216,46 @@ export function isReviewActionable(review) {
   return !review.verdict || review.verdict.sha !== review.head_sha;
 }
 
+export function normalizeTerminalStatus(status) {
+  if (typeof status === "string") return status;
+  if (status && typeof status === "object" && typeof status.state === "string") {
+    return status.state;
+  }
+  return null;
+}
+
 export function isRunActive(run, liveIds, hcOk) {
   if (!run) return false;
   if (run.state !== "active" && run.state !== "launching" && run.state !== "reserved") return false;
   return !isLostRun(run, liveIds, hcOk);
 }
 
-export function launchBlockReason(vm, { repo, sourceKind, blockedBy = [], activeRun = null }) {
+export function findActiveRun(vm, workIds, runId = null) {
+  if (!vm) return null;
+  const fromId = runId ? vm.runs.get(runId) : null;
+  if (isRunActive(fromId, vm.liveIds, !vm.hcDown)) return fromId;
+  const ids = Array.isArray(workIds) ? workIds.filter(Boolean) : [workIds].filter(Boolean);
+  if (ids.length === 0) return null;
+  return (
+    (vm.state.runs ?? []).find(
+      (r) => ids.includes(r.work_id) && isRunActive(r, vm.liveIds, !vm.hcDown),
+    ) ?? null
+  );
+}
+
+export function launchBlockReason(vm, spec) {
   if (!vm) return "État indisponible";
+  if (!spec || typeof spec !== "object") return "Cible indisponible";
+  const { repo, sourceKind, blockedBy, activeRun } = spec;
+  if (!repo || !sourceKind) return "Cible incomplète";
+  if (!Array.isArray(blockedBy) || activeRun === undefined) {
+    return "Prérequis de lancement non vérifiés";
+  }
   if (vm.stale) return "État obsolète (> 15 min)";
   if (vm.hcDown) return "Herdr Core indisponible";
   if (isSourceDown(vm.state, repo, sourceKind)) return "Source en erreur";
   if (blockedBy.length > 0) return `Dépendance ouverte (${blockedBy.length})`;
-  if (activeRun && (activeRun.state === "active" || activeRun.state === "launching" || activeRun.state === "reserved")) {
+  if (isRunActive(activeRun, vm.liveIds, !vm.hcDown)) {
     return "Déjà en cours";
   }
   const cap = vm.state.capacity;
@@ -235,6 +267,92 @@ export function launchBlockReason(vm, { repo, sourceKind, blockedBy = [], active
     return `Cap ${shortRepo(repo)} atteint (${repoCap.active}/${repoCap.max_active})`;
   }
   return null;
+}
+
+export function ticketLaunchBlockReason(vm, ticket) {
+  if (!ticket) return "Ticket introuvable";
+  return launchBlockReason(vm, {
+    repo: ticket.repo,
+    sourceKind: "tracker",
+    blockedBy: ticket.blocked_by,
+    activeRun: findActiveRun(vm, [ticket.work_id], ticket.run_id),
+  });
+}
+
+export function fixLaunchBlockReason(vm, ticket) {
+  if (!ticket?.pr) return "PR à corriger introuvable";
+  const prWorkId = prWorkIdForTicket(ticket);
+  return launchBlockReason(vm, {
+    repo: ticket.repo,
+    sourceKind: "forge",
+    blockedBy: [],
+    activeRun: findActiveRun(vm, [prWorkId, ticket.work_id], ticket.run_id),
+  });
+}
+
+export function reviewLaunchBlockReason(vm, review) {
+  if (!review) return "PR introuvable";
+  return launchBlockReason(vm, {
+    repo: review.repo,
+    sourceKind: "forge",
+    blockedBy: [],
+    activeRun: findActiveRun(vm, [review.work_id], review.run_id),
+  });
+}
+
+export function resolveQueueLaunch(vm, entry) {
+  if (!vm || !entry) return { kind: null, target: null, blockReason: "Cible introuvable" };
+  if (entry.kind === "ticket") {
+    const ticket = (vm.state.tickets ?? []).find((item) => item.work_id === entry.work_id) ?? null;
+    if (!ticket) return { kind: "ticket", target: null, blockReason: "Ticket introuvable" };
+    return { kind: "ticket", target: ticket, blockReason: ticketLaunchBlockReason(vm, ticket) };
+  }
+  if (entry.kind === "review") {
+    const review = (vm.state.reviews ?? []).find((item) => item.work_id === entry.work_id) ?? null;
+    if (!review) return { kind: "review", target: null, blockReason: "PR introuvable" };
+    return { kind: "review", target: review, blockReason: reviewLaunchBlockReason(vm, review) };
+  }
+  if (entry.kind === "fix") {
+    const ticket =
+      (vm.state.tickets ?? []).find(
+        (item) => item.work_id === entry.work_id || (item.pr && prWorkIdForTicket(item) === entry.work_id),
+      ) ?? null;
+    if (!ticket?.pr) return { kind: "fix", target: null, blockReason: "PR à corriger introuvable" };
+    return { kind: "fix", target: ticket, blockReason: fixLaunchBlockReason(vm, ticket) };
+  }
+  return { kind: null, target: null, blockReason: "Type de cible inconnu" };
+}
+
+export function drawerLaunchBlockReason(vm, drawer) {
+  if (!drawer) return null;
+  if (!vm) return "État indisponible";
+  if (drawer.kind === "ticket") {
+    const ticket = (vm.state.tickets ?? []).find((item) => item.work_id === drawer.workId) ?? null;
+    return ticketLaunchBlockReason(vm, ticket);
+  }
+  if (drawer.kind === "review") {
+    const review = (vm.state.reviews ?? []).find((item) => item.work_id === drawer.workId) ?? null;
+    return reviewLaunchBlockReason(vm, review);
+  }
+  if (drawer.kind === "fix") {
+    const ticket =
+      (vm.state.tickets ?? []).find(
+        (item) => item.pr && (prWorkIdForTicket(item) === drawer.workId || item.work_id === drawer.sourceWorkId),
+      ) ?? null;
+    return fixLaunchBlockReason(vm, ticket);
+  }
+  return "Type de cible inconnu";
+}
+
+export function defaultProductConfirmNote(item, action, optionKey) {
+  if (action !== "decide") return "";
+  const proposal = item?.proposal;
+  const suggested = typeof proposal?.suggested_answer === "string" ? proposal.suggested_answer : "";
+  const proposalMatchesOption =
+    suggested.trim().length > 0 &&
+    (proposal.option_key ? optionKey === proposal.option_key : !optionKey);
+  if (proposalMatchesOption) return suggested;
+  return optionKey ? `Option ${optionKey} retenue.` : "";
 }
 
 export function buildPromptPreview(templateText, kind, target) {
@@ -320,7 +438,7 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
   const pinnedIds = new Set((state.queue ?? []).filter((entry) => entry.pinned).map((entry) => entry.work_id));
   const interventions = (state.interventions ?? []).map((item) => {
     const term = item.terminal_id ? liveMap.get(item.terminal_id) : null;
-    const termStatus = term?.status ?? null;
+    const termStatus = normalizeTerminalStatus(term?.status);
     const localDel = localDeliveries[item.fingerprint];
     const delivery = mergeDeliveryState(item.delivery, localDel);
     const blockedTerminal =
@@ -338,7 +456,8 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
           !hcDown &&
           liveIds.has(item.terminal_id) &&
           !blockedTerminal &&
-          delivery !== "applied",
+          delivery !== "applied" &&
+          delivery !== "sent",
       ),
       canDecideProduct: Boolean(
         item.origin === "product" &&
@@ -349,16 +468,21 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
       ),
     };
   });
-  const openInterventionTerminals = new Set(
+  const openActionableInterventionTerminals = new Set(
     interventions
-      .filter((item) => item.terminal_id && item.delivery !== "applied")
+      .filter(
+        (item) =>
+          item.terminal_id &&
+          item.delivery !== "applied" &&
+          Boolean(CATEGORY_META[item.category]?.actionable),
+      )
       .map((item) => item.terminal_id),
   );
   const lostRuns = (state.runs ?? [])
     .filter(
       (r) =>
         isLostRun(r, liveIds, !hcDown) &&
-        !(r.terminal_id && openInterventionTerminals.has(r.terminal_id)),
+        !(r.terminal_id && openActionableInterventionTerminals.has(r.terminal_id)),
     )
     .map((r) => {
       const work = workIndex.get(r.work_id);
@@ -445,17 +569,19 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
 
 export function pickNextFocusTarget(vm) {
   if (!vm) return null;
-  for (const category of CATEGORY_ORDER) {
-    if (!CATEGORY_META[category].actionable) continue;
-    const match = vm.interventions.find(
-      (item) => item.category === category && item.delivery !== "applied" && item.terminal_id && vm.liveIds.has(item.terminal_id),
+  if (!vm.hcDown) {
+    for (const category of CATEGORY_ORDER) {
+      if (!CATEGORY_META[category].actionable) continue;
+      const match = vm.interventions.find(
+        (item) => item.category === category && item.delivery !== "applied" && item.terminal_id && vm.liveIds.has(item.terminal_id),
+      );
+      if (match) return { kind: "terminal", terminal: match.terminal_id, tab: "arbitrer" };
+    }
+    const activeRun = (vm.state.runs ?? []).find(
+      (r) => r.terminal_id && vm.liveIds.has(r.terminal_id) && (r.state === "active" || r.state === "launching"),
     );
-    if (match) return { kind: "terminal", terminal: match.terminal_id, tab: "arbitrer" };
+    if (activeRun) return { kind: "terminal", terminal: activeRun.terminal_id, tab: "file" };
   }
-  const activeRun = (vm.state.runs ?? []).find(
-    (r) => r.terminal_id && vm.liveIds.has(r.terminal_id) && (r.state === "active" || r.state === "launching"),
-  );
-  if (activeRun) return { kind: "terminal", terminal: activeRun.terminal_id, tab: "file" };
   if (vm.counts.arbitrer > 0) return { kind: "tab", tab: "arbitrer" };
   if (vm.counts.prs > 0) return { kind: "tab", tab: "prs" };
   if (vm.counts.tickets > 0) return { kind: "tab", tab: "tickets" };
