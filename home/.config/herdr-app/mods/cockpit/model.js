@@ -81,6 +81,9 @@ export function buildWorkIndex(state) {
   for (const review of state?.reviews ?? []) {
     if (review) add(review.work_id, review.number != null ? `PR #${review.number}` : null, review.title);
   }
+  for (const pr of state?.my_pull_requests ?? []) {
+    if (pr) add(pr.work_id, pr.number != null ? `PR #${pr.number}` : null, pr.title);
+  }
   for (const entry of state?.queue ?? []) {
     if (entry) add(entry.work_id, null, entry.title);
   }
@@ -216,6 +219,52 @@ export function isReviewActionable(review) {
   return !review.verdict || review.verdict.sha !== review.head_sha;
 }
 
+export function prFixReasons(pr) {
+  if (!pr || typeof pr !== "object") return [];
+  const reasons = [];
+  if (pr.mergeable === "conflicting") reasons.push("Conflit");
+  const unresolved =
+    typeof pr.unresolved_threads === "number" && Number.isFinite(pr.unresolved_threads)
+      ? Math.max(0, Math.floor(pr.unresolved_threads))
+      : 0;
+  if (unresolved > 0) reasons.push(`${unresolved} comm.`);
+  if (pr.ci === "fail") reasons.push("CI ✕");
+  const decision = pr.review_decision ?? pr.review;
+  if (decision === "changes-needed") reasons.push("Corrections demandées");
+  return reasons;
+}
+
+export function isPrFixable(pr) {
+  return prFixReasons(pr).length > 0;
+}
+
+export function formatFixSummaryForPrompt(pr) {
+  const reasons = prFixReasons(pr);
+  if (reasons.length > 0) return reasons.join(" · ");
+  return pr?.ci ?? "voir la forge";
+}
+
+export function findLinkedTicketForPr(state, prWorkId) {
+  if (!prWorkId) return null;
+  return (state?.tickets ?? []).find((item) => prWorkIdForTicket(item) === prWorkId) ?? null;
+}
+
+export function findLinkedMyPrForTicket(state, ticket) {
+  const prWorkId = prWorkIdForTicket(ticket);
+  if (!prWorkId) return null;
+  return (state?.my_pull_requests ?? []).find((item) => item.work_id === prWorkId) ?? null;
+}
+
+export function effectiveTicketPr(state, ticket) {
+  if (!ticket?.pr) return null;
+  const linked = findLinkedMyPrForTicket(state, ticket);
+  return {
+    ...ticket.pr,
+    mergeable: ticket.pr.mergeable ?? linked?.mergeable,
+    unresolved_threads: ticket.pr.unresolved_threads ?? linked?.unresolved_threads,
+  };
+}
+
 export function normalizeTerminalStatus(status) {
   if (typeof status === "string") return status;
   if (status && typeof status === "object" && typeof status.state === "string") {
@@ -230,17 +279,21 @@ export function isRunActive(run, liveIds, hcOk) {
   return !isLostRun(run, liveIds, hcOk);
 }
 
-export function findActiveRun(vm, workIds, runId = null) {
-  if (!vm) return null;
-  const fromId = runId ? vm.runs.get(runId) : null;
-  if (isRunActive(fromId, vm.liveIds, !vm.hcDown)) return fromId;
+function findActiveRunIn(state, runs, liveIds, hcOk, workIds, runId = null) {
+  const fromId = runId ? runs.get(runId) : null;
+  if (isRunActive(fromId, liveIds, hcOk)) return fromId;
   const ids = Array.isArray(workIds) ? workIds.filter(Boolean) : [workIds].filter(Boolean);
   if (ids.length === 0) return null;
   return (
-    (vm.state.runs ?? []).find(
-      (r) => ids.includes(r.work_id) && isRunActive(r, vm.liveIds, !vm.hcDown),
+    (state?.runs ?? []).find(
+      (r) => ids.includes(r.work_id) && isRunActive(r, liveIds, hcOk),
     ) ?? null
   );
+}
+
+export function findActiveRun(vm, workIds, runId = null) {
+  if (!vm) return null;
+  return findActiveRunIn(vm.state, vm.runs, vm.liveIds, !vm.hcDown, workIds, runId);
 }
 
 export function launchBlockReason(vm, spec) {
@@ -282,11 +335,25 @@ export function ticketLaunchBlockReason(vm, ticket) {
 export function fixLaunchBlockReason(vm, ticket) {
   if (!ticket?.pr) return "PR à corriger introuvable";
   const prWorkId = prWorkIdForTicket(ticket);
+  if (!prWorkId || !ticket.pr.head_sha) return "PR incomplète";
+  const linkedMyPr = findLinkedMyPrForTicket(vm?.state, ticket);
   return launchBlockReason(vm, {
     repo: ticket.repo,
     sourceKind: "forge",
     blockedBy: [],
-    activeRun: findActiveRun(vm, [prWorkId, ticket.work_id], ticket.run_id),
+    activeRun: findActiveRun(vm, [prWorkId, ticket.work_id], linkedMyPr?.run_id ?? ticket.run_id),
+  });
+}
+
+export function myPrFixLaunchBlockReason(vm, pr) {
+  if (!pr) return "PR à corriger introuvable";
+  if (!pr.work_id || !pr.head_sha) return "PR incomplète";
+  const linkedTicket = findLinkedTicketForPr(vm?.state, pr.work_id);
+  return launchBlockReason(vm, {
+    repo: pr.repo,
+    sourceKind: "forge",
+    blockedBy: [],
+    activeRun: findActiveRun(vm, [pr.work_id, linkedTicket?.work_id], pr.run_id ?? linkedTicket?.run_id ?? null),
   });
 }
 
@@ -313,12 +380,14 @@ export function resolveQueueLaunch(vm, entry) {
     return { kind: "review", target: review, blockReason: reviewLaunchBlockReason(vm, review) };
   }
   if (entry.kind === "fix") {
+    const myPr = (vm.state.my_pull_requests ?? []).find((item) => item.work_id === entry.work_id) ?? null;
+    if (myPr) return { kind: "fix", targetKind: "pr", target: myPr, blockReason: myPrFixLaunchBlockReason(vm, myPr) };
     const ticket =
       (vm.state.tickets ?? []).find(
         (item) => item.work_id === entry.work_id || (item.pr && prWorkIdForTicket(item) === entry.work_id),
       ) ?? null;
     if (!ticket?.pr) return { kind: "fix", target: null, blockReason: "PR à corriger introuvable" };
-    return { kind: "fix", target: ticket, blockReason: fixLaunchBlockReason(vm, ticket) };
+    return { kind: "fix", targetKind: "ticket", target: ticket, blockReason: fixLaunchBlockReason(vm, ticket) };
   }
   return { kind: null, target: null, blockReason: "Type de cible inconnu" };
 }
@@ -335,6 +404,8 @@ export function drawerLaunchBlockReason(vm, drawer) {
     return reviewLaunchBlockReason(vm, review);
   }
   if (drawer.kind === "fix") {
+    const myPr = (vm.state.my_pull_requests ?? []).find((item) => item.work_id === drawer.workId) ?? null;
+    if (myPr) return myPrFixLaunchBlockReason(vm, myPr);
     const ticket =
       (vm.state.tickets ?? []).find(
         (item) => item.pr && (prWorkIdForTicket(item) === drawer.workId || item.work_id === drawer.sourceWorkId),
@@ -506,8 +577,20 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
     (review) =>
       isReviewActionable(review) &&
       !isSourceDown(state, review.repo, "forge") &&
-      !isRunActive(review.run_id ? runs.get(review.run_id) : null, liveIds, !hcDown),
+      !findActiveRunIn(state, runs, liveIds, !hcDown, [review.work_id], review.run_id),
   ).length;
+  const actionableFixes = (state.my_pull_requests ?? []).filter((pr) => {
+    if (!isPrFixable(pr) || isSourceDown(state, pr.repo, "forge")) return false;
+    const linkedTicket = findLinkedTicketForPr(state, pr.work_id);
+    return !findActiveRunIn(
+      state,
+      runs,
+      liveIds,
+      !hcDown,
+      [pr.work_id, linkedTicket?.work_id],
+      pr.run_id ?? linkedTicket?.run_id ?? null,
+    );
+  }).length;
   const actionableQueue = (state.queue ?? []).filter((entry) => entry.launchable).length;
 
   const failedSources = [];
@@ -516,7 +599,9 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
     failedSources.push({ id: "inbox", kind: "inbox", iconKey: "inbox", label: "inbox.md", ...inboxSource });
   }
   for (const [repo, entry] of Object.entries(state.sources?.repos ?? {})) {
-    const repoForge = (state.reviews ?? []).find((r) => r.repo === repo)?.forge;
+    const repoForge =
+      (state.reviews ?? []).find((r) => r.repo === repo)?.forge ??
+      (state.my_pull_requests ?? []).find((pr) => pr.repo === repo)?.forge;
     const repoTracker = (state.tickets ?? []).find((tk) => tk.repo === repo)?.tracker;
     if (entry?.forge?.ok === false) {
       const iconKey = repoForge ?? (String(entry.forge.error ?? "").includes("bkt") ? "bitbucket" : "github");
@@ -562,7 +647,7 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
       arbitrer: actionableInterventions + lostRuns.length,
       file: actionableQueue,
       tickets: actionableTickets,
-      prs: actionableReviews,
+      prs: actionableFixes + actionableReviews,
     },
   };
 }

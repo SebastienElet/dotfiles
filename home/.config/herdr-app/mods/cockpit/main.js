@@ -23,8 +23,11 @@ import {
   buildViewModel,
   defaultProductConfirmNote,
   drawerLaunchBlockReason,
+  effectiveTicketPr,
   fixLaunchBlockReason,
+  formatFixSummaryForPrompt,
   mergeDeliveryState,
+  myPrFixLaunchBlockReason,
   oneLine,
   parseState,
   pickNextFocusTarget,
@@ -746,6 +749,7 @@ export default class Cockpit extends View {
       openFixLaunch: (ticket, nextCx) => {
         const prWorkId = prWorkIdForTicket(ticket);
         if (!prWorkId) return;
+        const effectivePr = effectiveTicketPr(vm?.state, ticket);
         const blockReason = fixLaunchBlockReason(vm, ticket);
         this.openLaunchDrawer(
           {
@@ -757,7 +761,40 @@ export default class Cockpit extends View {
             title: `${ticket.title} (PR #${ticket.pr.number})`,
             ifSha: ticket.pr.head_sha,
             blockReason,
-            target: { repo: ticket.repo, number: ticket.pr.number, head_sha: ticket.pr.head_sha, failing_checks: ticket.pr.ci },
+            target: {
+              repo: ticket.repo,
+              number: ticket.pr.number,
+              title: ticket.title,
+              url: ticket.pr.url,
+              branch: ticket.pr.head_ref ?? "auto",
+              head_sha: ticket.pr.head_sha,
+              failing_checks: formatFixSummaryForPrompt(effectivePr),
+            },
+          },
+          nextCx,
+        );
+      },
+      openPrFixLaunch: (pr, nextCx) => {
+        if (!pr?.work_id) return;
+        const blockReason = myPrFixLaunchBlockReason(vm, pr);
+        this.openLaunchDrawer(
+          {
+            actionKey: `fix:${pr.work_id}`,
+            kind: "fix",
+            workId: pr.work_id,
+            repo: pr.repo,
+            title: `${pr.title} (PR #${pr.number})`,
+            ifSha: pr.head_sha,
+            blockReason,
+            target: {
+              repo: pr.repo,
+              number: pr.number,
+              title: pr.title,
+              url: pr.url,
+              branch: pr.head_ref ?? "auto",
+              head_sha: pr.head_sha,
+              failing_checks: formatFixSummaryForPrompt(pr),
+            },
           },
           nextCx,
         );
@@ -767,7 +804,10 @@ export default class Cockpit extends View {
         if (resolved.blockReason || !resolved.target) return;
         if (resolved.kind === "ticket") handlers.openTicketLaunch(resolved.target, nextCx);
         else if (resolved.kind === "review") handlers.openReviewLaunch(resolved.target, nextCx);
-        else if (resolved.kind === "fix") handlers.openFixLaunch(resolved.target, nextCx);
+        else if (resolved.kind === "fix") {
+          if (resolved.targetKind === "pr") handlers.openPrFixLaunch(resolved.target, nextCx);
+          else handlers.openFixLaunch(resolved.target, nextCx);
+        }
       },
     };
 

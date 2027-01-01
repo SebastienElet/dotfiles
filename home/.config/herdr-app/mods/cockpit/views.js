@@ -7,17 +7,23 @@ import {
   TEMPLATES,
   arbitrateBlockReason,
   cleanText,
+  effectiveTicketPr,
   extractProductContext,
+  findActiveRun,
+  findLinkedTicketForPr,
   fixLaunchBlockReason,
   formatAge,
   formatInterventionTitle,
   hasDatedSource,
   isLostRun,
+  isPrFixable,
   isRedundantRunBody,
   isReviewActionable,
   isRunActive,
   isSourceDown,
+  myPrFixLaunchBlockReason,
   oneLine,
+  prFixReasons,
   resolveQueueLaunch,
   reviewLaunchBlockReason,
   shortRepo,
@@ -987,43 +993,47 @@ export function renderTicketsTab(t, vm, ui, handlers) {
     const active = isRunActive(run, vm.liveIds, !vm.hcDown);
     const pinned = vm.pinnedIds.has(ticket.work_id);
     const blockReason = ticketLaunchBlockReason(vm, ticket);
-    const canFix = Boolean(ticket.pr && (ticket.pr.ci === "fail" || ticket.pr.review === "changes-needed"));
+    const effectivePr = effectiveTicketPr(vm.state, ticket);
+    const fixReasons = prFixReasons(effectivePr);
+    const canFix = fixReasons.length > 0;
     const fixReason = canFix ? fixLaunchBlockReason(vm, ticket) : null;
-    return { ticket, down, run, lost, active, pinned, blockReason, canFix, fixReason };
+    return { ticket, effectivePr, down, run, lost, active, pinned, blockReason, fixReasons, canFix, fixReason };
   });
 
   const ready = enriched.filter((e) => e.ticket.state === "ready" && !e.down && !e.active);
   const running = enriched.filter((e) => e.active);
   const others = enriched.filter((e) => !e.active && (e.ticket.state !== "ready" || e.down));
 
-  const drawRow = ({ ticket, down, run, lost, active, pinned, blockReason, canFix, fixReason }) => {
+  const drawRow = ({ ticket, effectivePr, down, run, lost, active, pinned, blockReason, fixReasons, canFix, fixReason }) => {
     const rowId = `tkt-${ticket.work_id}`;
     const hovered = ui.hoveredRow === rowId;
     const expanded = ui.drawer?.actionKey === `launch:${ticket.work_id}` || ui.drawer?.actionKey === `fix:${ticket.work_id}`;
     const showActions = hovered || expanded;
-    const prCi = ticket.pr ? ciDotColor(t, ticket.pr.ci) : null;
+    const prCi = effectivePr ? ciDotColor(t, effectivePr.ci) : null;
+    const extraFixReasons = fixReasons.filter((reason) => reason !== "CI ✕");
     const subError =
       down
         ? "Source en erreur"
         : ticket.state === "ready" && !active && blockReason
           ? `Lancer désactivé : ${blockReason}`
-          : canFix && fixReason
-            ? `Relancer fix désactivé : ${fixReason}`
-            : null;
+          : null;
+    const fixDisabledLine = !subError && canFix && fixReason ? `Fix désactivé : ${fixReason}` : null;
     const subParts = [
       shortRepo(ticket.repo),
       ticket.priority,
       pinned && !active ? "↑ #1" : null,
-      ticket.pr ? `PR #${ticket.pr.number} · ${prCi.label}` : null,
-      ticket.pr?.review === "changes-needed" ? "Corrections demandées" : null,
+      effectivePr ? `PR #${effectivePr.number} · ${prCi.label}` : null,
+      ...extraFixReasons,
       lost ? "Terminal disparu" : null,
       ticket.blocked_by.length > 0 ? `Bloqué (${ticket.blocked_by.length})` : null,
     ].filter(Boolean);
-    const dot =
-      down || ticket.state === "blocked" || Boolean(subError)
-        ? statusDot(t.blocked, subError ?? "Bloqué")
-        : active
-          ? statusDot(t.working, "En cours")
+    const subIsBlocked = Boolean(subError) || (canFix && !active);
+    const dot = down
+      ? statusDot(t.blocked, "Source en erreur")
+      : active
+        ? statusDot(t.working, canFix ? `En cours · ${fixReasons.join(" · ")}` : "En cours")
+        : ticket.state === "blocked" || Boolean(subError) || canFix
+          ? statusDot(t.blocked, subError ?? (fixDisabledLine ? `${fixReasons.join(" · ")} · ${fixDisabledLine}` : canFix ? fixReasons.join(" · ") : "Bloqué"))
           : lost
             ? statusDot(t.working, "Terminal disparu")
             : null;
@@ -1034,6 +1044,9 @@ export function renderTicketsTab(t, vm, ui, handlers) {
       hovered,
       expanded,
       onHover: handlers.setHoveredRow,
+      tooltip: canFix
+        ? `${ticket.repo} · PR #${effectivePr.number} · ${fixReasons.join(" · ")}${fixReason ? ` · Fix désactivé : ${fixReason}` : ""}`
+        : null,
       onClick: (cx) => {
         if (active && run?.terminal_id && !vm.hcDown) {
           handlers.focusTerminal(run.terminal_id);
@@ -1052,8 +1065,11 @@ export function renderTicketsTab(t, vm, ui, handlers) {
               .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(active ? t.muted : t.foreground).child(cleanText(ticket.title))),
           )
           .child(
-            div().text_size(11.5).text_color(subError ? t.blocked : t.dim).truncate()
+            div().text_size(11.5).text_color(subIsBlocked ? t.blocked : t.dim).truncate()
               .child(subError ?? subParts.join(" · ")),
+          )
+          .when(Boolean(fixDisabledLine), (col) =>
+            col.child(div().text_size(11).text_color(t.dim).truncate().child(fixDisabledLine)),
           ),
       )
       .child(
@@ -1142,23 +1158,151 @@ export function renderTicketsTab(t, vm, ui, handlers) {
 
 export function renderPrsTab(t, vm, ui, handlers) {
   const { reviews, capacity } = vm.state;
+  const myPullRequests = vm.state.my_pull_requests ?? [];
 
-  const enriched = reviews.map((review) => {
+  const enrichedMyPrs = myPullRequests.map((pr) => {
+    const down = isSourceDown(vm.state, pr.repo, "forge");
+    const linkedTicket = findLinkedTicketForPr(vm.state, pr.work_id);
+    const activeRun = findActiveRun(
+      vm,
+      [pr.work_id, linkedTicket?.work_id],
+      pr.run_id ?? linkedTicket?.run_id ?? null,
+    );
+    const directRun =
+      (pr.run_id ? vm.runs.get(pr.run_id) : null) ??
+      (linkedTicket?.run_id ? vm.runs.get(linkedTicket.run_id) : null);
+    const run = activeRun ?? directRun;
+    const lost = isLostRun(run, vm.liveIds, !vm.hcDown);
+    const active = Boolean(activeRun);
+    const reasons = prFixReasons(pr);
+    const fixable = isPrFixable(pr);
+    const blockReason = fixable ? myPrFixLaunchBlockReason(vm, pr) : null;
+    return { pr, down, run, lost, active, reasons, fixable, blockReason };
+  });
+
+  const enrichedReviews = reviews.map((review) => {
     const down = isSourceDown(vm.state, review.repo, "forge");
     const repoCap = capacity?.repos?.[review.repo];
-    const run = review.run_id ? vm.runs.get(review.run_id) : null;
+    const activeRun = findActiveRun(vm, [review.work_id], review.run_id);
+    const directRun = review.run_id ? vm.runs.get(review.run_id) : null;
+    const run = activeRun ?? directRun;
     const lost = isLostRun(run, vm.liveIds, !vm.hcDown);
-    const active = isRunActive(run, vm.liveIds, !vm.hcDown);
+    const active = Boolean(activeRun);
     const blockReason = reviewLaunchBlockReason(vm, review);
     const actionable = isReviewActionable(review);
     return { review, down, repoCap, run, lost, active, blockReason, actionable };
   });
 
-  const todo = enriched.filter((e) => e.actionable && !e.down && !e.active);
-  const running = enriched.filter((e) => e.active);
-  const others = enriched.filter((e) => !e.active && (!e.actionable || e.down));
+  const toFix = enrichedMyPrs.filter((e) => e.fixable);
+  const runningMyPrs = enrichedMyPrs.filter((e) => !e.fixable && e.active);
+  const otherMyPrs = enrichedMyPrs.filter((e) => !e.fixable && !e.active);
 
-  const drawRow = ({ review, down, repoCap, run, lost, active, blockReason, actionable }) => {
+  const todo = enrichedReviews.filter((e) => e.actionable && !e.down && !e.active);
+  const runningReviews = enrichedReviews.filter((e) => e.active);
+  const otherReviews = enrichedReviews.filter((e) => !e.active && (!e.actionable || e.down));
+
+  const drawMyPrRow = ({ pr, down, run, lost, active, reasons, fixable, blockReason }) => {
+    const rowId = `fix-pr-${pr.work_id}`;
+    const hovered = ui.hoveredRow === rowId;
+    const expanded = ui.drawer?.actionKey === `fix:${pr.work_id}`;
+    const showActions = hovered || expanded;
+    const ci = ciDotColor(t, pr.ci);
+    const reasonSummary = reasons.join(" · ");
+    const reviewDecision = pr.review_decision ?? pr.review;
+    const subText = fixable
+      ? [
+          shortRepo(pr.repo),
+          reasonSummary,
+          pr.is_draft ? "Brouillon" : null,
+          lost ? "Terminal disparu" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : [
+          shortRepo(pr.repo),
+          shortSha(pr.head_sha),
+          pr.is_draft ? "Brouillon" : null,
+          ci.label,
+          reviewDecision === "approved" ? "Approuvée" : null,
+          lost ? "Terminal disparu" : null,
+          down ? "Source en erreur" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+    const fixDisabledLine = fixable && blockReason ? `Fix désactivé : ${blockReason}` : null;
+    const dot = active
+      ? statusDot(t.working, fixable ? `En cours · ${reasonSummary}` : "En cours")
+      : fixable
+        ? statusDot(t.blocked, blockReason ? `${reasonSummary} · ${blockReason}` : reasonSummary)
+        : down
+          ? statusDot(t.blocked, "Source en erreur")
+          : statusDot(ci.color, ci.label);
+    const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
+    const tooltip = fixable
+      ? `${pr.repo} #${pr.number} (${shortSha(pr.head_sha)}) · ${reasonSummary}${blockReason ? ` · Fix désactivé : ${blockReason}` : ""}`
+      : `${pr.repo} #${pr.number} (${shortSha(pr.head_sha)})`;
+
+    return listRow(t, rowId, {
+      hovered,
+      expanded,
+      onHover: handlers.setHoveredRow,
+      tooltip,
+      onClick: (cx) => {
+        if (active && run?.terminal_id && !vm.hcDown) {
+          handlers.focusTerminal(run.terminal_id);
+        } else if (fixable && !blockReason) {
+          handlers.openPrFixLaunch(pr, cx);
+        }
+      },
+    })
+      .child(
+        v_flex().flex_1().min_w(0).gap(3)
+          .child(
+            h_flex().gap(7).items_center().min_w(0)
+              .child(pill(t, `#${pr.number}`, t.muted, t.raised))
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(active ? t.muted : t.foreground).child(cleanText(pr.title))),
+          )
+          .child(
+            div().text_size(11.5).text_color(fixable || down ? t.blocked : t.dim).truncate()
+              .child(subText),
+          )
+          .when(Boolean(fixDisabledLine), (col) =>
+            col.child(div().text_size(11).text_color(t.dim).truncate().child(fixDisabledLine)),
+          ),
+      )
+      .child(
+        h_flex().gap(8).flex_none().items_center()
+          .when(showActions, (el) => el.opacity(0))
+          .child(div().text_size(11).text_color(t.dim).child(formatAge(pr.updated_at, ui.nowMs)))
+          .child(dot),
+      )
+      .when(showActions, (row) =>
+        row.child(
+          hoverActionsOverlay(rowBg)
+            .when(fixable, (acts) =>
+              acts.child(
+                actionButton(
+                  t,
+                  `launch-fix-pr-${pr.work_id}`,
+                  "Fix",
+                  Boolean(blockReason),
+                  (cx) => handlers.openPrFixLaunch(pr, cx),
+                  !blockReason,
+                  blockReason,
+                ),
+              ),
+            )
+            .when(Boolean(run?.terminal_id && !vm.hcDown && !lost), (acts) =>
+              acts
+                .child(actionButton(t, `open-fix-pr-${pr.work_id}`, "Terminal", false, () => handlers.focusTerminal(run.terminal_id)))
+                .child(actionButton(t, `peek-fix-pr-${pr.work_id}`, "Aperçu", false, () => handlers.peekTerminal(run.terminal_id)))
+                .child(actionButton(t, `close-fix-pr-${pr.work_id}`, "Clore", false, (cx) => handlers.closeRun(run.terminal_id, run.run_id, cx))),
+            ),
+        ),
+      );
+  };
+
+  const drawReviewRow = ({ review, down, repoCap, run, lost, active, blockReason, actionable }) => {
     const rowId = `pr-${review.work_id}`;
     const hovered = ui.hoveredRow === rowId;
     const expanded = ui.drawer?.actionKey === `launch:${review.work_id}`;
@@ -1245,36 +1389,53 @@ export function renderPrsTab(t, vm, ui, handlers) {
       );
   };
 
+  const runningRows = [
+    ...runningMyPrs.map(drawMyPrRow),
+    ...runningReviews.map(drawReviewRow),
+  ];
+  const otherRows = [
+    ...otherMyPrs.map(drawMyPrRow),
+    ...otherReviews.map(drawReviewRow),
+  ];
+  const totalPrCount = reviews.length + myPullRequests.length;
+
   const toggleAll =
-    others.length > 0
+    otherRows.length > 0
       ? div()
           .id("pr-toggle-all").px(6).py(2).rounded(5).cursor_pointer()
           .text_size(11).text_color(ui.actionableOnly ? t.dim : t.foreground)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => handlers.setActionableOnly(!ui.actionableOnly, cx))
-          .child(ui.actionableOnly ? `Tout voir (${reviews.length})` : "Masquer autres")
+          .child(ui.actionableOnly ? `Tout voir (${totalPrCount})` : "Masquer autres")
       : null;
 
   return v_flex()
     .gap(6)
-    .child(
-      v_flex()
-        .child(sectionHeader(t, "sec-pr-todo", "À relire", todo.length, null, toggleAll))
-        .when(todo.length === 0, (el) => el.child(emptyRow(t, "Aucune PR à relire.")))
-        .when(todo.length > 0, (el) => el.child(groupCard(t, todo.map(drawRow)))),
-    )
-    .when(running.length > 0, (el) =>
+    .when(toFix.length > 0, (el) =>
       el.child(
         v_flex()
-          .child(sectionHeader(t, "sec-pr-running", "En cours", running.length, t.working))
-          .child(groupCard(t, running.map(drawRow))),
+          .child(sectionHeader(t, "sec-pr-fix", "À corriger", toFix.length, t.blocked, toggleAll))
+          .child(groupCard(t, toFix.map(drawMyPrRow))),
       ),
     )
-    .when(!ui.actionableOnly && others.length > 0, (el) =>
+    .child(
+      v_flex()
+        .child(sectionHeader(t, "sec-pr-todo", "À relire", todo.length, null, toFix.length === 0 ? toggleAll : null))
+        .when(todo.length === 0, (el) => el.child(emptyRow(t, "Aucune PR à relire.")))
+        .when(todo.length > 0, (el) => el.child(groupCard(t, todo.map(drawReviewRow)))),
+    )
+    .when(runningRows.length > 0, (el) =>
       el.child(
         v_flex()
-          .child(sectionHeader(t, "sec-pr-others", "Autres", others.length, null))
-          .child(groupCard(t, others.map(drawRow))),
+          .child(sectionHeader(t, "sec-pr-running", "En cours", runningRows.length, t.working))
+          .child(groupCard(t, runningRows)),
+      ),
+    )
+    .when(!ui.actionableOnly && otherRows.length > 0, (el) =>
+      el.child(
+        v_flex()
+          .child(sectionHeader(t, "sec-pr-others", "Autres", otherRows.length, null))
+          .child(groupCard(t, otherRows)),
       ),
     );
 }
