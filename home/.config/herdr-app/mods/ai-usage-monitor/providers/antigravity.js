@@ -19,9 +19,11 @@ def project(d):
             fraction = b.get("remaining_fraction")
             if type(fraction) not in (float, int) or not 0 <= fraction <= 1:
                 continue
-            buckets.append({"remaining_fraction": fraction,
+            buckets.append({"id": b.get("id")[:48] if isinstance(b.get("id"), str) else None,
+                            "remaining_fraction": fraction,
                             "reset_time": b.get("reset_time") if isinstance(b.get("reset_time"), (int, float, str)) else None,
-                            "window": b.get("window") if b.get("window") in ("5h", "hourly", "daily", "weekly", "monthly") else "other"})
+                            "window": b.get("window") if b.get("window") in ("5h", "hourly", "daily", "weekly", "monthly") else "other",
+                            "disabled": b.get("disabled") is True})
         name = group.get("name")
         if buckets:
             groups.append({"name": name[:48] if isinstance(name, str) else None, "buckets": buckets})
@@ -34,6 +36,12 @@ def project(d):
     return {"command": {"data": {"remaining_credits": value if isinstance(value, (int, float)) and not isinstance(value, bool) else None}}}
 `;
 
+function isGeminiGroup(group) {
+  if (typeof group?.name === "string" && /\bgemini\b/i.test(group.name)) return true;
+  const buckets = Array.isArray(group?.buckets) ? group.buckets : [];
+  return buckets.some((b) => typeof b?.id === "string" && /^gemini\b/i.test(b.id));
+}
+
 function normalizeUsage(usagePayload, creditsPayload, machine) {
   if (usagePayload?.status && usagePayload.status !== "SUCCESS") {
     throw new Error(usagePayload.error || `agy returned status ${usagePayload.status}`);
@@ -44,13 +52,18 @@ function normalizeUsage(usagePayload, creditsPayload, machine) {
     throw new Error("Unexpected /usage response format from agy");
   }
 
+  const geminiGroups = data.groups.filter(isGeminiGroup);
+  const selectedGroups = geminiGroups.length > 0 ? geminiGroups : data.groups;
+
   let lowestRemaining = 1;
   let nextResetMs = null;
   const now = Date.now();
 
-  const groups = data.groups.map((g, gi) => {
+  const groups = selectedGroups.map((g, gi) => {
     const rawBuckets = Array.isArray(g.buckets) ? g.buckets : [];
-    const buckets = rawBuckets
+    const enabledBuckets = rawBuckets.filter((b) => b?.disabled !== true);
+    const activeBuckets = enabledBuckets.length > 0 ? enabledBuckets : rawBuckets;
+    const buckets = activeBuckets
       .map((b, bi) => {
         const remainingFraction = clampFraction(b.remaining_fraction);
         const resetMs = parseResetTime(b.reset_time);
