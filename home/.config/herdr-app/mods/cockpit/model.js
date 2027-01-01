@@ -194,7 +194,7 @@ export function parseState(text) {
   }
 }
 
-const OPTIMISTIC_REPO_KEY_RE = /^repo\.([^/]+\/.+)\.(max_active|auto_tickets|auto_review|auto_rebase)$/;
+const OPTIMISTIC_REPO_KEY_RE = /^repo\.([^/]+\/.+)\.(max_active|auto_tickets|auto_review|auto_rebase|auto_merge)$/;
 
 export function applyOptimisticConfig(state, pendingConfig) {
   if (!state || !pendingConfig) return state;
@@ -217,7 +217,9 @@ export function applyOptimisticConfig(state, pendingConfig) {
     const [, repo, field] = match;
     const repoCap = state.capacity?.repos?.[repo];
     if (repoCap) {
-      if (field === "auto_review" && repoCap.public) return state;
+      if (field === "auto_review" && (repoCap.public || repoCap.trusted === false)) return state;
+      if (field === "auto_rebase" && repoCap.trusted === false) return state;
+      if (field === "auto_merge" && repoCap.forge === "bitbucket") return state;
       return {
         ...state,
         capacity: {
@@ -446,6 +448,111 @@ export function resolveQueueLaunch(vm, entry) {
     return { kind: "fix", targetKind: "ticket", target: ticket, blockReason: fixLaunchBlockReason(vm, ticket) };
   }
   return { kind: null, target: null, blockReason: "Type de cible inconnu" };
+}
+
+export function queueFixHasCodexFindings(state, entry) {
+  if (!state || !entry || entry.kind !== "fix") return false;
+  return (state.my_pull_requests ?? []).some(
+    (item) => item?.work_id === entry.work_id && item.codex_review === "findings",
+  );
+}
+
+function isCodexOnlyFix(state, entry) {
+  if (!state || !entry || entry.kind !== "fix") return false;
+  const myPr = (state.my_pull_requests ?? []).find((item) => item?.work_id === entry.work_id);
+  return Boolean(myPr && myPr.mergeable !== "conflicting" && myPr.codex_review === "findings");
+}
+
+export function queueEntryKindLabel(state, entry) {
+  if (!entry) return "Élément";
+  if (entry.kind === "ticket") return "Ticket";
+  if (entry.kind === "review") return "Revue";
+  if (entry.kind === "fix") {
+    return isCodexOnlyFix(state, entry) ? "Correction Codex" : "Correction de conflit";
+  }
+  return "Élément";
+}
+
+export function isQueueEntryAutoAllowed(state, entry) {
+  if (!state || !entry) return false;
+  const repoCap = state.capacity?.repos?.[entry.repo];
+  if (!repoCap) return false;
+  if (entry.kind === "ticket") {
+    return Boolean(repoCap.auto_tickets);
+  }
+  if (entry.kind === "review") {
+    return Boolean(repoCap.auto_review) && !repoCap.public && repoCap.trusted !== false;
+  }
+  if (entry.kind === "fix") {
+    const autoRebase = Boolean(repoCap.auto_rebase) && repoCap.trusted !== false;
+    const autoCodexFix =
+      Boolean(repoCap.auto_merge) &&
+      repoCap.forge === "github" &&
+      queueFixHasCodexFindings(state, entry);
+    return autoRebase || autoCodexFix;
+  }
+  return false;
+}
+
+function queueManualReason(state, entry) {
+  const repoCap = state?.capacity?.repos?.[entry?.repo];
+  if (!entry || !repoCap) return null;
+  if (entry.kind === "review") {
+    if (repoCap?.public || repoCap?.trusted === false) return "auto-review verrouillé";
+    return "auto-review OFF";
+  }
+  if (entry.kind === "ticket") return "auto-tickets OFF";
+  if (entry.kind === "fix") {
+    if (isCodexOnlyFix(state, entry)) {
+      return repoCap?.forge === "bitbucket" ? "auto-merge indisponible" : "auto-merge OFF";
+    }
+    if (repoCap?.trusted === false) return "auto-rebase verrouillé";
+    return "auto-rebase OFF";
+  }
+  return null;
+}
+
+export function describeQueueEntry(vm, entry, resolved, busyConfig = null) {
+  const state = vm?.state ?? null;
+  const kindLabel = queueEntryKindLabel(state, entry);
+  const manualBlock = resolved?.blockReason ?? null;
+  const autoAllowed = isQueueEntryAutoAllowed(state, entry);
+  let modeLabel;
+  let autoReady = false;
+  let blocked = false;
+  let tooltip;
+
+  if (manualBlock) {
+    modeLabel = `Lancer désactivé : ${manualBlock}`;
+    blocked = true;
+    tooltip = `${kindLabel} · ${modeLabel}`;
+  } else if (!autoAllowed) {
+    modeLabel = "Manuel";
+    const reason = queueManualReason(state, entry);
+    tooltip = reason ? `${kindLabel} · Manuel (${reason})` : `${kindLabel} · Manuel`;
+  } else if (state?.paused) {
+    modeLabel = "Auto en pause";
+    tooltip = `${kindLabel} · ${modeLabel}`;
+  } else if (!entry?.launchable) {
+    modeLabel =
+      entry?.wait_reason === "Pause active" && busyConfig === "cfg:paused"
+        ? "Confirmation en cours…"
+        : (entry?.wait_reason ?? "En attente");
+    tooltip = `${kindLabel} · ${modeLabel}`;
+  } else {
+    modeLabel = "Prêt (auto)";
+    autoReady = true;
+    tooltip = `${kindLabel} · ${modeLabel}`;
+  }
+
+  return {
+    kindLabel,
+    modeLabel,
+    autoReady,
+    blocked,
+    subtitle: `${shortRepo(entry?.repo)} · ${kindLabel} · ${modeLabel}`,
+    tooltip,
+  };
 }
 
 export function drawerLaunchBlockReason(vm, drawer) {

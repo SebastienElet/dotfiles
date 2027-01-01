@@ -8,6 +8,7 @@ import {
   arbitrateBlockReason,
   cleanText,
   closeActionBlockReason,
+  describeQueueEntry,
   effectiveTicketPr,
   extractProductContext,
   findActiveRun,
@@ -887,6 +888,34 @@ export function renderArbitrerTab(t, vm, ui, handlers) {
     .when(items.length === 0 && vm.lostRuns.length === 0, (el) => el.child(emptyRow(t, "Aucun arbitrage en attente.")));
 }
 
+function repoAutoToggle(t, { id, label, value, locked, lockedTooltip, tooltip, pending, busyCfg, onToggle }) {
+  const on = Boolean(value);
+  return div()
+    .id(id).role("button").px(6).py(2).rounded(5).flex_none()
+    .text_size(11)
+    .text_color(locked ? t.dim : pending ? t.working : on ? t.done : t.dim)
+    .when(locked, (item) => item.opacity(0.45).tooltip(lockedTooltip))
+    .when(!locked && busyCfg, (item) =>
+      item
+        .opacity(0.55)
+        .tooltip(pending ? "Confirmation en cours…" : "Modification de configuration en cours…"),
+    )
+    .when(!locked && !busyCfg, (item) =>
+      item
+        .cursor_pointer()
+        .hover((s) => s.bg(t.raised).text_color(t.foreground))
+        .tooltip(tooltip)
+        .on_click((_e, cx) => onToggle(cx)),
+    )
+    .child(
+      locked
+        ? label
+        : pending
+          ? `${label} ${on ? "ON…" : "OFF…"}`
+          : `${label} ${on ? "ON" : "OFF"}`,
+    );
+}
+
 export function renderFileTab(t, vm, ui, handlers) {
   const { capacity, queue } = vm.state;
   const repoEntries = Object.entries(capacity?.repos ?? {});
@@ -917,83 +946,85 @@ export function renderFileTab(t, vm, ui, handlers) {
               repoEntries.map(([repo, cap]) => {
                 const pendingTkt = ui.busyConfig === `cfg:repo.${repo}.auto_tickets`;
                 const pendingRev = ui.busyConfig === `cfg:repo.${repo}.auto_review`;
-                return h_flex()
-                  .id(`cap-repo-${repo}`).h(34).px(12).gap(8).items_center()
+                const pendingRebase = ui.busyConfig === `cfg:repo.${repo}.auto_rebase`;
+                const pendingMerge = ui.busyConfig === `cfg:repo.${repo}.auto_merge`;
+                const reviewLocked = Boolean(cap.public) || cap.trusted === false;
+                const rebaseLocked = cap.trusted === false;
+                const mergeLocked = cap.forge === "bitbucket";
+                return v_flex()
+                  .id(`cap-repo-${repo}`).px(12).py(7).gap(4)
                   .hover((s) => s.bg(t.hover))
                   .child(
-                    h_flex().flex_1().min_w(0).gap(6).items_center()
-                      .child(div().text_size(12.5).font_medium().text_color(t.foreground).truncate().child(shortRepo(repo)))
-                      .when(cap.public, (row) => row.child(div().text_size(11).text_color(t.dim).child("public"))),
-                  )
-                  .child(
-                    div()
-                      .id(`auto-tkt-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
-                      .text_size(11)
-                      .text_color(pendingTkt ? t.working : cap.auto_tickets ? t.done : t.dim)
-                      .when(busyCfg, (item) =>
-                        item
-                          .opacity(0.55)
-                          .tooltip(pendingTkt ? "Confirmation en cours…" : "Modification de configuration en cours…"),
-                      )
-                      .when(!busyCfg, (item) =>
-                        item
-                          .cursor_pointer()
-                          .hover((s) => s.bg(t.raised).text_color(t.foreground))
-                          .tooltip("Activer ou désactiver le lancement auto des tickets")
-                          .on_click((_e, cx) => handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx)),
+                    h_flex().gap(6).items_center()
+                      .child(
+                        h_flex().flex_1().min_w(0).gap(6).items_center()
+                          .child(div().text_size(12.5).font_medium().text_color(t.foreground).truncate().child(shortRepo(repo)))
+                          .when(cap.public, (row) => row.child(div().text_size(11).text_color(t.dim).child("public"))),
                       )
                       .child(
-                        pendingTkt
-                          ? `Tickets ${cap.auto_tickets ? "ON…" : "OFF…"}`
-                          : `Tickets ${cap.auto_tickets ? "ON" : "OFF"}`,
+                        h_flex().gap(4).items_center().flex_none()
+                          .child(div().text_size(11).text_color(t.dim).child(`${cap.active}/${cap.max_active}`))
+                          .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
+                          .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx))),
                       ),
                   )
                   .child(
-                    div()
-                      .id(`auto-rev-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
-                      .text_size(11)
-                      .text_color(cap.public ? t.dim : pendingRev ? t.working : cap.auto_review ? t.done : t.dim)
-                      .when(cap.public, (item) => item.opacity(0.45).tooltip("Auto-review verrouillé sur les dépôts publics"))
-                      .when(!cap.public && busyCfg, (item) =>
-                        item
-                          .opacity(0.55)
-                          .tooltip(pendingRev ? "Confirmation en cours…" : "Modification de configuration en cours…"),
-                      )
-                      .when(!cap.public && !busyCfg, (item) =>
-                        item
-                          .cursor_pointer()
-                          .hover((s) => s.bg(t.raised).text_color(t.foreground))
-                          .tooltip("Activer ou désactiver l'auto-review des PR")
-                          .on_click((_e, cx) => handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx)),
+                    h_flex().gap(4).flex_wrap().items_center()
+                      .child(
+                        repoAutoToggle(t, {
+                          id: `auto-tkt-${repo}`,
+                          label: "Tickets",
+                          value: cap.auto_tickets,
+                          locked: false,
+                          lockedTooltip: null,
+                          tooltip: "Activer ou désactiver le lancement auto des tickets",
+                          pending: pendingTkt,
+                          busyCfg,
+                          onToggle: (cx) => handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx),
+                        }),
                       )
                       .child(
-                        cap.public
-                          ? "PR"
-                          : pendingRev
-                            ? `PR ${cap.auto_review ? "ON…" : "OFF…"}`
-                            : `PR ${cap.auto_review ? "ON" : "OFF"}`,
+                        repoAutoToggle(t, {
+                          id: `auto-rev-${repo}`,
+                          label: "PR",
+                          value: cap.auto_review,
+                          locked: reviewLocked,
+                          lockedTooltip: cap.public
+                            ? "Auto-review verrouillé sur les dépôts publics"
+                            : "Auto-review verrouillé sur les dépôts non fiables",
+                          tooltip: "Activer ou désactiver l'auto-review des PR",
+                          pending: pendingRev,
+                          busyCfg,
+                          onToggle: (cx) => handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx),
+                        }),
+                      )
+                      .child(
+                        repoAutoToggle(t, {
+                          id: `auto-rebase-${repo}`,
+                          label: "Rebase",
+                          value: cap.auto_rebase,
+                          locked: rebaseLocked,
+                          lockedTooltip: "Auto-rebase verrouillé sur les dépôts non fiables",
+                          tooltip: "Activer ou désactiver la correction auto des conflits",
+                          pending: pendingRebase,
+                          busyCfg,
+                          onToggle: (cx) => handlers.setConfig(`repo.${repo}.auto_rebase`, !cap.auto_rebase, cx),
+                        }),
+                      )
+                      .child(
+                        repoAutoToggle(t, {
+                          id: `auto-merge-${repo}`,
+                          label: "Merge",
+                          value: cap.auto_merge,
+                          locked: mergeLocked,
+                          lockedTooltip: "Auto-merge indisponible sur Bitbucket",
+                          tooltip: "Activer ou désactiver le merge automatique des PR",
+                          pending: pendingMerge,
+                          busyCfg,
+                          onToggle: (cx) => handlers.setConfig(`repo.${repo}.auto_merge`, !cap.auto_merge, cx),
+                        }),
                       ),
-                  )
-                  .child(
-                    div()
-                      .id(`auto-merge-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
-                      .text_size(11)
-                      .text_color(cap.forge === "bitbucket" ? t.dim : cap.auto_merge ? t.done : t.dim)
-                      .when(cap.forge === "bitbucket", (item) =>
-                        item.opacity(0.45).tooltip("Auto-merge indisponible sur Bitbucket"),
-                      )
-                      .when(cap.forge !== "bitbucket", (item) =>
-                        item.cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground))
-                          .tooltip("Activer ou désactiver le merge automatique des PR")
-                          .on_click((_e, cx) => {
-                            if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_merge`, !cap.auto_merge, cx);
-                          }),
-                      )
-                      .child(cap.forge === "bitbucket" ? "Merge" : `Merge ${cap.auto_merge ? "ON" : "OFF"}`),
-                  )
-                  .child(div().text_size(11).text_color(t.dim).child(`${cap.active}/${cap.max_active}`))
-                  .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
-                  .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx)));
+                  );
               }),
             ),
           ),
@@ -1011,30 +1042,8 @@ export function renderFileTab(t, vm, ui, handlers) {
                 const rowId = `q-${entry.rank}-${entry.work_id}`;
                 const resolved = resolveQueueLaunch(vm, entry);
                 const manualBlock = resolved.blockReason;
-                const repoCap = capacity?.repos?.[entry.repo];
-                const autoOff =
-                  entry.kind === "review"
-                    ? repoCap?.public
-                      ? "Auto-review verrouillé"
-                      : !repoCap?.auto_review
-                        ? "Auto-review OFF"
-                        : null
-                    : entry.kind === "ticket" && !repoCap?.auto_tickets
-                      ? "Auto-tickets OFF"
-                      : null;
+                const display = describeQueueEntry(vm, entry, resolved, ui.busyConfig);
                 const pendingPin = ui.busyConfig === `cfg:pin:${entry.work_id}`;
-                const statusText = manualBlock
-                  ? `Lancer désactivé : ${manualBlock}`
-                  : vm.state.paused
-                    ? "Auto en pause"
-                    : autoOff
-                      ? autoOff
-                      : !entry.launchable
-                        ? entry.wait_reason === "Pause active" && ui.busyConfig === "cfg:paused"
-                          ? "Confirmation en cours…"
-                          : entry.wait_reason ?? "En attente"
-                        : "Prêt (auto)";
-                const autoReady = !manualBlock && !vm.state.paused && !autoOff && entry.launchable;
                 const hovered = ui.hoveredRow === rowId;
                 const expanded =
                   ui.drawer?.workId === entry.work_id ||
@@ -1055,14 +1064,14 @@ export function renderFileTab(t, vm, ui, handlers) {
                     v_flex().flex_1().min_w(0).gap(2)
                       .child(div().text_size(12.5).font_medium().text_color(t.foreground).truncate().child(cleanText(entry.title)))
                       .child(
-                        div().text_size(11.5).text_color(manualBlock ? t.blocked : t.dim).truncate()
-                          .child(`${shortRepo(entry.repo)} · ${statusText}`),
+                        div().text_size(11.5).text_color(display.blocked ? t.blocked : t.dim).truncate()
+                          .child(display.subtitle),
                       ),
                   )
                   .child(
                     h_flex().flex_none().items_center()
                       .when(showActions, (el) => el.opacity(0))
-                      .child(statusDot(manualBlock ? t.blocked : autoReady ? t.done : t.dim, statusText)),
+                      .child(statusDot(display.blocked ? t.blocked : display.autoReady ? t.done : t.dim, display.tooltip)),
                   )
                   .when(showActions, (row) =>
                     row.child(
