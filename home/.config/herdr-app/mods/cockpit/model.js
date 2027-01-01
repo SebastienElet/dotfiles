@@ -163,6 +163,41 @@ export function buildPromptPreview(templateText, kind, target) {
   );
 }
 
+export const DEFAULT_FULL_AUTO_BLOCKERS = [
+  "P0-1 : hc send --if-question <fp> absent de hc",
+  "P0-2 : profil arbitre isolé sans accès hc/git/inbox non prouvé",
+];
+
+export function hasDatedSource(option) {
+  return Boolean(option?.recommended && typeof option.source_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(option.source_date));
+}
+
+export function validProposalFor(item) {
+  const proposal = item?.proposal;
+  if (!proposal || typeof proposal !== "object") return null;
+  if (proposal.fingerprint && proposal.fingerprint !== item.fingerprint) return null;
+  if (item.repo && proposal.repo && proposal.repo !== item.repo) return null;
+  return proposal;
+}
+
+export function arbitrateBlockReason(vm, repo) {
+  if (!vm) return "État indisponible";
+  if (vm.stale) return "État obsolète (> 15 min)";
+  if (vm.hcDown) return "Herdr Core indisponible";
+  if (!repo) return "Sélectionnez un dépôt";
+  const activeRepos = vm.state.arbitrator?.active_repos ?? [];
+  if (activeRepos.includes(repo)) return `Arbitre déjà actif sur ${shortRepo(repo)}`;
+  const cap = vm.state.capacity;
+  if ((cap?.active ?? 0) >= (cap?.max_active ?? 0)) {
+    return `Cap ce Mac atteint (${cap?.active ?? 0}/${cap?.max_active ?? 0})`;
+  }
+  const hasOpen = vm.interventions.some(
+    (item) => item.repo === repo && CATEGORY_META[item.category]?.actionable && item.delivery !== "applied",
+  );
+  if (!hasOpen) return `Aucune demande ouverte pour ${shortRepo(repo)}`;
+  return null;
+}
+
 export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}) {
   if (!state) return null;
   const liveMap = new Map();
@@ -189,9 +224,11 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
     const delivery = mergeDeliveryState(item.delivery, localDel);
     const blockedTerminal =
       termStatus === "blocked" || termStatus === "auth" || termStatus === "trust" || termStatus === "error";
+    const proposal = validProposalFor(item);
     return {
       ...item,
       delivery,
+      proposal,
       terminalMissing: Boolean(item.terminal_id && !hcDown && !liveIds.has(item.terminal_id)),
       blockedTerminal,
       canInlineReply: Boolean(
@@ -200,6 +237,13 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
           !hcDown &&
           liveIds.has(item.terminal_id) &&
           !blockedTerminal &&
+          delivery !== "applied",
+      ),
+      canDecideProduct: Boolean(
+        item.origin === "product" &&
+          item.product &&
+          typeof item.product.id === "string" &&
+          typeof item.product.revision === "string" &&
           delivery !== "applied",
       ),
     };
@@ -231,6 +275,21 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
     }
   }
 
+  const arbitrator = {
+    full_auto_available: Boolean(state.arbitrator?.full_auto_available),
+    full_auto_blockers:
+      Array.isArray(state.arbitrator?.full_auto_blockers) && state.arbitrator.full_auto_blockers.length > 0
+        ? state.arbitrator.full_auto_blockers
+        : DEFAULT_FULL_AUTO_BLOCKERS,
+    active_repos: Array.isArray(state.arbitrator?.active_repos) ? state.arbitrator.active_repos : [],
+  };
+  const arbitratableRepos = [
+    ...new Set([
+      ...Object.keys(state.capacity?.repos ?? {}),
+      ...interventions.map((item) => item.repo).filter(Boolean),
+    ]),
+  ];
+
   return {
     state,
     stale,
@@ -244,6 +303,8 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
     lostRuns,
     liveIds,
     interventions,
+    arbitrator,
+    arbitratableRepos,
     counts: {
       arbitrer: actionableInterventions + lostRuns.length,
       file: actionableQueue,

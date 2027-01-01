@@ -5,7 +5,9 @@ import {
   CATEGORY_ORDER,
   SOURCE_ICONS,
   TEMPLATES,
+  arbitrateBlockReason,
   formatAge,
+  hasDatedSource,
   isLostRun,
   isReviewActionable,
   isSourceDown,
@@ -186,10 +188,168 @@ export function renderLaunchDrawer(t, drawer, ui, handlers) {
     );
 }
 
+function renderProposalBlock(t, proposal, compact) {
+  const sources = (proposal.sources ?? [])
+    .filter((src) => src?.label && src?.date)
+    .map((src) => `${src.label} (${src.date})`)
+    .join(" · ");
+  return v_flex()
+    .p(7).gap(4).rounded(6).bg(t.chrome).border_1().border_color(`${t.accent}55`)
+    .child(
+      h_flex().gap(6).flex_wrap().items_center()
+        .child(badge(t, "⚡ Proposition arbitre", t.accent))
+        .when(Boolean(proposal.option_key), (row) => row.child(badge(t, `Option ${proposal.option_key}`, t.accent)))
+        .when(Boolean(sources), (row) => row.child(div().text_size(10).text_color(t.dim).child(oneLine(sources, 70)))),
+    )
+    .when(Boolean(proposal.rationale), (el) =>
+      el.child(div().text_size(11).text_color(t.muted).child(oneLine(proposal.rationale, compact ? 100 : 180))),
+    )
+    .when(Boolean(proposal.suggested_answer), (el) =>
+      el.child(div().text_size(11).text_color(t.foreground).child(`Brouillon : ${oneLine(proposal.suggested_answer, compact ? 90 : 160)}`)),
+    );
+}
+
+function renderProductDetails(t, item, ui, handlers) {
+  const product = item.product;
+  const options = product?.options ?? [];
+  const unlocks = product?.unlocks ?? [];
+  const affects = product?.affects ?? [];
+  const confirm = ui.productConfirm?.fp === item.fingerprint ? ui.productConfirm : null;
+  const busy = ui.busyAction === `product:${item.fingerprint}`;
+  const noteEmpty = ui.replyDraft.trim().length === 0;
+
+  return v_flex()
+    .gap(5)
+    .when(unlocks.length > 0 || affects.length > 0, (el) =>
+      el.child(
+        h_flex().gap(5).flex_wrap().items_center()
+          .when(unlocks.length > 0, (row) => row.child(badge(t, `Débloque : ${unlocks.join(", ")}`, t.done)))
+          .when(affects.length > 0 && unlocks.length === 0, (row) => row.child(badge(t, `Impacte : ${affects.join(", ")}`, t.working))),
+      ),
+    )
+    .when(options.length > 0, (el) =>
+      el.child(
+        v_flex().gap(4).children(
+          options.map((opt) => {
+            const selected = confirm?.optionKey === opt.key;
+            const datedRec = hasDatedSource(opt);
+            return h_flex()
+              .id(`opt-${item.fingerprint}-${opt.key}`)
+              .px(7).py(4).gap(6).rounded(6).items_center().cursor_pointer()
+              .bg(selected ? t.selected : t.chrome).border_1().border_color(selected ? t.accent : t.border)
+              .hover((s) => s.bg(selected ? t.selected : t.hover))
+              .on_click((_e, cx) => handlers.openProductConfirm(item, "decide", opt.key, cx))
+              .child(badge(t, opt.key, selected ? t.accent : t.muted))
+              .child(div().flex_1().min_w(0).text_size(11).text_color(t.foreground).child(oneLine(opt.label, ui.compact ? 58 : 108)))
+              .when(datedRec, (row) => row.child(badge(t, `recommandé · ${opt.source_date}`, t.accent)));
+          }),
+        ),
+      ),
+    )
+    .when(Boolean(confirm), (el) =>
+      el.child(
+        v_flex().gap(6).p(7).rounded(6).bg(t.chrome).border_1().border_color(t.accent)
+          .child(
+            div().font_semibold().text_size(11).text_color(t.foreground).child(
+              confirm.action === "defer"
+                ? `Confirmer le report de ${product.id} (inbox.md)`
+                : `Confirmer la décision ${product.id}${confirm.optionKey ? ` · Option ${confirm.optionKey}` : ""} (inbox.md)`,
+            ),
+          )
+          .child(Textarea.new(ui.replyInput).w_full().h(52).text_size(12).text_color(t.foreground))
+          .child(
+            h_flex().gap(6).items_center()
+              .child(
+                actionButton(
+                  t,
+                  `prod-confirm-${item.fingerprint}`,
+                  busy ? "Écriture…" : confirm.action === "defer" ? "Confirmer report" : "Confirmer décision",
+                  busy || noteEmpty,
+                  (cx) => handlers.submitProductDecision(item, cx),
+                  true,
+                ),
+              )
+              .child(actionButton(t, `prod-cancel-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelProductConfirm(cx))),
+          ),
+      ),
+    );
+}
+
+function renderArbitratorPanel(t, vm, ui, handlers) {
+  const repo = ui.arbitrateRepo;
+  const blockReason = arbitrateBlockReason(vm, repo);
+  const busy = ui.busyAction === "arbitrate";
+  const open = ui.arbitrateDrawerOpen;
+  return card(t, "arbitrator-bar", open ? t.accent : t.border)
+    .child(
+      h_flex().gap(6).flex_wrap().items_center().justify_between()
+        .child(
+          h_flex().gap(6).items_center()
+            .child(div().font_semibold().text_size(11.5).text_color(t.accent).child("⚡ Arbitre · par dépôt"))
+            .when(vm.arbitrator.active_repos.length > 0, (row) =>
+              row.child(badge(t, `Actif (${vm.arbitrator.active_repos.length})`, t.working)),
+            ),
+        )
+        .child(
+          actionButton(
+            t,
+            "arb-toggle",
+            open ? "Fermer" : "Préparer un batch",
+            false,
+            (cx) => handlers.toggleArbitrateDrawer(cx),
+            !open,
+          ),
+        ),
+    )
+    .when(open, (el) =>
+      el
+        .child(
+          h_flex().gap(5).flex_wrap().items_center()
+            .child(div().text_size(11).text_color(t.dim).child("Dépôt (cloisonné) :"))
+            .children(
+              vm.arbitratableRepos.map((candidate) =>
+                chipButton(t, `arb-repo-${candidate}`, shortRepo(candidate), repo === candidate, (cx) =>
+                  handlers.setArbitrateRepo(candidate, cx),
+                ),
+              ),
+            ),
+        )
+        .child(
+          h_flex().gap(6).flex_wrap().items_center()
+            .child(
+              actionButton(
+                t,
+                "arb-run-prepare",
+                busy ? "Préparation…" : "Avec validation",
+                Boolean(blockReason) || busy,
+                (cx) => handlers.runArbitrate(repo, cx),
+                !blockReason,
+              ),
+            )
+            .child(actionButton(t, "arb-full-auto", "Full auto (verrouillé)", true, null)),
+        )
+        .when(Boolean(blockReason), (panel) =>
+          panel.child(div().text_size(10.5).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
+        )
+        .child(
+          v_flex().gap(2).p(6).rounded(6).bg(t.chrome).border_1().border_color(t.border)
+            .child(div().text_size(10.5).font_semibold().text_color(t.dim).child("Full auto verrouillé — prérequis P0 :"))
+            .children(
+              vm.arbitrator.full_auto_blockers.map((blocker) =>
+                div().text_size(10.5).text_color(t.muted).child(`• ${blocker}`),
+              ),
+            ),
+        ),
+    );
+}
+
 function renderInterventionCard(t, vm, item, ui, handlers) {
   const canFocus = Boolean(item.terminal_id && !vm.hcDown && !item.terminalMissing);
   const isReplying = ui.replyingFp === item.fingerprint;
-  const busy = ui.busyAction === `reply:${item.fingerprint}` || ui.busyAction === `close:${item.fingerprint}`;
+  const busy =
+    ui.busyAction === `reply:${item.fingerprint}` ||
+    ui.busyAction === `close:${item.fingerprint}` ||
+    ui.busyAction === `product:${item.fingerprint}`;
   const draftEmpty = ui.replyDraft.trim().length === 0;
   const deliveryColor =
     item.delivery === "applied" ? t.done : item.delivery === "uncertain" || item.delivery === "stale" ? t.blocked : t.working;
@@ -198,10 +358,14 @@ function renderInterventionCard(t, vm, item, ui, handlers) {
     .child(
       h_flex().gap(6).items_center()
         .child(iconFor(t, item.origin === "product" ? "inbox" : "hc", t.muted, 12))
+        .when(Boolean(item.product?.id), (row) => row.child(badge(t, item.product.id, t.accent)))
         .child(div().flex_1().min_w(0).font_semibold().text_size(12).text_color(t.foreground).child(oneLine(item.title, ui.compact ? 70 : 120)))
-        .when(Boolean(item.repo), (row) => row.child(badge(t, shortRepo(item.repo), t.muted))),
+        .when(Boolean(item.repo), (row) => row.child(badge(t, shortRepo(item.repo), t.muted)))
+        .when(!item.repo && Boolean(item.product?.project), (row) => row.child(badge(t, item.product.project, t.muted))),
     )
     .when(Boolean(item.body), (el) => el.child(div().text_size(11.5).text_color(t.muted).child(oneLine(item.body, ui.compact ? 110 : 200))))
+    .when(Boolean(item.proposal), (el) => el.child(renderProposalBlock(t, item.proposal, ui.compact)))
+    .when(item.canDecideProduct, (el) => el.child(renderProductDetails(t, item, ui, handlers)))
     .when(isReplying && item.canInlineReply, (el) => {
       const isRetry = item.delivery === "uncertain";
       return el.child(
@@ -230,11 +394,38 @@ function renderInterventionCard(t, vm, item, ui, handlers) {
         .when(item.delivery && item.delivery !== "none", (row) => row.child(badge(t, `Remise : ${item.delivery}`, deliveryColor)))
         .child(div().text_size(10.5).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
         .child(div().flex_1())
+        .when(item.canDecideProduct && ui.productConfirm?.fp !== item.fingerprint, (row) =>
+          row
+            .child(
+              actionButton(
+                t,
+                `prod-decide-${item.fingerprint}`,
+                item.proposal ? "Valider proposition" : "Décider",
+                busy,
+                (cx) => handlers.openProductConfirm(item, "decide", item.proposal?.option_key ?? null, cx),
+                true,
+              ),
+            )
+            .child(
+              actionButton(t, `prod-defer-${item.fingerprint}`, "Différer", busy, (cx) =>
+                handlers.openProductConfirm(item, "defer", null, cx),
+              ),
+            ),
+        )
         .when(item.canInlineReply && !isReplying && item.delivery !== "sent" && item.delivery !== "uncertain", (row) =>
-          row.child(actionButton(t, `reply-${item.fingerprint}`, "Répondre", busy, (cx) => handlers.openReply(item.fingerprint, cx, false), true)),
+          row.child(
+            actionButton(
+              t,
+              `reply-${item.fingerprint}`,
+              item.proposal ? "Pré-remplir" : "Répondre",
+              busy,
+              (cx) => handlers.openReply(item.fingerprint, cx, false, item.proposal?.suggested_answer ?? ""),
+              true,
+            ),
+          ),
         )
         .when(item.canInlineReply && !isReplying && item.delivery === "uncertain", (row) =>
-          row.child(actionButton(t, `retry-${item.fingerprint}`, "Confirmer renvoi", busy, (cx) => handlers.openReply(item.fingerprint, cx, true), true)),
+          row.child(actionButton(t, `retry-${item.fingerprint}`, "Confirmer renvoi", busy, (cx) => handlers.openReply(item.fingerprint, cx, true))),
         )
         .when(Boolean(item.terminal_id), (row) =>
           row
@@ -256,6 +447,7 @@ export function renderArbitrerTab(t, vm, ui, handlers) {
 
   return v_flex()
     .gap(8)
+    .child(renderArbitratorPanel(t, vm, ui, handlers))
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .child(chipButton(t, "flt-all", "Tous", originFilter === "all", (cx) => handlers.setOrigin("all", cx)))
@@ -401,6 +593,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
 
   return v_flex()
     .gap(8)
+    .child(renderArbitratorPanel(t, vm, ui, handlers))
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .child(chipButton(t, "tkt-ready", `Prêts (${vm.counts.tickets})`, ui.actionableOnly, (cx) => handlers.setActionableOnly(true, cx)))
@@ -485,6 +678,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
 
   return v_flex()
     .gap(8)
+    .child(renderArbitratorPanel(t, vm, ui, handlers))
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .child(chipButton(t, "pr-todo", `À relire (${vm.counts.prs})`, ui.actionableOnly, (cx) => handlers.setActionableOnly(true, cx)))
