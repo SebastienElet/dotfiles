@@ -578,14 +578,31 @@ export function renderFileTab(t, vm, ui, handlers) {
       queue.map((entry) => {
         const sourceKind = entry.kind === "review" ? "forge" : "tracker";
         const manualBlock = launchBlockReason(vm, { repo: entry.repo, sourceKind });
+        const repoCap = capacity?.repos?.[entry.repo];
+        const autoOff =
+          entry.kind === "review"
+            ? repoCap?.public
+              ? "Auto-review verrouillé (public)"
+              : !repoCap?.auto_review
+                ? "Auto-review OFF"
+                : null
+            : entry.kind === "ticket" && !repoCap?.auto_tickets
+              ? "Auto-tickets OFF"
+              : null;
         const statusText = manualBlock
           ? `Lancer désactivé : ${manualBlock}`
           : vm.state.paused
             ? "Auto en pause · lancement manuel prêt"
-            : !entry.launchable
-              ? `${entry.wait_reason ?? "En attente"} · lancement manuel prêt`
-              : "Prêt à lancer";
-        const statusColor = manualBlock ? t.blocked : entry.launchable ? t.done : t.muted;
+            : autoOff
+              ? `${autoOff} · lancement manuel prêt`
+              : !entry.launchable
+                ? `${entry.wait_reason ?? "En attente"} · lancement manuel prêt`
+                : "Prêt à lancer (auto)";
+        const statusColor = manualBlock
+          ? t.blocked
+          : !vm.state.paused && !autoOff && entry.launchable
+            ? t.done
+            : t.muted;
         return card(t, `q-${entry.rank}-${entry.work_id}`, entry.pinned ? t.accent : t.border)
           .child(
             h_flex().gap(6).items_center()
