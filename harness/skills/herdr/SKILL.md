@@ -17,9 +17,8 @@ Herdr ships its operating instructions with the installed CLIs (`hc` for Herdr C
 agents; `herdr-app` for Herdr App layout and focus). Load the bundled skill from the installed
 binary before issuing control commands.
 
-For scriptable pre-launch quota checks, Herdr App's `ai-usage-monitor` mod persists normalized
-provider snapshots in `"${HERDR_APP_HOME:-$HOME/.config/herdr-app}/shared.json"` under
-`ai-usage-monitor.snapshots.v4`, where fractions represent remaining quota (`0..1`).
+For scriptable pre-launch quota checks, gate agent launches with `ai-quota <provider>` (see
+`ai-quota --help` for supported providers, output, and exit conditions).
 
 ## Usage
 
@@ -45,63 +44,18 @@ starting or restarting an agent.
 
 ### Scriptable quota check
 
-Run this read-only `jq` query before launching or relaunching an agent. It reads the local default
-profile snapshot persisted by `ai-usage-monitor` (no `HC_TERMINAL_ID` required) and converts
-`lowestRemaining` (`0..1`) into `usedPercent` (`0..100`):
-
-- `PROVIDER=codex` — Codex (enabled by default).
-- `PROVIDER=antigravity` — agy / Gemini quota pool (enabled by default).
-- `PROVIDER=cursor` — Cursor (optional provider in `ai-usage-monitor`; produces no output unless
-  enabled in settings and signed in).
+Gate agent launches and relaunches with `ai-quota <provider>` (no `HC_TERMINAL_ID` required; run
+`ai-quota --help` for providers and exit conditions, using `antigravity` for `agy` / Gemini):
 
 ```sh
-PROVIDER=codex
-jq -e --arg provider "$PROVIDER" --argjson max_age 900 '
-  select(type == "object")
-  | ."ai-usage-monitor.prefs.v4".enabledProviders as $enabled
-  | select(($enabled | type != "array") or ($enabled | index($provider) != null))
-  | "local::\($provider)::default" as $key
-  | select((."ai-usage-monitor.errors.v5"[$key] // null) == null)
-  | ."ai-usage-monitor.snapshots.v4"[$key]
-  | select(
-      type == "object"
-      and (.lowestRemaining | type == "number" and . >= 0 and . <= 1)
-      and (.fetchedAt | type == "number")
-      and ((now - (.fetchedAt / 1000)) <= $max_age)
-    )
-  | {
-      provider: $provider,
-      usedPercent: ((1 - .lowestRemaining) * 1000 | round / 10),
-      remainingPercent: (.lowestRemaining * 1000 | round / 10),
-      fetchedAt,
-      nextResetMs,
-      buckets: [
-        (.groups // [])[]
-        | (.buckets // [])[]
-        | select(.remainingFraction | type == "number" and . >= 0 and . <= 1)
-        | {
-            id,
-            window,
-            usedPercent: ((1 - .remainingFraction) * 1000 | round / 10),
-            remainingPercent: (.remainingFraction * 1000 | round / 10),
-            resetMs
-          }
-      ]
-    }
-' "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/shared.json"
+ai-quota codex || exit 1
 ```
 
-Apply the fail-closed launch guard to the JSON output:
-
-```sh
-printf '%s\n' "$quota_json" | jq -e '(.usedPercent | type == "number") and .usedPercent < 90' >/dev/null || exit 1
-```
-
-1. Set `PROVIDER` to the target provider (`codex`, `antigravity`, or `cursor`) and run the query.
-2. Abort the launch if the command exits non-zero, prints nothing, or reports `usedPercent >= 90`.
-3. If a snapshot is stale because Herdr App was hidden or minimized, trigger an asynchronous refresh
-   with `herdr-app do ai-usage-monitor.refresh` (only when Herdr App is running) and re-read
-   `shared.json` once; still abort if no fresh reading appears.
+1. Run `ai-quota <provider>` before starting or restarting an agent.
+2. Abort the launch whenever `ai-quota` exits non-zero or is missing from `PATH`.
+3. If `ai-quota` reports a stale snapshot because Herdr App was hidden or minimized, trigger an
+   asynchronous refresh with `herdr-app do ai-usage-monitor.refresh` (only when Herdr App is
+   running) and rerun `ai-quota <provider>` once; still abort if it exits non-zero.
 
 ## Gotchas
 
@@ -113,16 +67,12 @@ printf '%s\n' "$quota_json" | jq -e '(.usedPercent | type == "number") and .used
 - **Inferring completion without OSC 7501** — a CLI that has not reported OSC 7501 (for example, an
   unauthenticated onboarding screen) stays `running` with no status in `hc`. Keep inspecting it
   directly instead of declaring it finished.
-- **Missing CLI on `PATH`** — `hc` or `herdr-app` may be unavailable in the agent's shell. Report
-  the missing binary and stop.
-- **Inverting remaining and used percentages** — `ai-usage-monitor.snapshots.v4` stores
-  `lowestRemaining` and `summary` as remaining headroom, not usage. Always compute `usedPercent`
-  from `1 - lowestRemaining` before comparing against the 90% threshold.
-- **Trusting stale or errored cached snapshots** — `shared.json` retains snapshots after a provider
-  is disabled, when Herdr App stops polling, or on transient HTTP errors recorded in
-  `ai-usage-monitor.errors.v5`. Keep the `enabledProviders`, error, and `max_age` filters active,
-  and avoid calling `herdr-app do ai-usage-monitor.refresh` on every check to prevent provider HTTP
-  429 rate limits.
+- **Missing CLI on `PATH`** — `hc`, `herdr-app`, or `ai-quota` may be unavailable in the agent's
+  shell. Report the missing binary and stop without launching.
+- **Bypassing `ai-quota` with raw `shared.json` reads** — `shared.json` stores remaining headroom
+  rather than usage and retains snapshots for disabled, errored, or stale providers. Always gate
+  launches through `ai-quota <provider>`, and avoid calling `herdr-app do ai-usage-monitor.refresh`
+  on every check to prevent provider HTTP 429 rate limits.
 
 ## Constraints
 
@@ -133,5 +83,5 @@ printf '%s\n' "$quota_json" | jq -e '(.usedPercent | type == "number") and .used
   commands.
 - Use only the commands needed for the user's request, and never stop or restart the user's server
   or app.
-- Fail closed on quota checks: never launch or relaunch an agent when the quota query returns
-  nothing, fails, or reports `usedPercent >= 90`.
+- Fail closed on quota checks: never launch or relaunch an agent when `ai-quota <provider>` exits
+  non-zero or is unavailable.

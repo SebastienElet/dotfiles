@@ -78,6 +78,7 @@ function normalizeUsage(usagePayload, creditsPayload, machine) {
           remainingFraction,
           resetMs,
           description: b.description || "",
+          ...(b?.disabled === true ? { disabled: true } : {}),
         };
       })
       .sort((a, b) => (WINDOW_ORDER[a.window] ?? 99) - (WINDOW_ORDER[b.window] ?? 99));
