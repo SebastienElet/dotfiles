@@ -10,6 +10,7 @@ import {
   hasDatedSource,
   isLostRun,
   isReviewActionable,
+  isRunActive,
   isSourceDown,
   launchBlockReason,
   oneLine,
@@ -100,19 +101,31 @@ export function sourceChip(t, iconKey, label, status, nowMs) {
     .child(div().text_size(10).text_color(t.dim).child(formatAge(status?.observed_at, nowMs)));
 }
 
-function noticeBanner(t, id, tone, tag, message) {
-  return h_flex()
+function noticeBanner(t, id, tone, tag, message, onDismiss = null) {
+  let el = h_flex()
     .id(id).px(9).py(6).gap(6).rounded(7).items_center()
     .bg(`${tone}1a`).border_1().border_color(`${tone}55`)
     .child(badge(t, tag, tone))
     .child(div().flex_1().min_w(0).text_size(11.5).text_color(t.foreground).child(message));
+  if (onDismiss) {
+    el = el.child(
+      div()
+        .id(`${id}-dismiss`).px(4).py(1).rounded(4).cursor_pointer()
+        .text_size(12).text_color(t.muted)
+        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => onDismiss(cx))
+        .child("×"),
+    );
+  }
+  return el;
 }
 
-export function renderBanners(t, vm, nowMs, compact, actionNotice) {
+export function renderBanners(t, vm, nowMs, compact, actionNotice, onDismissNotice = null) {
   const banners = [];
   if (actionNotice) {
     const tone = actionNotice.level === "error" ? t.blocked : actionNotice.level === "warn" ? t.working : t.done;
-    banners.push(noticeBanner(t, "banner-notice", tone, actionNotice.level === "error" ? "ERREUR" : "ACTION", actionNotice.text));
+    const tag = actionNotice.level === "error" ? "ERREUR" : actionNotice.level === "warn" ? "ATTENTION" : "ACTION";
+    banners.push(noticeBanner(t, "banner-notice", tone, tag, actionNotice.text, onDismissNotice));
   }
   if (vm.state.paused) {
     banners.push(noticeBanner(t, "banner-paused", t.working, "PAUSE", "Auto en pause — lancements manuels disponibles."));
@@ -447,7 +460,7 @@ function renderInterventionCard(t, vm, item, ui, handlers) {
             .child(actionButton(t, `focus-${item.fingerprint}`, "Rejoindre la CLI", !canFocus, () => handlers.focusTerminal(item.terminal_id), item.blockedTerminal))
             .child(actionButton(t, `peek-${item.fingerprint}`, "Aperçu", !canFocus, () => handlers.peekTerminal(item.terminal_id)))
             .child(actionButton(t, `int-stop-${item.fingerprint}`, "Interrompre", !canFocus || busy, (cx) => handlers.interruptTerminal(item, cx)))
-            .child(actionButton(t, `close-${item.fingerprint}`, "Clore", !canFocus || busy, (cx) => handlers.closeRun(item.terminal_id, item.fingerprint, cx))),
+            .child(actionButton(t, `close-${item.fingerprint}`, "Clore", vm.hcDown || busy, (cx) => handlers.closeRun(item.terminal_id, item.fingerprint, cx), false, vm.hcDown ? "Herdr Core indisponible" : null)),
         ),
     );
 }
@@ -612,7 +625,14 @@ export function renderTicketsTab(t, vm, ui, handlers) {
   const { tickets, capacity } = vm.state;
   const busyCfg = ui.busyAction?.startsWith("cfg:");
   const visible = ui.actionableOnly
-    ? tickets.filter((ticket) => ticket.state === "ready" && !isSourceDown(vm.state, ticket.repo, "tracker"))
+    ? tickets.filter((ticket) => {
+        const run = ticket.run_id ? vm.runs.get(ticket.run_id) : null;
+        return (
+          ticket.state === "ready" &&
+          !isSourceDown(vm.state, ticket.repo, "tracker") &&
+          !isRunActive(run, vm.liveIds, !vm.hcDown)
+        );
+      })
     : tickets;
 
   return v_flex()
@@ -642,11 +662,12 @@ export function renderTicketsTab(t, vm, ui, handlers) {
         const down = isSourceDown(vm.state, ticket.repo, "tracker");
         const run = ticket.run_id ? vm.runs.get(ticket.run_id) : null;
         const lost = isLostRun(run, vm.liveIds, !vm.hcDown);
+        const active = isRunActive(run, vm.liveIds, !vm.hcDown);
         const pinned = vm.pinnedIds.has(ticket.work_id);
         const blockReason = launchBlockReason(vm, { repo: ticket.repo, sourceKind: "tracker", blockedBy: ticket.blocked_by, activeRun: lost ? null : run });
         const canFix = Boolean(ticket.pr && (ticket.pr.ci === "fail" || ticket.pr.review === "changes-needed"));
         const fixReason = launchBlockReason(vm, { repo: ticket.repo, sourceKind: "forge", activeRun: lost ? null : run });
-        const stateColor = ticket.state === "ready" ? t.done : ticket.state === "started" ? t.working : ticket.state === "blocked" ? t.blocked : t.muted;
+        const stateColor = active ? t.working : ticket.state === "ready" ? t.done : ticket.state === "started" ? t.working : ticket.state === "blocked" ? t.blocked : t.muted;
         const prCi = ticket.pr ? ciTone(t, ticket.pr.ci) : null;
 
         return card(t, `tkt-${ticket.work_id}`, down ? `${t.blocked}55` : t.border)
@@ -656,12 +677,12 @@ export function renderTicketsTab(t, vm, ui, handlers) {
               .child(div().text_size(11).font_semibold().text_color(t.accent).child(ticket.key))
               .when(Boolean(ticket.priority), (row) => row.child(badge(t, ticket.priority, ticket.priority === "P0" ? t.blocked : t.working)))
               .child(div().text_size(11).text_color(t.muted).child(shortRepo(ticket.repo)))
-              .when(pinned, (row) => row.child(badge(t, "↑ #1", t.accent)))
+              .when(pinned && !active, (row) => row.child(badge(t, "↑ #1", t.accent)))
               .child(div().flex_1())
-              .child(badge(t, down ? "Source en erreur" : ticket.state, down ? t.blocked : stateColor)),
+              .child(badge(t, down ? "Source en erreur" : active ? "En cours" : ticket.state, down ? t.blocked : stateColor)),
           )
           .child(div().text_size(12).font_semibold().text_color(t.foreground).child(oneLine(ticket.title, ui.compact ? 72 : 128)))
-          .when(Boolean(blockReason) && ticket.state === "ready", (el) =>
+          .when(Boolean(blockReason) && ticket.state === "ready" && !active, (el) =>
             el.child(div().text_size(10.5).text_color(t.blocked).child(`Lancer désactivé : ${blockReason}`)),
           )
           .when(Boolean(fixReason) && canFix, (el) =>
@@ -677,7 +698,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
               .when(lost, (row) => row.child(badge(t, "Terminal disparu après redémarrage", t.working)))
               .child(div().text_size(10.5).text_color(t.dim).child(formatAge(ticket.updated_at, ui.nowMs)))
               .child(div().flex_1())
-              .when(ticket.state === "ready", (row) =>
+              .when(ticket.state === "ready" && !active, (row) =>
                 row
                   .child(actionButton(t, `pin-tkt-${ticket.work_id}`, pinned ? "Retirer #1" : "↑ Passer en #1", busyCfg, (cx) => handlers.togglePin(ticket.work_id, !pinned, cx)))
                   .child(actionButton(t, `launch-tkt-${ticket.work_id}`, "Lancer", Boolean(blockReason), (cx) => handlers.openTicketLaunch(ticket, blockReason, cx), !blockReason, blockReason)),
@@ -700,7 +721,14 @@ export function renderPrsTab(t, vm, ui, handlers) {
   const { reviews, capacity } = vm.state;
   const busyCfg = ui.busyAction?.startsWith("cfg:");
   const visible = ui.actionableOnly
-    ? reviews.filter((review) => isReviewActionable(review) && !isSourceDown(vm.state, review.repo, "forge"))
+    ? reviews.filter((review) => {
+        const run = review.run_id ? vm.runs.get(review.run_id) : null;
+        return (
+          isReviewActionable(review) &&
+          !isSourceDown(vm.state, review.repo, "forge") &&
+          !isRunActive(run, vm.liveIds, !vm.hcDown)
+        );
+      })
     : reviews;
 
   return v_flex()
@@ -732,6 +760,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
         const repoCap = capacity?.repos?.[review.repo];
         const run = review.run_id ? vm.runs.get(review.run_id) : null;
         const lost = isLostRun(run, vm.liveIds, !vm.hcDown);
+        const active = isRunActive(run, vm.liveIds, !vm.hcDown);
         const blockReason = launchBlockReason(vm, { repo: review.repo, sourceKind: "forge", activeRun: lost ? null : run });
         const ci = ciTone(t, review.ci);
         const verdict = verdictTone(t, review.verdict, review.head_sha);
@@ -744,11 +773,12 @@ export function renderPrsTab(t, vm, ui, handlers) {
               .child(div().text_size(11).text_color(t.muted).child(shortRepo(review.repo)))
               .when(review.is_draft, (row) => row.child(badge(t, "Brouillon", t.dim)))
               .when(Boolean(repoCap?.public), (row) => row.child(badge(t, "Public", t.muted)))
+              .when(active, (row) => row.child(badge(t, "En cours", t.working)))
               .child(div().flex_1())
               .child(badge(t, ci.label, ci.color)),
           )
           .child(div().text_size(12).font_semibold().text_color(t.foreground).child(oneLine(review.title, ui.compact ? 72 : 128)))
-          .when(Boolean(blockReason) && isReviewActionable(review), (el) =>
+          .when(Boolean(blockReason) && isReviewActionable(review) && !active, (el) =>
             el.child(div().text_size(10.5).text_color(t.blocked).child(`Relire désactivé : ${blockReason}`)),
           )
           .child(
@@ -760,7 +790,7 @@ export function renderPrsTab(t, vm, ui, handlers) {
               .when(lost, (row) => row.child(badge(t, "Terminal disparu après redémarrage", t.working)))
               .child(div().text_size(10.5).text_color(t.dim).child(formatAge(review.updated_at, ui.nowMs)))
               .child(div().flex_1())
-              .when(isReviewActionable(review), (row) =>
+              .when(isReviewActionable(review) && !active, (row) =>
                 row.child(actionButton(t, `launch-pr-${review.work_id}`, "Relire", Boolean(blockReason), (cx) => handlers.openReviewLaunch(review, blockReason, cx), !blockReason, blockReason)),
               )
               .when(Boolean(run?.terminal_id && !vm.hcDown && !lost), (row) =>

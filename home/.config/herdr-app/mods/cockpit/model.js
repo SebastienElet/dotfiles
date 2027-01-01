@@ -115,6 +115,12 @@ export function isReviewActionable(review) {
   return !review.verdict || review.verdict.sha !== review.head_sha;
 }
 
+export function isRunActive(run, liveIds, hcOk) {
+  if (!run) return false;
+  if (run.state !== "active" && run.state !== "launching" && run.state !== "reserved") return false;
+  return !isLostRun(run, liveIds, hcOk);
+}
+
 export function launchBlockReason(vm, { repo, sourceKind, blockedBy = [], activeRun = null }) {
   if (!vm) return "État indisponible";
   if (vm.stale) return "État obsolète (> 15 min)";
@@ -252,10 +258,16 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
     (item) => CATEGORY_META[item.category]?.actionable && item.delivery !== "applied",
   ).length;
   const actionableTickets = (state.tickets ?? []).filter(
-    (ticket) => ticket.state === "ready" && !isSourceDown(state, ticket.repo, "tracker"),
+    (ticket) =>
+      ticket.state === "ready" &&
+      !isSourceDown(state, ticket.repo, "tracker") &&
+      !isRunActive(ticket.run_id ? runs.get(ticket.run_id) : null, liveIds, !hcDown),
   ).length;
   const actionableReviews = (state.reviews ?? []).filter(
-    (review) => isReviewActionable(review) && !isSourceDown(state, review.repo, "forge"),
+    (review) =>
+      isReviewActionable(review) &&
+      !isSourceDown(state, review.repo, "forge") &&
+      !isRunActive(review.run_id ? runs.get(review.run_id) : null, liveIds, !hcDown),
   ).length;
   const actionableQueue = (state.queue ?? []).filter((entry) => entry.launchable).length;
 
