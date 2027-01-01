@@ -19,6 +19,7 @@ import {
 } from "herdr";
 import {
   TABS,
+  applyOptimisticConfig,
   buildPromptPreview,
   buildViewModel,
   defaultProductConfirmNote,
@@ -72,8 +73,12 @@ export default class Cockpit extends View {
     this.watchHandle = null;
     this.polling = false;
     this.reading = false;
+    this.pendingReread = false;
+    this.readPromise = null;
     this.refreshing = false;
     this.busyAction = null;
+    this.busyConfig = null;
+    this.pendingConfig = null;
     this.actionNotice = null;
     this.replyingFp = null;
     this.productConfirm = null;
@@ -179,26 +184,46 @@ export default class Cockpit extends View {
     });
   }
 
+  effectiveState() {
+    return applyOptimisticConfig(this.parsed.state, this.pendingConfig);
+  }
+
   async readStateOnce() {
-    if (this.reading) return;
-    this.reading = true;
-    try {
-      const text = await readTextFile(this.stateFile);
-      this.parsed = parseState(text);
-      for (const item of this.parsed.state?.interventions ?? []) {
-        const local = this.localDeliveries[item.fingerprint];
-        if (local) {
-          const merged = mergeDeliveryState(item.delivery, local);
-          if (merged === item.delivery && item.delivery !== "sending") {
-            delete this.localDeliveries[item.fingerprint];
-          }
-        }
-      }
-    } catch (err) {
-      this.parsed = { kind: "invalid", state: null, error: oneLine(err?.message ?? String(err), 120) };
-    } finally {
-      this.reading = false;
+    if (this.reading) {
+      this.pendingReread = true;
+      if (this.readPromise) await this.readPromise;
+      return;
     }
+    this.reading = true;
+    const runRead = (async () => {
+      try {
+        do {
+          this.pendingReread = false;
+          try {
+            const text = await readTextFile(this.stateFile);
+            if (this.closed) return;
+            this.parsed = parseState(text);
+            for (const item of this.parsed.state?.interventions ?? []) {
+              const local = this.localDeliveries[item.fingerprint];
+              if (local) {
+                const merged = mergeDeliveryState(item.delivery, local);
+                if (merged === item.delivery && item.delivery !== "sending") {
+                  delete this.localDeliveries[item.fingerprint];
+                }
+              }
+            }
+          } catch (err) {
+            if (this.closed) return;
+            this.parsed = { kind: "invalid", state: null, error: oneLine(err?.message ?? String(err), 120) };
+          }
+        } while (this.pendingReread && !this.closed);
+      } finally {
+        this.reading = false;
+        this.readPromise = null;
+      }
+    })();
+    this.readPromise = runRead;
+    await runRead;
   }
 
   loadState(cx) {
@@ -258,12 +283,46 @@ export default class Cockpit extends View {
     });
   }
 
+  runConfigMutation(key, args, cx, optimistic = null) {
+    if (this.closed || checking() || this.busyConfig) return;
+    this.busyConfig = key;
+    this.pendingConfig = optimistic;
+    this.actionNotice = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const res = await exec("cockpit-config", args, { timeout: ACTION_TIMEOUT_MS });
+        if (res.code !== 0) {
+          this.pendingConfig = null;
+          this.setNotice(res.code === 6 ? "warn" : "error", res.stderr || res.stdout || `cockpit-config code ${res.code}`);
+        }
+      } catch (err) {
+        this.pendingConfig = null;
+        this.setNotice("error", err?.message ?? String(err));
+      } finally {
+        await this.readStateOnce();
+        this.pendingConfig = null;
+        this.busyConfig = null;
+        if (!this.closed) cx.notify();
+      }
+    });
+  }
+
   setConfig(key, value, cx) {
-    this.runMutation(`cfg:${key}`, "cockpit-config", ["set", key, JSON.stringify(value)], cx, ACTION_TIMEOUT_MS, () => {});
+    this.runConfigMutation(
+      `cfg:${key}`,
+      ["set", key, JSON.stringify(value)],
+      cx,
+      { key, value },
+    );
   }
 
   togglePin(workId, pin, cx) {
-    this.runMutation(`cfg:pin:${workId}`, "cockpit-config", [pin ? "pin" : "unpin", workId], cx, ACTION_TIMEOUT_MS, () => {});
+    this.runConfigMutation(
+      `cfg:pin:${workId}`,
+      [pin ? "pin" : "unpin", workId],
+      cx,
+    );
   }
 
   openLaunchDrawer(spec, cx) {
@@ -293,7 +352,7 @@ export default class Cockpit extends View {
   confirmLaunch(cx) {
     const drawer = this.drawer;
     if (!drawer) return;
-    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const vm = buildViewModel(this.effectiveState(), terminals(), Date.now(), this.localDeliveries);
     const liveBlockReason = drawerLaunchBlockReason(vm, drawer);
     if (liveBlockReason) {
       this.drawer = { ...drawer, blockReason: liveBlockReason };
@@ -558,7 +617,8 @@ export default class Cockpit extends View {
     const active = vm?.state?.capacity?.active ?? 0;
     const maxActive = vm?.state?.capacity?.max_active ?? 0;
     const paused = Boolean(vm?.state?.paused);
-    const busyCfg = this.busyAction?.startsWith("cfg:");
+    const busyCfg = Boolean(this.busyConfig);
+    const pendingPause = this.busyConfig === "cfg:paused";
     const refreshTip = vm ? `Actualiser · maj ${vm.ageLabel}` : "Actualiser";
     return h_flex()
       .h(36).pl(14).pr(10).gap(8).flex_none().items_center()
@@ -576,15 +636,22 @@ export default class Cockpit extends View {
           .child(
             h_flex()
               .id("header-toggle-pause").role("button").px(6).py(2).gap(5).rounded(5).flex_none().items_center()
-              .text_size(11).cursor_pointer()
-              .text_color(paused ? t.dim : t.muted)
-              .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .tooltip(paused ? "Auto en pause — cliquer pour activer" : "Auto actif — cliquer pour mettre en pause")
-              .on_click((_e, cx) => {
-                if (!busyCfg) this.setConfig("paused", !paused, cx);
-              })
-              .child(div().size(5).rounded(3).flex_none().bg(paused ? t.dim : t.done))
-              .child(paused ? "Pause" : "Auto"),
+              .text_size(11)
+              .text_color(pendingPause ? t.working : paused ? t.dim : t.muted)
+              .when(busyCfg, (el) =>
+                el
+                  .opacity(0.55)
+                  .tooltip(pendingPause ? "Confirmation en cours…" : "Modification de configuration en cours…"),
+              )
+              .when(!busyCfg, (el) =>
+                el
+                  .cursor_pointer()
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .tooltip(paused ? "Auto en pause — cliquer pour activer" : "Auto actif — cliquer pour mettre en pause")
+                  .on_click((_e, cx) => this.setConfig("paused", !paused, cx)),
+              )
+              .child(div().size(5).rounded(3).flex_none().bg(pendingPause ? t.working : paused ? t.dim : t.done))
+              .child(pendingPause ? (paused ? "Pause…" : "Auto…") : paused ? "Pause" : "Auto"),
           ),
       )
       .child(div().flex_1())
@@ -675,7 +742,7 @@ export default class Cockpit extends View {
     const t = theme();
     const nowMs = Date.now();
     const compact = this.width < 360;
-    const vm = buildViewModel(this.parsed.state, terminals(), nowMs, this.localDeliveries);
+    const vm = buildViewModel(this.effectiveState(), terminals(), nowMs, this.localDeliveries);
 
     const handlers = {
       setHoveredRow: (id, on, nextCx) => {
@@ -829,6 +896,7 @@ export default class Cockpit extends View {
       foldedSections: this.foldedSections,
       actionableOnly: this.activeTab === "tickets" ? this.ticketsActionableOnly : this.prsActionableOnly,
       busyAction: this.busyAction,
+      busyConfig: this.busyConfig,
       replyingFp: this.replyingFp,
       productConfirm: this.productConfirm,
       arbitrateDrawerOpen: this.arbitrateDrawerOpen,

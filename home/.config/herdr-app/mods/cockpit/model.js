@@ -181,6 +181,47 @@ export function parseState(text) {
   }
 }
 
+const OPTIMISTIC_REPO_KEY_RE = /^repo\.([^/]+\/.+)\.(max_active|auto_tickets|auto_review)$/;
+
+export function applyOptimisticConfig(state, pendingConfig) {
+  if (!state || !pendingConfig) return state;
+  const { key, value } = pendingConfig;
+  if (key === "paused") {
+    return { ...state, paused: Boolean(value) };
+  }
+  if (key === "max_active") {
+    return {
+      ...state,
+      capacity: {
+        ...state.capacity,
+        max_active: value,
+      },
+    };
+  }
+  const match = OPTIMISTIC_REPO_KEY_RE.exec(key);
+  if (match) {
+    const [, repo, field] = match;
+    const repoCap = state.capacity?.repos?.[repo];
+    if (repoCap) {
+      if (field === "auto_review" && repoCap.public) return state;
+      return {
+        ...state,
+        capacity: {
+          ...state.capacity,
+          repos: {
+            ...state.capacity.repos,
+            [repo]: {
+              ...repoCap,
+              [field]: value,
+            },
+          },
+        },
+      };
+    }
+  }
+  return state;
+}
+
 export function mergeDeliveryState(serverState, localRecord) {
   const server = serverState || "none";
   if (!localRecord) return server;

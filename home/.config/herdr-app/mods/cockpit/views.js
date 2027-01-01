@@ -821,7 +821,7 @@ export function renderFileTab(t, vm, ui, handlers) {
   const { capacity, queue } = vm.state;
   const repoEntries = Object.entries(capacity?.repos ?? {});
   const maxActive = capacity?.max_active ?? 0;
-  const busyCfg = ui.busyAction?.startsWith("cfg:");
+  const busyCfg = Boolean(ui.busyConfig);
 
   return v_flex()
     .gap(6)
@@ -844,8 +844,10 @@ export function renderFileTab(t, vm, ui, handlers) {
           el.child(
             groupCard(
               t,
-              repoEntries.map(([repo, cap]) =>
-                h_flex()
+              repoEntries.map(([repo, cap]) => {
+                const pendingTkt = ui.busyConfig === `cfg:repo.${repo}.auto_tickets`;
+                const pendingRev = ui.busyConfig === `cfg:repo.${repo}.auto_review`;
+                return h_flex()
                   .id(`cap-repo-${repo}`).h(34).px(12).gap(8).items_center()
                   .hover((s) => s.bg(t.hover))
                   .child(
@@ -856,34 +858,56 @@ export function renderFileTab(t, vm, ui, handlers) {
                   .child(
                     div()
                       .id(`auto-tkt-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
-                      .text_size(11).cursor_pointer()
-                      .text_color(cap.auto_tickets ? t.done : t.dim)
-                      .hover((s) => s.bg(t.raised).text_color(t.foreground))
-                      .tooltip("Activer ou désactiver le lancement auto des tickets")
-                      .on_click((_e, cx) => {
-                        if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx);
-                      })
-                      .child(`Tickets ${cap.auto_tickets ? "ON" : "OFF"}`),
+                      .text_size(11)
+                      .text_color(pendingTkt ? t.working : cap.auto_tickets ? t.done : t.dim)
+                      .when(busyCfg, (item) =>
+                        item
+                          .opacity(0.55)
+                          .tooltip(pendingTkt ? "Confirmation en cours…" : "Modification de configuration en cours…"),
+                      )
+                      .when(!busyCfg, (item) =>
+                        item
+                          .cursor_pointer()
+                          .hover((s) => s.bg(t.raised).text_color(t.foreground))
+                          .tooltip("Activer ou désactiver le lancement auto des tickets")
+                          .on_click((_e, cx) => handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx)),
+                      )
+                      .child(
+                        pendingTkt
+                          ? `Tickets ${cap.auto_tickets ? "ON…" : "OFF…"}`
+                          : `Tickets ${cap.auto_tickets ? "ON" : "OFF"}`,
+                      ),
                   )
                   .child(
                     div()
                       .id(`auto-rev-${repo}`).role("button").px(6).py(2).rounded(5).flex_none()
                       .text_size(11)
-                      .text_color(cap.public ? t.dim : cap.auto_review ? t.done : t.dim)
+                      .text_color(cap.public ? t.dim : pendingRev ? t.working : cap.auto_review ? t.done : t.dim)
                       .when(cap.public, (item) => item.opacity(0.45).tooltip("Auto-review verrouillé sur les dépôts publics"))
-                      .when(!cap.public, (item) =>
-                        item.cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground))
-                          .tooltip("Activer ou désactiver l'auto-review des PR")
-                          .on_click((_e, cx) => {
-                            if (!busyCfg) handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx);
-                          }),
+                      .when(!cap.public && busyCfg, (item) =>
+                        item
+                          .opacity(0.55)
+                          .tooltip(pendingRev ? "Confirmation en cours…" : "Modification de configuration en cours…"),
                       )
-                      .child(cap.public ? "PR" : `PR ${cap.auto_review ? "ON" : "OFF"}`),
+                      .when(!cap.public && !busyCfg, (item) =>
+                        item
+                          .cursor_pointer()
+                          .hover((s) => s.bg(t.raised).text_color(t.foreground))
+                          .tooltip("Activer ou désactiver l'auto-review des PR")
+                          .on_click((_e, cx) => handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx)),
+                      )
+                      .child(
+                        cap.public
+                          ? "PR"
+                          : pendingRev
+                            ? `PR ${cap.auto_review ? "ON…" : "OFF…"}`
+                            : `PR ${cap.auto_review ? "ON" : "OFF"}`,
+                      ),
                   )
                   .child(div().text_size(11).text_color(t.dim).child(`${cap.active}/${cap.max_active}`))
                   .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
-                  .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx))),
-              ),
+                  .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx)));
+              }),
             ),
           ),
         ),
@@ -984,7 +1008,7 @@ export function renderFileTab(t, vm, ui, handlers) {
 
 export function renderTicketsTab(t, vm, ui, handlers) {
   const { tickets } = vm.state;
-  const busyCfg = ui.busyAction?.startsWith("cfg:");
+  const busyCfg = Boolean(ui.busyConfig);
 
   const enriched = tickets.map((ticket) => {
     const down = isSourceDown(vm.state, ticket.repo, "tracker");
