@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, home, run, settings, theme, window } from "herdr";
 
@@ -7,17 +7,8 @@ const DISK_POLL_EVERY = 15;
 const EXEC_TIMEOUT_MS = 3000;
 const RAIL_WIDTH_PX = 64;
 
-const CPU_WARN_PCT = 70;
-const CPU_CRIT_PCT = 90;
-
-const MEM_WARN_FREE_PCT = 30;
-const MEM_CRIT_FREE_PCT = 15;
-const SWAP_WARN_MIB = 4096;
-
-const DISK_WARN_FREE_FRAC = 0.2;
-const DISK_CRIT_FREE_FRAC = 0.1;
-const DISK_WARN_FREE_GIB = 40;
-const DISK_CRIT_FREE_GIB = 15;
+const WARN_USED_PCT = 80;
+const CRIT_USED_PCT = 95;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -132,17 +123,23 @@ function formatSwap(swapUsedMiB) {
   return `${Math.round(swapUsedMiB)}M`;
 }
 
+function levelTag(level) {
+  if (level === "crit") return " · error";
+  if (level === "warn") return " · alert";
+  return "";
+}
+
 function evaluateCpu(cpu) {
   if (!cpu) {
     return { level: "idle", pct: 0, detail: "CPU unavailable" };
   }
   const pct = Math.round(clamp(cpu.usedPct, 0, 100));
   const level =
-    pct >= CPU_CRIT_PCT ? "crit" : pct >= CPU_WARN_PCT ? "warn" : "ok";
+    pct >= CRIT_USED_PCT ? "crit" : pct >= WARN_USED_PCT ? "warn" : "ok";
   return {
     level,
     pct,
-    detail: `CPU ${pct}% (${cpu.user}% user, ${cpu.sys}% sys)`,
+    detail: `CPU ${pct}% (${cpu.user}% user, ${cpu.sys}% sys)${levelTag(level)}`,
   };
 }
 
@@ -154,42 +151,43 @@ function evaluateMemory(sysctl, freePct) {
     return { level: "idle", pct: 0, detail: "MEM unavailable" };
   }
 
+  const usedPct = freePct !== null ? clamp(100 - freePct, 0, 100) : null;
+  const usedRounded = usedPct !== null ? Math.round(usedPct) : null;
+
   let level = "ok";
   if (
     (pressureLevel !== null && pressureLevel >= 4) ||
-    (freePct !== null && freePct <= MEM_CRIT_FREE_PCT)
+    (usedRounded !== null && usedRounded >= CRIT_USED_PCT)
   ) {
     level = "crit";
   } else if (
     (pressureLevel !== null && pressureLevel >= 2) ||
-    (freePct !== null && freePct <= MEM_WARN_FREE_PCT) ||
-    (swapUsedMiB !== null && swapUsedMiB >= SWAP_WARN_MIB)
+    (usedRounded !== null && usedRounded >= WARN_USED_PCT)
   ) {
     level = "warn";
   }
 
-  const usedPct = freePct !== null ? clamp(100 - freePct, 0, 100) : null;
-  let usage =
+  const usage =
     usedPct !== null
       ? usedPct / 100
       : pressureLevel >= 4
-        ? 0.92
+        ? 0.95
         : pressureLevel >= 2
-          ? 0.74
+          ? 0.8
           : 0.25;
-  if (level === "crit") usage = Math.max(usage, 0.88);
-  else if (level === "warn") usage = Math.max(usage, 0.72);
 
   const parts = [];
-  if (usedPct !== null) parts.push(`MEM ${Math.round(usedPct)}% used`);
+  if (usedRounded !== null) parts.push(`MEM ${usedRounded}% used`);
   else parts.push(`MEM pressure ${level}`);
+  if (pressureLevel !== null && pressureLevel >= 4) parts.push("critical pressure");
+  else if (pressureLevel !== null && pressureLevel >= 2) parts.push("elevated pressure");
   const swapLabel = formatSwap(swapUsedMiB);
   if (swapLabel && swapUsedMiB > 0) parts.push(`swap ${swapLabel}`);
 
   return {
     level,
     pct: quantizePct(usage),
-    detail: parts.join(", "),
+    detail: `${parts.join(", ")}${levelTag(level)}`,
   };
 }
 
@@ -198,47 +196,34 @@ function evaluateDisk(disk) {
     return { level: "idle", pct: 0, detail: "SSD unavailable" };
   }
   const { freeFraction, availGiB } = disk;
-  let level = "ok";
-  if (freeFraction <= DISK_CRIT_FREE_FRAC || availGiB <= DISK_CRIT_FREE_GIB) {
-    level = "crit";
-  } else if (
-    freeFraction <= DISK_WARN_FREE_FRAC ||
-    availGiB <= DISK_WARN_FREE_GIB
-  ) {
-    level = "warn";
-  }
-
   const usedFraction = clamp(1 - freeFraction, 0, 1);
-  let usage = usedFraction;
-  if (level === "crit") usage = Math.max(usage, 0.9);
-  else if (level === "warn") usage = Math.max(usage, 0.78);
+  const usedPct = Math.round(usedFraction * 100);
+  const level =
+    usedPct >= CRIT_USED_PCT ? "crit" : usedPct >= WARN_USED_PCT ? "warn" : "ok";
 
   const freeLabel =
     availGiB >= 10 ? `${Math.round(availGiB)}G` : `${availGiB.toFixed(1)}G`;
   return {
     level,
-    pct: quantizePct(usage),
-    detail: `SSD ${Math.round(usedFraction * 100)}% used (${freeLabel} free)`,
+    pct: quantizePct(usedFraction),
+    detail: `SSD ${usedPct}% used (${freeLabel} free)${levelTag(level)}`,
   };
 }
 
-function healthColor(t, level, pct) {
-  if (level === "crit") return t.blocked;
-  if (level === "warn") return t.working;
-  if (level === "ok") {
-    if (pct <= 0) return t.done;
-    return t.blue || "#3b82f6";
-  }
+function healthColor(t, level) {
+  if (level === "crit" || level === "warn") return t.blocked;
+  if (level === "ok") return t.muted;
   return t.border;
 }
 
-function levelStyle(t, level, pct) {
-  const color = healthColor(t, level, pct);
+function levelStyle(t, level) {
+  const color = healthColor(t, level);
   if (level === "crit") {
     return {
       bar: color,
       dot: color,
       label: color,
+      icon: "error",
       pulse: true,
     };
   }
@@ -247,6 +232,7 @@ function levelStyle(t, level, pct) {
       bar: color,
       dot: color,
       label: color,
+      icon: "alert",
       pulse: false,
     };
   }
@@ -254,21 +240,28 @@ function levelStyle(t, level, pct) {
     bar: color,
     dot: color,
     label: t.muted,
+    icon: null,
     pulse: false,
   };
 }
 
 function renderColumn(id, label, metric, t) {
-  const s = levelStyle(t, metric.level, metric.pct);
-  const dot = div()
-    .id(`pulse-${id}-dot`)
-    .size(5)
-    .flex_none()
-    .rounded_full()
-    .bg(s.dot)
-    .when(s.pulse, (el) =>
-      el.loop("opacity", { from: 0.3, to: 1, period: 1400 }),
-    );
+  const s = levelStyle(t, metric.level);
+  const indicator = s.icon
+    ? svg(`mods/system-pulse/icons/${s.icon}.svg`)
+        .id(`pulse-${id}-dot`)
+        .size(11)
+        .flex_none()
+        .text_color(s.dot)
+        .when(s.pulse, (el) =>
+          el.loop("opacity", { from: 0.3, to: 1, period: 1400 }),
+        )
+    : div()
+        .id(`pulse-${id}-dot`)
+        .size(5)
+        .flex_none()
+        .rounded_full()
+        .bg(s.dot);
 
   const track = h_flex()
     .w_full()
@@ -296,7 +289,7 @@ function renderColumn(id, label, metric, t) {
       h_flex()
         .items_center()
         .gap(5)
-        .child(dot)
+        .child(indicator)
         .child(
           div()
             .text_size(11)
@@ -309,12 +302,20 @@ function renderColumn(id, label, metric, t) {
 }
 
 function renderRailPill(id, metric, t) {
-  const s = levelStyle(t, metric.level, metric.pct);
+  const s = levelStyle(t, metric.level);
+  const emptyAlert = metric.pct <= 0 && (metric.level === "warn" || metric.level === "crit");
   return h_flex()
+    .id(`pulse-rail-${id}-track`)
     .w(24)
     .h(3)
     .rounded_full()
     .bg(t.border)
+    .when(emptyAlert, (el) =>
+      el
+        .border(1)
+        .border_color(s.bar)
+        .when(s.pulse, (b) => b.loop("opacity", { from: 0.35, to: 1, period: 1400 })),
+    )
     .overflow_hidden()
     .when(metric.pct > 0, (el) =>
       el.child(

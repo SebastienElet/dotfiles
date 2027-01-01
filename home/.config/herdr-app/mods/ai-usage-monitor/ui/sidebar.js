@@ -1,17 +1,20 @@
 // Compact left-sidebar view (`props: { mode: "sidebar" }`) designed to dock
 // under Herdr's Agents list: one quiet row per live provider with a mini bar,
-// remaining %, and reset countdown (or depletion forecast).
-import { div } from "gpui-kit";
+// remaining %, and reset countdown (or depletion forecast), plus a compact
+// pill stack when folded to the 44px rail.
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run } from "herdr";
+import { run, settings } from "herdr";
 import {
   clampFraction,
   computeWindowPace,
   formatDuration,
   formatContextFill,
   groupDepletionForecast,
-  healthColor,
+  healthLevel,
 } from "../format.js";
+
+const RAIL_WIDTH_PX = 64;
 
 function governingBucketForGroup(group, barWindow) {
   let chosen = null;
@@ -43,17 +46,87 @@ function governingBucketForGroup(group, barWindow) {
   return chosen;
 }
 
-function paceColor(t, pace) {
-  if (!pace) return t.dim;
-  if (pace.deltaPct <= -30) return t.blocked;
-  if (pace.deltaPct <= -10) return t.working;
-  if (pace.deltaPct >= 15) return t.done;
+function providerAttention(frac, inc) {
+  const level = healthLevel(frac);
+  const hasInc = Boolean(inc && inc.indicator && inc.indicator !== "none");
+  const majorInc = Boolean(hasInc && (inc.indicator === "major" || inc.indicator === "critical"));
+  if (level === "critical" || majorInc) {
+    return { level, hasInc, majorInc, state: "error" };
+  }
+  if (level === "warning" || hasInc) {
+    return { level, hasInc, majorInc, state: "alert" };
+  }
+  return { level, hasInc, majorInc, state: "normal" };
+}
+
+function paceColor(t, pace, state) {
+  if (state !== "normal" && pace && pace.deltaPct <= -10) return t.blocked;
   return t.dim;
 }
 
 function formatPaceDelta(pace) {
   if (!pace) return "";
   return pace.deltaPct > 0 ? `+${pace.deltaPct}%` : `${pace.deltaPct}%`;
+}
+
+function renderIndicator(id, t, state, color) {
+  if (state === "error") {
+    return svg("mods/ai-usage-monitor/icons/error.svg")
+      .id(`sb-${id}-dot`)
+      .size(11)
+      .flex_none()
+      .text_color(t.blocked)
+      .loop("opacity", { from: 0.3, to: 1, period: 1400 });
+  }
+  if (state === "alert") {
+    return svg("mods/ai-usage-monitor/icons/alert.svg")
+      .id(`sb-${id}-dot`)
+      .size(11)
+      .flex_none()
+      .text_color(t.blocked);
+  }
+  return div().id(`sb-${id}-dot`).size(5).rounded_full().flex_none().bg(color);
+}
+
+function buildProviderTooltip(name, pctNum, usedPct, attn, rightSub, forecast) {
+  const parts = [`${name} ${pctNum}% left (${usedPct}% used)`];
+  if (attn.level === "critical") parts.push("error");
+  else if (attn.level === "warning") parts.push("alert");
+  if (attn.hasInc) parts.push(attn.majorInc ? "provider outage" : "provider degraded");
+  if (rightSub) parts.push(forecast ? rightSub : `resets in ${rightSub}`);
+  return parts.join(" · ");
+}
+
+function renderRailPill(id, pctNum, state, t) {
+  const vivid = state !== "normal";
+  const fillColor = vivid ? t.blocked : t.muted;
+  const emptyAlert = pctNum <= 0 && vivid;
+  return h_flex()
+    .id(`sb-rail-${id}-track`)
+    .w(24)
+    .h(3)
+    .rounded_full()
+    .bg(t.border)
+    .when(emptyAlert, (el) =>
+      el
+        .border(1)
+        .border_color(t.blocked)
+        .when(state === "error", (b) => b.loop("opacity", { from: 0.35, to: 1, period: 1400 })),
+    )
+    .overflow_hidden()
+    .when(pctNum > 0, (el) =>
+      el.child(
+        div()
+          .id(`sb-rail-${id}-fill`)
+          .h_full()
+          .w(`${pctNum}%`)
+          .rounded_full()
+          .bg(fillColor)
+          .when(state === "error", (bar) =>
+            bar.loop("opacity", { from: 0.35, to: 1, period: 1400 }),
+          ),
+      ),
+    );
 }
 
 export function renderSidebarView(view, t, machine, snapshots) {
@@ -78,6 +151,99 @@ export function renderSidebarView(view, t, machine, snapshots) {
       highCtx = { agent: a, ctx };
     }
   }
+  const highCtxState = highCtx
+    ? highCtx.ctx.level === "critical"
+      ? "error"
+      : highCtx.ctx.level === "warning"
+        ? "alert"
+        : "normal"
+    : "normal";
+
+  const rows = groups.map((g) => {
+    const frac = clampFraction(g.summary.maxFrac);
+    const pctNum = Math.round(frac * 100);
+    const usedPct = 100 - pctNum;
+    const attn = providerAttention(frac, incidents[g.provider.id]);
+    const isActive = g.provider.id === activeAgentId;
+    const bucket = governingBucketForGroup(g, barWindow);
+    const pace = bucket
+      ? computeWindowPace(bucket.window, bucket.remainingFraction, bucket.resetMs, view.now)
+      : null;
+    const forecast = groupDepletionForecast(g.live, historyMap, view.now);
+    const resetMs =
+      bucket?.resetMs && bucket.resetMs > view.now ? bucket.resetMs : g.summary.soonestReset;
+    const rightSub = forecast
+      ? `out ~${formatDuration(forecast.etaMs)}`
+      : resetMs && resetMs > view.now
+        ? formatDuration(resetMs - view.now)
+        : "";
+    const paceTag = !forecast && pace ? formatPaceDelta(pace) : "";
+    const tooltip = buildProviderTooltip(
+      g.provider.shortName,
+      pctNum,
+      usedPct,
+      attn,
+      rightSub,
+      forecast,
+    );
+    return { g, pctNum, attn, isActive, pace, forecast, rightSub, paceTag, tooltip };
+  });
+
+  const zoom = settings()?.zoom || 1;
+  const narrow = (view.sidebarWidth || 268) / zoom <= RAIL_WIDTH_PX;
+  const onSize = (size, cx) => {
+    if (Math.abs(size.width - (view.sidebarWidth || 268)) >= 2) {
+      view.sidebarWidth = size.width;
+      cx.notify();
+    }
+  };
+
+  if (narrow) {
+    const tooltipParts = rows.map((r) => r.tooltip);
+    if (highCtx) {
+      tooltipParts.push(
+        `${highCtx.agent.programName} context ${highCtx.ctx.pct}%${highCtxState !== "normal" ? ` · ${highCtxState}` : ""}`,
+      );
+    }
+    const railTooltip =
+      tooltipParts.length > 0
+        ? `${tooltipParts.join(" · ")} · Click for details`
+        : "No active providers · Click for details";
+
+    return v_flex()
+      .id("ai-usage-sidebar-root")
+      .size_full()
+      .px(6)
+      .py(4)
+      .items_center()
+      .justify_center()
+      .bg(t.chrome)
+      .border_t(1)
+      .border_color(t.border)
+      .on_size_change(onSize)
+      .child(
+        v_flex()
+          .id("ai-usage-sidebar-rail-card")
+          .px(4)
+          .py(4)
+          .gap(4)
+          .rounded(6)
+          .items_center()
+          .justify_center()
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover))
+          .tooltip(railTooltip)
+          .on_mouse_down("left", stop)
+          .on_click(openFull)
+          .when(rows.length === 0, (el) =>
+            el.child(div().w(24).h(3).rounded_full().bg(t.border)),
+          )
+          .children(rows.map((r) => renderRailPill(r.g.provider.id, r.pctNum, r.attn.state, t)))
+          .when(Boolean(highCtx), (el) =>
+            el.child(renderRailPill("ctx", highCtx.ctx.pct, highCtxState, t)),
+          ),
+      );
+  }
 
   return v_flex()
     .id("ai-usage-sidebar-root")
@@ -89,7 +255,8 @@ export function renderSidebarView(view, t, machine, snapshots) {
     .bg(t.chrome)
     .border_t(1)
     .border_color(t.border)
-    .when(groups.length === 0, (el) =>
+    .on_size_change(onSize)
+    .when(rows.length === 0, (el) =>
       el.child(
         div()
           .id("ai-usage-sidebar-empty")
@@ -106,30 +273,11 @@ export function renderSidebarView(view, t, machine, snapshots) {
       ),
     )
     .children(
-      groups.map((g) => {
-        const frac = clampFraction(g.summary.maxFrac);
-        const pctNum = Math.round(frac * 100);
-        const inc = incidents[g.provider.id];
-        const hasInc = Boolean(inc && inc.indicator && inc.indicator !== "none");
-        const dotColor = hasInc
-          ? inc.indicator === "major" || inc.indicator === "critical"
-            ? t.blocked
-            : t.working
-          : healthColor(t, frac);
-        const isActive = g.provider.id === activeAgentId;
-        const bucket = governingBucketForGroup(g, barWindow);
-        const pace = bucket
-          ? computeWindowPace(bucket.window, bucket.remainingFraction, bucket.resetMs, view.now)
-          : null;
-        const forecast = groupDepletionForecast(g.live, historyMap, view.now);
-        const resetMs =
-          bucket?.resetMs && bucket.resetMs > view.now ? bucket.resetMs : g.summary.soonestReset;
-        const rightSub = forecast
-          ? `out ~${formatDuration(forecast.etaMs)}`
-          : resetMs && resetMs > view.now
-            ? formatDuration(resetMs - view.now)
-            : "";
-        const paceTag = !forecast && pace ? formatPaceDelta(pace) : "";
+      rows.map(({ g, pctNum, attn, isActive, pace, forecast, rightSub, paceTag, tooltip }) => {
+        const vivid = attn.state !== "normal";
+        const gaugeColor = vivid ? t.blocked : t.muted;
+        const valueColor = vivid ? t.blocked : isActive ? t.foreground : t.muted;
+        const emptyAlert = pctNum <= 0 && vivid;
 
         return v_flex()
           .id(`sb-prov-${g.provider.id}`)
@@ -140,6 +288,7 @@ export function renderSidebarView(view, t, machine, snapshots) {
           .when(isActive, (el) => el.bg(t.selected))
           .cursor_pointer()
           .hover((s) => s.bg(isActive ? t.selected : t.hover))
+          .tooltip(`${tooltip} · Click for details`)
           .on_mouse_down("left", stop)
           .on_click(openFull)
           .child(
@@ -153,12 +302,12 @@ export function renderSidebarView(view, t, machine, snapshots) {
                   .min_w(0)
                   .gap(5)
                   .items_center()
-                  .child(div().size(5).rounded_full().flex_none().bg(dotColor))
+                  .child(renderIndicator(`prov-${g.provider.id}`, t, attn.state, gaugeColor))
                   .child(
                     div()
                       .text_size(11)
                       .font_medium()
-                      .text_color(isActive ? t.foreground : t.muted)
+                      .text_color(vivid ? t.blocked : isActive ? t.foreground : t.muted)
                       .truncate()
                       .child(g.provider.shortName),
                   ),
@@ -173,7 +322,7 @@ export function renderSidebarView(view, t, machine, snapshots) {
                       div()
                         .text_size(9.5)
                         .font_medium()
-                        .text_color(paceColor(t, pace))
+                        .text_color(paceColor(t, pace, attn.state))
                         .child(paceTag),
                     ),
                   )
@@ -181,7 +330,7 @@ export function renderSidebarView(view, t, machine, snapshots) {
                     el.child(
                       div()
                         .text_size(9.5)
-                        .text_color(forecast ? t.blocked : t.dim)
+                        .text_color(forecast && vivid ? t.blocked : t.dim)
                         .child(rightSub),
                     ),
                   )
@@ -189,7 +338,7 @@ export function renderSidebarView(view, t, machine, snapshots) {
                     div()
                       .text_size(11)
                       .font_semibold()
-                      .text_color(dotColor)
+                      .text_color(valueColor)
                       .child(g.summary.text),
                   ),
               ),
@@ -201,9 +350,10 @@ export function renderSidebarView(view, t, machine, snapshots) {
               .h(5)
               .rounded_full()
               .bg(t.border)
+              .when(emptyAlert, (el) => el.border(1).border_color(t.blocked))
               .overflow_hidden()
               .when(pctNum > 0, (el) =>
-                el.child(div().h_full().w(`${pctNum}%`).rounded_full().bg(dotColor)),
+                el.child(div().h_full().w(`${pctNum}%`).rounded_full().bg(gaugeColor)),
               )
               .when(Boolean(pace && pace.expectedPct > 2 && pace.expectedPct < 98), (el) =>
                 el.child(
@@ -219,8 +369,10 @@ export function renderSidebarView(view, t, machine, snapshots) {
           );
       }),
     )
-    .when(Boolean(highCtx), (el) =>
-      el.child(
+    .when(Boolean(highCtx), (el) => {
+      const ctxVivid = highCtxState !== "normal";
+      const ctxTooltip = `${highCtx.agent.programName} context ${highCtx.ctx.pct}% (${highCtx.ctx.detail})${ctxVivid ? ` · ${highCtxState}` : ""}`;
+      return el.child(
         h_flex()
           .id(`sb-ctx-${highCtx.agent.address}`)
           .px(6)
@@ -231,9 +383,10 @@ export function renderSidebarView(view, t, machine, snapshots) {
           .rounded(6)
           .bg(t.surface)
           .border(1)
-          .border_color(highCtx.ctx.level === "critical" ? t.blocked : t.working)
+          .border_color(ctxVivid ? t.blocked : t.border)
           .cursor_pointer()
           .hover((s) => s.bg(t.hover))
+          .tooltip(ctxTooltip)
           .on_mouse_down("left", stop)
           .on_click(() => {
             try {
@@ -243,20 +396,28 @@ export function renderSidebarView(view, t, machine, snapshots) {
             }
           })
           .child(
-            div()
-              .text_size(10)
-              .text_color(t.muted)
-              .truncate()
-              .child(`${highCtx.agent.programName} context`),
+            h_flex()
+              .flex_1()
+              .min_w(0)
+              .gap(5)
+              .items_center()
+              .when(ctxVivid, (inner) => inner.child(renderIndicator("ctx", t, highCtxState, t.blocked)))
+              .child(
+                div()
+                  .text_size(10)
+                  .text_color(ctxVivid ? t.blocked : t.muted)
+                  .truncate()
+                  .child(`${highCtx.agent.programName} context`),
+              ),
           )
           .child(
             div()
               .flex_none()
               .text_size(10)
               .font_semibold()
-              .text_color(highCtx.ctx.level === "critical" ? t.blocked : t.working)
+              .text_color(ctxVivid ? t.blocked : t.muted)
               .child(highCtx.ctx.label),
           ),
-      ),
-    );
+      );
+    });
 }

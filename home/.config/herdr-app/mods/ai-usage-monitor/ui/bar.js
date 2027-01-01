@@ -11,6 +11,7 @@ import {
   estimateBurnEta,
   groupDepletionForecast,
   healthColor,
+  healthLevel,
   machineName,
 } from "../format.js";
 import {
@@ -81,7 +82,7 @@ function renderHoverAccountRow(
                   .bg(t.selected)
                   .text_size(9.5)
                   .font_medium()
-                  .text_color(t.accent)
+                  .text_color(t.foreground)
                   .child("active"),
               ),
             )
@@ -217,7 +218,7 @@ function renderHoverCardContent(view, t, machine, groups, activeAgentId) {
                             .bg(t.selected)
                             .text_size(9.5)
                             .font_medium()
-                            .text_color(t.accent)
+                            .text_color(t.foreground)
                             .child("active"),
                         ),
                       )
@@ -289,11 +290,9 @@ export function renderBarView(view, t, machine, snapshots) {
       : groups;
   const focusCtx = view.focusedAgentContext();
   const focusCtxColor = focusCtx
-    ? focusCtx.ctx.level === "critical"
+    ? focusCtx.ctx.level === "critical" || focusCtx.ctx.level === "warning"
       ? t.blocked
-      : focusCtx.ctx.level === "warning"
-        ? t.working
-        : t.muted
+      : t.muted
     : t.dim;
 
   const trigger = h_flex()
@@ -315,7 +314,7 @@ export function renderBarView(view, t, machine, snapshots) {
             .rounded(4)
             .bg(t.surface)
             .border(1)
-            .border_color(focusCtx.ctx.level === "critical" ? t.blocked : focusCtx.ctx.level === "warning" ? t.working : t.border)
+            .border_color(focusCtx.ctx.level === "critical" || focusCtx.ctx.level === "warning" ? t.blocked : t.border)
             .child(div().size(5).rounded_full().flex_none().bg(focusCtxColor))
             .child(
               div()
@@ -328,7 +327,7 @@ export function renderBarView(view, t, machine, snapshots) {
               el2.child(
                 div()
                   .text_size(10)
-                  .text_color(t.done)
+                  .text_color(t.muted)
                   .child(`· ${focusCtx.cache.shortLabel}`),
               ),
             ),
@@ -342,14 +341,14 @@ export function renderBarView(view, t, machine, snapshots) {
         const isActive = g.provider.id === activeAgentId && density !== "minimal";
         const inc = incidents[g.provider.id];
         const hasIncident = Boolean(inc && inc.indicator && inc.indicator !== "none");
-        const dotColor = hasIncident
-          ? inc.indicator === "major" || inc.indicator === "critical"
-            ? t.blocked
-            : t.working
-          : healthColor(t, bestFrac);
-        const bestPct = Math.round(clampFraction(bestFrac) * 100);
+        const bestLevel = healthLevel(bestFrac);
+        const dotColor = hasIncident ? t.blocked : healthColor(t, bestFrac);
         const valColor =
-          bestPct < 40 ? healthColor(t, bestFrac) : isActive ? t.foreground : t.muted;
+          hasIncident || bestLevel !== "good"
+            ? t.blocked
+            : isActive
+              ? t.foreground
+              : t.muted;
         const hasReset = Boolean(g.summary.soonestReset && g.summary.soonestReset > view.now);
         // Every account will run dry before its reset: say when, in place of the reset countdown.
         const forecast = groupDepletionForecast(g.live, historyMap, view.now);
@@ -377,7 +376,13 @@ export function renderBarView(view, t, machine, snapshots) {
             el.child(
               div()
                 .text_size(10)
-                .text_color(forecast ? t.blocked : allLow ? dotColor : t.dim)
+                .text_color(
+                  forecast && (hasIncident || bestLevel !== "good")
+                    ? t.blocked
+                    : allLow
+                      ? dotColor
+                      : t.dim,
+                )
                 .child(inlineReset),
             ),
           );

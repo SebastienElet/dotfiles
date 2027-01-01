@@ -73,20 +73,20 @@ export function formatRelativeAge(timestampMs, now = Date.now()) {
   return `Updated ${hrs}h ago`;
 }
 
+export const QUOTA_ALERT_USED_PCT = 80;
+export const QUOTA_ERROR_USED_PCT = 95;
+
 export function healthLevel(fraction) {
-  const pct = Math.round(clampFraction(fraction) * 100);
-  if (pct >= 100) return "full";
-  if (pct >= 40) return "good";
-  if (pct >= 10) return "warning";
-  return "critical";
+  const usedPct = 100 - Math.round(clampFraction(fraction) * 100);
+  if (usedPct >= QUOTA_ERROR_USED_PCT) return "critical";
+  if (usedPct >= QUOTA_ALERT_USED_PCT) return "warning";
+  return "good";
 }
 
 export function healthColor(t, fraction) {
   const level = healthLevel(fraction);
-  if (level === "full") return t.done;
-  if (level === "good") return t.blue || "#3b82f6";
-  if (level === "warning") return t.working;
-  return t.blocked;
+  if (level === "critical" || level === "warning") return t.blocked;
+  return t.muted;
 }
 
 export function windowLabel(windowKey, fallbackName) {
@@ -393,7 +393,12 @@ export function formatContextFill(contextTokens, contextWindow) {
   if (!Number.isFinite(used) || !Number.isFinite(cap) || used <= 0 || cap <= 0) return null;
   const frac = Math.max(0, Math.min(1, used / cap));
   const pct = Math.round(frac * 100);
-  const level = pct >= 90 ? "critical" : pct >= 75 ? "warning" : "good";
+  const level =
+    pct >= QUOTA_ERROR_USED_PCT
+      ? "critical"
+      : pct >= QUOTA_ALERT_USED_PCT
+        ? "warning"
+        : "good";
   return {
     frac,
     pct,

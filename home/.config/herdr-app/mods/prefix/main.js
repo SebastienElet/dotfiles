@@ -134,7 +134,7 @@ export default class Prefix extends View {
             .bg(t.raised)
             .text_size(11)
             .font_semibold()
-            .text_color(t.accent)
+            .text_color(t.foreground)
             .child(k),
         )
         .child(div().text_size(12).text_color(t.foreground).child(label));
@@ -151,7 +151,7 @@ export default class Prefix extends View {
         h_flex()
           .items_center()
           .justify_between()
-          .child(div().text_size(12).font_semibold().text_color(t.accent).child("PREFIX  Ctrl+B"))
+          .child(div().text_size(12).font_semibold().text_color(t.foreground).child("PREFIX  Ctrl+B"))
           .child(div().text_size(11).text_color(t.dim).child("Esc to cancel")),
       )
       .child(

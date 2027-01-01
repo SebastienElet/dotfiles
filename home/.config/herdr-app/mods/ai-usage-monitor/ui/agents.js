@@ -20,8 +20,8 @@ import { getProvider } from "../providers/index.js";
 
 function statusColor(t, status, limited) {
   if (limited || status === "blocked") return t.blocked;
-  if (status === "working") return t.working;
-  if (status === "done") return t.done;
+  if (status === "working") return t.foreground;
+  if (status === "done") return t.muted;
   return t.dim;
 }
 
@@ -34,7 +34,7 @@ function smallButton(t, id, label, onClick, { active = false } = {}) {
     .items_center()
     .rounded(5)
     .border(1)
-    .border_color(active ? t.accent : t.border)
+    .border_color(active ? t.muted : t.border)
     .bg(active ? t.selected : t.background)
     .text_size(10.5)
     .text_color(active ? t.foreground : t.muted)
@@ -78,11 +78,9 @@ export function renderAgentsCard(view, t, { providerId = null } = {}) {
         : "";
     const ctx = s ? formatContextFill(s.contextTokens, s.contextWindow) : null;
     const ctxColor = ctx
-      ? ctx.level === "critical"
+      ? ctx.level === "critical" || ctx.level === "warning"
         ? t.blocked
-        : ctx.level === "warning"
-          ? t.working
-          : t.muted
+        : t.muted
       : t.dim;
     const cache = s?.cacheTtlMs && s?.cacheAt ? formatCacheWarmth(s.cacheAt, s.cacheTtlMs, now) : null;
     const memLabel = s ? formatMemoryMb(s.rssMb) : null;
@@ -149,9 +147,9 @@ export function renderAgentsCard(view, t, { providerId = null } = {}) {
                           .rounded(4)
                           .bg(t.background)
                           .border(1)
-                          .border_color(heavyIdle ? t.working : t.border)
+                          .border_color(heavyIdle ? t.blocked : t.border)
                           .text_size(9.5)
-                          .text_color(heavyIdle ? t.working : t.dim)
+                          .text_color(heavyIdle ? t.blocked : t.dim)
                           .child(heavyIdle ? `${memLabel} · idle` : memLabel),
                       ),
                     )
@@ -166,7 +164,7 @@ export function renderAgentsCard(view, t, { providerId = null } = {}) {
                           .border(1)
                           .border_color(t.border)
                           .text_size(9.5)
-                          .text_color(t.done)
+                          .text_color(t.muted)
                           .child(cache.label),
                       ),
                     ),
