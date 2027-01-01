@@ -7,12 +7,14 @@ import {
   TEMPLATES,
   arbitrateBlockReason,
   cleanText,
+  closeActionBlockReason,
   effectiveTicketPr,
   extractProductContext,
   findActiveRun,
   findLinkedTicketForPr,
   fixLaunchBlockReason,
   formatAge,
+  formatBodyText,
   formatInterventionTitle,
   hasDatedSource,
   isLostRun,
@@ -520,7 +522,7 @@ function renderArbitratorDrawer(t, vm, ui, handlers) {
         ),
     )
     .when(Boolean(blockReason), (panel) =>
-      panel.child(div().text_size(11).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
+      panel.child(div().text_size(11).line_height(1.4).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
     )
     .child(
       v_flex().gap(3).p(8).rounded(6).bg(t.background).border_1().border_color(t.border)
@@ -537,22 +539,23 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
   const rowId = `int-${item.fingerprint}`;
   const canFocus = Boolean(item.terminal_id && !vm.hcDown && !item.terminalMissing);
   const isReplying = ui.replyingFp === item.fingerprint;
+  const isResuming = ui.busyAction === `resume:${item.fingerprint}`;
+  const isClosing = ui.busyAction === `close:${item.fingerprint}`;
   const hovered = ui.hoveredRow === rowId;
-  const expanded = isReplying;
-  const showActions = hovered || expanded;
-  const busy =
-    ui.busyAction === `reply:${item.fingerprint}` ||
-    ui.busyAction === `close:${item.fingerprint}`;
+  const expanded = isReplying || isResuming || isClosing;
+  const anyBusy = Boolean(ui.busyAction);
+  const actionBusyReason = anyBusy ? "Action en cours" : null;
+  const closeReason = closeActionBlockReason(vm, ui.busyAction);
   const draftEmpty = ui.replyDraft.trim().length === 0;
   const keyText = item.terminal_id ?? "hc";
   const titleText = formatInterventionTitle(item, keyText);
-  const showBody = Boolean(item.body) && !isRedundantRunBody(item);
-  const subParts = [
+  const bodyText = isRedundantRunBody(item) ? "" : formatBodyText(item.body);
+  const showBody = bodyText.length > 0;
+  const metaParts = [
     item.repo ? shortRepo(item.repo) : null,
     item.terminalMissing ? "Terminal disparu" : null,
     item.blockedTerminal ? "Blocage CLI" : null,
     item.delivery && item.delivery !== "none" ? `Remise : ${item.delivery}` : null,
-    showBody ? oneLine(item.body, 96) : null,
   ].filter(Boolean);
   const dotColor =
     item.blockedTerminal || item.delivery === "uncertain" || item.delivery === "stale"
@@ -560,85 +563,151 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
       : item.terminalMissing
         ? t.working
         : t.dim;
-
+  const canReplyNow = item.canInlineReply && !isReplying && item.delivery !== "sending";
+  const canClickHeader = canReplyNow || canFocus;
+  const hasActions = canReplyNow || Boolean(item.terminal_id);
+  const showResumePrimary = !canReplyNow && !(canFocus && item.blockedTerminal) && !closeReason;
   const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
 
-  return v_flex()
+  let resumeButton = actionButton(
+    t,
+    `resume-${item.fingerprint}`,
+    isResuming ? "Reprise…" : "Reprendre",
+    Boolean(closeReason),
+    (cx) => handlers.closeRun(item.terminal_id, item.fingerprint, cx, "to_resume"),
+    showResumePrimary,
+    closeReason,
+  );
+  if (!closeReason) {
+    resumeButton = resumeButton.tooltip("Fermer le terminal et rendre le ticket ré-enfilable (to_resume)");
+  }
+
+  let closeButton = actionButton(
+    t,
+    `close-${item.fingerprint}`,
+    isClosing ? "Clôture…" : "Clore",
+    Boolean(closeReason),
+    (cx) => handlers.closeRun(item.terminal_id, item.fingerprint, cx, "abandoned"),
+    false,
+    closeReason,
+  );
+  if (!closeReason) {
+    closeButton = closeButton.tooltip("Fermer le terminal et abandonner le run (abandoned)");
+  }
+
+  let headerRow = h_flex()
+    .px(12)
+    .pt(9)
+    .pb(showBody || hasActions || Boolean(item.proposal) || isReplying ? 6 : 9)
+    .gap(10)
+    .items_center()
+    .when(canClickHeader, (row) =>
+      row.cursor_pointer().on_click((_e, cx) => {
+        if (canReplyNow) {
+          handlers.openReply(item.fingerprint, cx, item.delivery === "uncertain", item.proposal?.suggested_answer ?? "");
+        } else if (canFocus) {
+          handlers.focusTerminal(item.terminal_id);
+        }
+      }),
+    )
     .child(
-      listRow(t, rowId, {
-        hovered,
-        expanded,
-        onHover: handlers.setHoveredRow,
-        tooltip: item.body ? cleanText(item.body) : null,
-        onClick: (cx) => {
-          if (item.canInlineReply && !isReplying && item.delivery !== "sending") {
-            handlers.openReply(item.fingerprint, cx, item.delivery === "uncertain", item.proposal?.suggested_answer ?? "");
-          } else if (canFocus) {
-            handlers.focusTerminal(item.terminal_id);
-          }
-        },
-      })
+      v_flex().flex_1().min_w(0).gap(3)
         .child(
-          v_flex().flex_1().min_w(0).gap(3)
-            .child(
-              h_flex().gap(7).items_center().min_w(0)
-                .child(pill(t, keyText, t.muted, t.raised))
-                .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(titleText)),
-            )
-            .when(subParts.length > 0, (el) =>
-              el.child(
-                div().text_size(11.5).text_color(item.blockedTerminal ? t.blocked : t.dim).truncate().child(subParts.join(" · ")),
-              ),
-            ),
+          h_flex().gap(7).items_center().min_w(0)
+            .child(pill(t, keyText, t.muted, t.raised))
+            .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(titleText)),
         )
-        .child(
-          h_flex().gap(8).flex_none().items_center()
-            .when(showActions, (el) => el.opacity(0))
-            .child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
-            .child(statusDot(dotColor)),
-        )
-        .when(showActions, (row) =>
-          row.child(
-            hoverActionsOverlay(rowBg)
-              .when(item.canInlineReply && !isReplying && item.delivery !== "sending" && item.delivery !== "uncertain", (acts) =>
-                acts.child(
-                  actionButton(
-                    t,
-                    `reply-${item.fingerprint}`,
-                    item.proposal ? "Pré-remplir" : "Répondre",
-                    busy,
-                    (cx) => handlers.openReply(item.fingerprint, cx, false, item.proposal?.suggested_answer ?? ""),
-                    true,
-                  ),
-                ),
-              )
-              .when(item.canInlineReply && !isReplying && item.delivery === "uncertain", (acts) =>
-                acts.child(actionButton(t, `retry-${item.fingerprint}`, "Renvoyer", busy, (cx) => handlers.openReply(item.fingerprint, cx, true), true)),
-              )
-              .when(Boolean(item.terminal_id), (acts) =>
-                acts
-                  .when(canFocus, (liveActs) =>
-                    liveActs
-                      .child(actionButton(t, `focus-${item.fingerprint}`, "CLI", false, () => handlers.focusTerminal(item.terminal_id), item.blockedTerminal))
-                      .child(actionButton(t, `peek-${item.fingerprint}`, "Aperçu", false, () => handlers.peekTerminal(item.terminal_id)))
-                      .child(actionButton(t, `int-stop-${item.fingerprint}`, "Stop", busy, (cx) => handlers.interruptTerminal(item, cx))),
-                  )
-                  .child(
-                    actionButton(
-                      t,
-                      `close-${item.fingerprint}`,
-                      "Clore",
-                      vm.hcDown || busy,
-                      (cx) => handlers.closeRun(item.terminal_id, item.fingerprint, cx),
-                      false,
-                      vm.hcDown ? "Herdr Core indisponible" : null,
-                    ),
-                  ),
-              ),
+        .when(metaParts.length > 0, (el) =>
+          el.child(
+            div().text_size(11.5).text_color(item.blockedTerminal ? t.blocked : t.dim).truncate().child(metaParts.join(" · ")),
           ),
         ),
     )
-    .when(Boolean(item.proposal), (el) => el.child(div().px(12).pb(10).child(renderProposalBlock(t, item.proposal))))
+    .child(
+      h_flex().gap(8).flex_none().items_center()
+        .child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
+        .child(statusDot(dotColor)),
+    );
+  if (!showBody && item.body) {
+    headerRow = headerRow.tooltip(cleanText(item.body));
+  }
+
+  return v_flex()
+    .id(rowId)
+    .bg(rowBg)
+    .on_hover((on, cx) => handlers.setHoveredRow(rowId, on, cx))
+    .child(headerRow)
+    .when(showBody, (el) =>
+      el.child(
+        div()
+          .id(`body-${item.fingerprint}`)
+          .w_full()
+          .min_w(0)
+          .px(12)
+          .pb(hasActions || Boolean(item.proposal) || isReplying ? 8 : 10)
+          .child(div().text_size(11.5).line_height(1.42).text_color(t.muted).child(bodyText)),
+      ),
+    )
+    .when(Boolean(item.proposal), (el) =>
+      el.child(div().px(12).pb(hasActions || isReplying ? 8 : 10).child(renderProposalBlock(t, item.proposal))),
+    )
+    .when(hasActions, (el) =>
+      el.child(
+        h_flex()
+          .px(12)
+          .pb(isReplying ? 8 : 10)
+          .gap(5)
+          .flex_wrap()
+          .items_center()
+          .when(canReplyNow && item.delivery !== "uncertain", (acts) =>
+            acts.child(
+              actionButton(
+                t,
+                `reply-${item.fingerprint}`,
+                item.proposal ? "Pré-remplir" : "Répondre",
+                anyBusy,
+                (cx) => handlers.openReply(item.fingerprint, cx, false, item.proposal?.suggested_answer ?? ""),
+                true,
+                actionBusyReason,
+              ),
+            ),
+          )
+          .when(canReplyNow && item.delivery === "uncertain", (acts) =>
+            acts.child(
+              actionButton(
+                t,
+                `retry-${item.fingerprint}`,
+                "Renvoyer",
+                anyBusy,
+                (cx) => handlers.openReply(item.fingerprint, cx, true),
+                true,
+                actionBusyReason,
+              ),
+            ),
+          )
+          .when(Boolean(item.terminal_id), (acts) =>
+            acts
+              .when(canFocus, (liveActs) =>
+                liveActs
+                  .child(actionButton(t, `focus-${item.fingerprint}`, "CLI", false, () => handlers.focusTerminal(item.terminal_id), item.blockedTerminal))
+                  .child(actionButton(t, `peek-${item.fingerprint}`, "Aperçu", false, () => handlers.peekTerminal(item.terminal_id)))
+                  .child(
+                    actionButton(
+                      t,
+                      `int-stop-${item.fingerprint}`,
+                      "Stop",
+                      anyBusy,
+                      (cx) => handlers.interruptTerminal(item, cx),
+                      false,
+                      actionBusyReason,
+                    ),
+                  ),
+              )
+              .child(resumeButton)
+              .child(closeButton),
+          ),
+      ),
+    )
     .when(isReplying && item.canInlineReply, (el) => {
       const isRetry = item.delivery === "uncertain";
       return el.child(
@@ -647,15 +716,16 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
             .child(Textarea.new(ui.replyInput).w_full().h(56).text_size(12).text_color(t.foreground))
             .child(
               h_flex().gap(6).items_center().justify_end()
-                .child(actionButton(t, `cancel-reply-${item.fingerprint}`, "Annuler", busy, (cx) => handlers.cancelReply(cx)))
+                .child(actionButton(t, `cancel-reply-${item.fingerprint}`, "Annuler", anyBusy, (cx) => handlers.cancelReply(cx), false, actionBusyReason))
                 .child(
                   actionButton(
                     t,
                     `send-${item.fingerprint}`,
-                    busy ? "Envoi…" : isRetry ? "Confirmer renvoi" : "Envoyer",
-                    busy || draftEmpty,
+                    ui.busyAction === `reply:${item.fingerprint}` ? "Envoi…" : isRetry ? "Confirmer renvoi" : "Envoyer",
+                    anyBusy || draftEmpty,
                     (cx) => handlers.submitReply(item, isRetry, cx),
                     true,
+                    actionBusyReason,
                   ),
                 ),
             ),
