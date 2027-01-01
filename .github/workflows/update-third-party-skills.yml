@@ -133,7 +133,7 @@ jobs:
 
             jq --arg name "$name" --arg spec "$new_spec" '.dependencies[$name] = $spec' package.json > "$tmp_pkg"
             cat "$tmp_pkg" > package.json
-            printf -- '- `%s`: `%s` -> `%s` (published `%s`)\n' "$name" "$repo" "$tag" "$published_at" >> "$updates_file"
+            printf -- "- \`%s\`: \`%s\` -> \`%s\` (published \`%s\`)\n" "$name" "$repo" "$tag" "$published_at" >> "$updates_file"
           done < <(jq -r '(.dependencies // {}) | to_entries[] | [.key, .value] | @tsv' package.json)
 
           if git diff --quiet -- package.json; then
