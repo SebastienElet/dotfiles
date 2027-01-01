@@ -25,11 +25,14 @@ and deployed via GNU Stow (`make install`).
   dots and pill bars. Keep quota bars on remaining-headroom polarity (full = quota left) and system
   gauges (`system-pulse`: CPU, MEM, SSD) on usage polarity (empty = idle/free, filling =
   load/utilization).
-- Reuse the shared status color grammar through `theme()`: green (`t.done`) at best state (100%
-  quota remaining, 0% system usage), blue (`t.blue || "#3b82f6"`) when healthy, amber/orange
-  (`t.working`) on warning, and red (`t.blocked`) on critical.
+- Reuse the sober palette through `theme()`: neutral theme greys (`t.foreground`, `t.muted`,
+  `t.dim`, `t.working`, `t.done`, `t.idle`) for all normal, active, ready, and healthy states (never
+  blue fallbacks like `#3b82f6`, green, or amber), and reserve the single vivid attention red
+  (`t.blocked`, contrast-verified for WCAG AA ≥ 4.5:1 across solid surfaces) strictly for
+  needs-attention ("waiting on you"), alert, and error states (distinguishing alerts from errors by
+  icon or text rather than a second vivid hue).
 - Support both the expanded sidebar and the 44px folded rail, and derive all colors from `theme()`
-  so Catppuccin Latte and Mocha stay consistent.
+  so Stark and Catppuccin themes stay consistent.
 
 ## Runtime and macOS
 
