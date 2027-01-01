@@ -6,6 +6,7 @@ Ghriss
 Tiago
 agentskills
 archify
+argjson
 allège
 analyse
 analysed
@@ -53,6 +54,7 @@ osascript
 pagelen
 pasteable
 pathspecs
+prefs
 prochaine
 produit
 pullrequests
