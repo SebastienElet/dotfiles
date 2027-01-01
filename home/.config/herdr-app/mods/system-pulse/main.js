@@ -28,13 +28,6 @@ function quantizePct(fraction) {
   return Math.round(clamp(fraction, 0, 1) * 50) * 2;
 }
 
-function withAlpha(color, hexAlpha) {
-  if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) {
-    return `${color}${hexAlpha}`;
-  }
-  return null;
-}
-
 function parseSwapUsedMiB(line) {
   if (!line) return null;
   const match = line.match(/used\s*=\s*([0-9]+(?:[.,][0-9]+)?)\s*([KMGTP])?/i);
@@ -206,63 +199,57 @@ function evaluateDisk(disk) {
   };
 }
 
-function levelStyle(t, level) {
+function healthColor(t, level, pct) {
+  if (level === "crit") return t.blocked;
+  if (level === "warn") return t.working;
+  if (level === "ok") {
+    if (pct >= 100) return t.done;
+    return t.blue || "#3b82f6";
+  }
+  return t.border;
+}
+
+function levelStyle(t, level, pct) {
+  const color = healthColor(t, level, pct);
   if (level === "crit") {
     return {
-      bar: t.blocked,
-      dot: t.blocked,
-      label: t.blocked,
-      tint: withAlpha(t.blocked, "22"),
+      bar: color,
+      dot: color,
+      label: color,
       pulse: true,
-      quiet: false,
     };
   }
   if (level === "warn") {
     return {
-      bar: t.working,
-      dot: t.working,
-      label: t.working,
-      tint: withAlpha(t.working, "1c"),
+      bar: color,
+      dot: color,
+      label: color,
       pulse: false,
-      quiet: false,
-    };
-  }
-  if (level === "ok") {
-    return {
-      bar: t.muted,
-      dot: t.dim,
-      label: t.dim,
-      tint: null,
-      pulse: false,
-      quiet: true,
     };
   }
   return {
-    bar: t.border,
-    dot: t.border,
-    label: t.dim,
-    tint: null,
+    bar: color,
+    dot: color,
+    label: t.muted,
     pulse: false,
-    quiet: true,
   };
 }
 
 function renderColumn(id, label, metric, t) {
-  const s = levelStyle(t, metric.level);
+  const s = levelStyle(t, metric.level, metric.pct);
   const dot = div()
     .id(`pulse-${id}-dot`)
     .size(5)
     .flex_none()
     .rounded_full()
     .bg(s.dot)
-    .when(s.quiet, (el) => el.opacity(0.6))
     .when(s.pulse, (el) =>
       el.loop("opacity", { from: 0.3, to: 1, period: 1400 }),
     );
 
   const track = h_flex()
     .w_full()
-    .h(4)
+    .h(5)
     .rounded_full()
     .bg(t.border)
     .overflow_hidden()
@@ -274,7 +261,6 @@ function renderColumn(id, label, metric, t) {
           .w(`${metric.pct}%`)
           .rounded_full()
           .bg(s.bar)
-          .when(s.quiet, (bar) => bar.opacity(0.45))
           .transition("width", 280),
       ),
     );
@@ -282,11 +268,7 @@ function renderColumn(id, label, metric, t) {
   return v_flex()
     .flex_1()
     .min_w(0)
-    .px(6)
-    .py(4)
-    .gap(4)
-    .rounded(6)
-    .when(Boolean(s.tint), (el) => el.bg(s.tint))
+    .gap(3)
     .child(
       h_flex()
         .items_center()
@@ -294,7 +276,7 @@ function renderColumn(id, label, metric, t) {
         .child(dot)
         .child(
           div()
-            .text_size(9.5)
+            .text_size(11)
             .font_medium()
             .text_color(s.label)
             .child(label),
@@ -304,7 +286,7 @@ function renderColumn(id, label, metric, t) {
 }
 
 function renderRailPill(id, metric, t) {
-  const s = levelStyle(t, metric.level);
+  const s = levelStyle(t, metric.level, metric.pct);
   return h_flex()
     .w(24)
     .h(3)
@@ -319,7 +301,6 @@ function renderRailPill(id, metric, t) {
           .w(`${metric.pct}%`)
           .rounded_full()
           .bg(s.bar)
-          .when(s.quiet, (bar) => bar.opacity(0.5))
           .when(s.pulse, (bar) =>
             bar.loop("opacity", { from: 0.35, to: 1, period: 1400 }),
           )
@@ -442,42 +423,68 @@ export default class SystemPulse extends View {
       .id("system-pulse-root")
       .size_full()
       .bg(t.chrome)
-      .cursor_pointer()
-      .hover((s) => s.bg(t.hover))
-      .tooltip(tooltip)
       .on_size_change((size, cx) => {
         if (Math.abs(size.width - this.width) >= 2) {
           this.width = size.width;
           cx.notify();
         }
-      })
-      .on_mouse_down("left", stop)
-      .on_click(() => this.openMonitor());
+      });
 
     if (narrow) {
       return base.child(
         v_flex()
+          .id("system-pulse-rail")
           .size_full()
+          .px(6)
+          .py(4)
           .items_center()
           .justify_center()
-          .gap(4)
-          .child(renderRailPill("cpu", this.cpu, t))
-          .child(renderRailPill("mem", this.mem, t))
-          .child(renderRailPill("ssd", this.disk, t)),
+          .child(
+            v_flex()
+              .id("system-pulse-rail-card")
+              .px(4)
+              .py(4)
+              .gap(4)
+              .rounded(6)
+              .items_center()
+              .justify_center()
+              .cursor_pointer()
+              .hover((s) => s.bg(t.hover))
+              .tooltip(tooltip)
+              .on_mouse_down("left", stop)
+              .on_click(() => this.openMonitor())
+              .child(renderRailPill("cpu", this.cpu, t))
+              .child(renderRailPill("mem", this.mem, t))
+              .child(renderRailPill("ssd", this.disk, t)),
+          ),
       );
     }
 
     return base.child(
-      h_flex()
+      v_flex()
         .size_full()
         .px(10)
         .pt(2)
         .pb(8)
-        .items_center()
-        .gap(6)
-        .child(renderColumn("cpu", "CPU", this.cpu, t))
-        .child(renderColumn("mem", "MEM", this.mem, t))
-        .child(renderColumn("ssd", "SSD", this.disk, t)),
+        .justify_center()
+        .child(
+          h_flex()
+            .id("system-pulse-row")
+            .w_full()
+            .px(6)
+            .py(4)
+            .gap(10)
+            .rounded(6)
+            .items_center()
+            .cursor_pointer()
+            .hover((s) => s.bg(t.hover))
+            .tooltip(tooltip)
+            .on_mouse_down("left", stop)
+            .on_click(() => this.openMonitor())
+            .child(renderColumn("cpu", "CPU", this.cpu, t))
+            .child(renderColumn("mem", "MEM", this.mem, t))
+            .child(renderColumn("ssd", "SSD", this.disk, t)),
+        ),
     );
   }
 }
