@@ -36,10 +36,55 @@ export const SOURCE_ICONS = {
   refresh: "mods/cockpit/icons/refresh.svg",
 };
 
+const GITHUB_ISSUE_RE = /^github:[^/]+\/[^/]+\/issues\/([1-9][0-9]*)$/;
+const PULL_REQUEST_RE = /^(?:github|bitbucket):[^/]+\/[^/]+\/(?:pull|pull-requests)\/([1-9][0-9]*)$/;
+const LINEAR_RE = /^linear:([A-Z][A-Z0-9]*-[1-9][0-9]*)$/;
+const ARBITRATE_RE = /^arbitrate:([^/]+\/[^/]+)$/;
+
 export function shortRepo(repo) {
   const value = String(repo ?? "");
   const slash = value.lastIndexOf("/");
   return slash >= 0 ? value.slice(slash + 1) : value;
+}
+
+export function shortKeyFromWorkId(workId) {
+  const value = String(workId ?? "");
+  const issueMatch = GITHUB_ISSUE_RE.exec(value);
+  if (issueMatch) return `#${issueMatch[1]}`;
+  const prMatch = PULL_REQUEST_RE.exec(value);
+  if (prMatch) return `PR #${prMatch[1]}`;
+  const linearMatch = LINEAR_RE.exec(value);
+  if (linearMatch) return linearMatch[1];
+  const arbMatch = ARBITRATE_RE.exec(value);
+  if (arbMatch) return `Arbitrage ${shortRepo(arbMatch[1])}`;
+  const colon = value.indexOf(":");
+  return colon >= 0 ? value.slice(colon + 1) : value;
+}
+
+export function buildWorkIndex(state) {
+  const index = new Map();
+  const add = (workId, key, title) => {
+    if (typeof workId !== "string" || workId.length === 0 || index.has(workId)) return;
+    index.set(workId, { key: key || shortKeyFromWorkId(workId), title: title || null });
+  };
+  for (const ticket of state?.tickets ?? []) {
+    if (ticket) add(ticket.work_id, ticket.key, ticket.title);
+  }
+  for (const review of state?.reviews ?? []) {
+    if (review) add(review.work_id, review.number != null ? `PR #${review.number}` : null, review.title);
+  }
+  for (const entry of state?.queue ?? []) {
+    if (entry) add(entry.work_id, null, entry.title);
+  }
+  for (const ticket of state?.tickets ?? []) {
+    if (!ticket?.pr?.number || !ticket.repo) continue;
+    const prUrl = String(ticket.pr.url ?? "");
+    const prWorkId = prUrl.includes("bitbucket.org")
+      ? `bitbucket:${ticket.repo}/pull-requests/${ticket.pr.number}`
+      : `github:${ticket.repo}/pull/${ticket.pr.number}`;
+    add(prWorkId, `PR #${ticket.pr.number}`, ticket.title);
+  }
+  return index;
 }
 
 export function shortSha(sha) {
@@ -220,8 +265,8 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
   const stale = !Number.isFinite(generatedMs) || ageMs > STALE_MS;
 
   const runs = runById(state);
+  const workIndex = buildWorkIndex(state);
   const pinnedIds = new Set((state.queue ?? []).filter((entry) => entry.pinned).map((entry) => entry.work_id));
-  const lostRuns = (state.runs ?? []).filter((r) => isLostRun(r, liveIds, !hcDown));
   const interventions = (state.interventions ?? []).map((item) => {
     const term = item.terminal_id ? liveMap.get(item.terminal_id) : null;
     const termStatus = term?.status ?? null;
@@ -253,6 +298,25 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
       ),
     };
   });
+  const openInterventionTerminals = new Set(
+    interventions
+      .filter((item) => item.terminal_id && item.delivery !== "applied")
+      .map((item) => item.terminal_id),
+  );
+  const lostRuns = (state.runs ?? [])
+    .filter(
+      (r) =>
+        isLostRun(r, liveIds, !hcDown) &&
+        !(r.terminal_id && openInterventionTerminals.has(r.terminal_id)),
+    )
+    .map((r) => {
+      const work = workIndex.get(r.work_id);
+      return {
+        ...r,
+        workKey: work?.key ?? shortKeyFromWorkId(r.work_id),
+        workTitle: work?.title ?? null,
+      };
+    });
 
   const actionableInterventions = interventions.filter(
     (item) => CATEGORY_META[item.category]?.actionable && item.delivery !== "applied",
