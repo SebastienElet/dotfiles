@@ -14,6 +14,7 @@
 - **Révision** : 2026-12-15 — projection de la skill amont agent-browser (#943).
 - **Révision** : 2026-12-23 — projection Gemini CLI vers `~/.gemini/skills`.
 - **Révision** : 2027-01-01 — retrait de la dépendance TUI `herdr --skill` au profit de `hc --skill` et `herdr-app --skill` (#1046).
+- **Révision** : 2027-01-01 — projection de la skill amont `impeccable` (`skill-v4.13.22`) et mise à jour de `design-taste-frontend` en v2.6.0 (#1122).
 
 ## Contexte
 
@@ -47,8 +48,9 @@ Séparer les sources par portée :
   Gemini CLI, Antigravity) ;
 - les sources restent dans les paquets npm ; elles ne restent pas dans `harness/skills/` ;
 - seuls les liens vers les sources particulières — `archify`, `herdr`,
-  `design-taste-frontend` et `agent-browser` — restent versionnés sous `home/.claude/skills/`,
-  `home/.cursor/skills/`, `home/.agents/skills/`, `home/.gemini/skills/` et `home/.gemini/config/skills/` ;
+  `design-taste-frontend`, `agent-browser` et `impeccable` — restent versionnés sous
+  `home/.claude/skills/`, `home/.cursor/skills/`, `home/.agents/skills/`,
+  `home/.gemini/skills/` et `home/.gemini/config/skills/` ;
 - `skill-manager` est consommé depuis le paquet et installé au niveau user ; aucune skill user
   ne doit aussi exister dans la collection projet ;
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
@@ -60,16 +62,25 @@ embarquées via `hc --skill` et `herdr-app --skill` dans une session Herdr Core 
 (`HC_TERMINAL_ID`), correspondant aux versions des binaires installés. L’installation de dotfiles
 peut s’exécuter sans Herdr.
 
-`design-taste-frontend` provient de `Leonxlnx/taste-skill`, également requis par
+`design-taste-frontend` provient de `Leonxlnx/taste-skill` (tag `v2.6.0`, commit exact
+`7de35f0ae302b709f3d3e402d637288bd0298632`), également dépendance de
 `@sebastienelet/agent-skills`. Sa déclaration directe à commit exact et son exception
 pour le travail front sont définies par l'[ADR-029](029-pas-de-skills-tierces.md).
-Bun l'acquiert et la verrouille dans `bun.lock` ; les quatre liens versionnés pointent vers
+Bun l'acquiert et la verrouille dans `bun.lock` ; les cinq liens versionnés pointent vers
 `node_modules/design-taste-frontend/skills/taste-skill`, hors du répertoire `skills/` de la collection.
 
-`agent-browser` suit ce déploiement par quatre liens vers
+`agent-browser` suit ce déploiement par cinq liens vers
 `node_modules/agent-browser/skills/agent-browser`. La skill de découverte et les
 instructions servies par `agent-browser skills get core` proviennent du même paquet
 que la CLI épinglée ; son exception tierce est définie par l'[ADR-029](029-pas-de-skills-tierces.md).
+
+`impeccable` provient de l'archive exacte du tag `skill-v4.13.22` de `pbakaus/impeccable`,
+acquise par Bun et verrouillée dans `bun.lock`. Cinq liens versionnés sous `home/`
+pointent chacun vers le répertoire préconstruit correspondant dans `node_modules/impeccable/`
+(`.claude/skills/impeccable`, `.cursor/skills/impeccable`, `.agents/skills/impeccable`,
+`.gemini/skills/impeccable` et `.agent/skills/impeccable` pour Antigravity), sans
+sous-commandes épinglées séparées ni hooks activés ; son exception tierce est définie
+par l'[ADR-029](029-pas-de-skills-tierces.md).
 
 ## Conséquences
 
