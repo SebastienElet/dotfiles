@@ -104,9 +104,60 @@ export function formatAge(iso, nowMs) {
   return `${Math.floor(diffH / 24)} j`;
 }
 
+export function cleanText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
 export function oneLine(value, maxLen = 140) {
-  const clean = String(value ?? "").replace(/\s+/g, " ").trim();
+  const clean = cleanText(value);
   return clean.length <= maxLen ? clean : `${clean.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
+}
+
+export function formatWorkRef(workId, sameRepo = null) {
+  const raw = String(workId ?? "").trim();
+  const gh = raw.match(/^github:([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)$/);
+  if (gh) {
+    const [, repo, num] = gh;
+    return sameRepo && repo === sameRepo ? `#${num}` : `${shortRepo(repo)}#${num}`;
+  }
+  const bb = raw.match(/^bitbucket:([^/]+\/[^/]+)\/pull-requests\/(\d+)$/);
+  if (bb) {
+    const [, repo, num] = bb;
+    return sameRepo && repo === sameRepo ? `#${num}` : `${shortRepo(repo)}#${num}`;
+  }
+  const linear = raw.match(/^linear:(.+)$/);
+  if (linear) return linear[1];
+  return raw;
+}
+
+export function stripKeyPrefix(title, key) {
+  const clean = cleanText(title);
+  if (!key) return clean;
+  const escaped = String(key).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return clean.replace(new RegExp(`^${escaped}(?:\\s*[·:\\-–]\\s*|\\s+)`), "").trim() || clean;
+}
+
+export function formatInterventionTitle(item, keyText) {
+  const base = stripKeyPrefix(item?.title, keyText);
+  return base
+    .replace(/\s*\(((?:github|bitbucket|linear):[^)\s]+)\)/g, (_m, ref) => ` · ${formatWorkRef(ref, item?.repo)}`)
+    .replace(/(?:github|bitbucket):[^/\s]+\/[^/\s]+\/(?:issues|pull|pull-requests)\/\d+/g, (ref) =>
+      formatWorkRef(ref, item?.repo),
+    );
+}
+
+export function extractProductContext(body) {
+  const clean = cleanText(body).replace(/`/g, "");
+  if (!clean) return null;
+  const beforeOptions = clean.split(/\s+A\s*(?:\([^)]*\))?\s*:/)[0].trim();
+  const withoutDate = beforeOptions.replace(/^\d{4}-\d{2}-\d{2}\.?\s*/, "").trim();
+  return withoutDate || null;
+}
+
+export function isRedundantRunBody(item) {
+  const body = cleanText(item?.body);
+  if (!body) return true;
+  return /^Run\s+\S+\s+\([^)]*\)\s*:/.test(body);
 }
 
 export function parseState(text) {
