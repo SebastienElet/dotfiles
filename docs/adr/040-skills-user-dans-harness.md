@@ -13,6 +13,7 @@
 - **Révision** : 2026-12-14 — source Taste clarifiée et exception front selon l'ADR-029 (#923).
 - **Révision** : 2026-12-15 — projection de la skill amont agent-browser (#943).
 - **Révision** : 2026-12-23 — projection Gemini CLI vers `~/.gemini/skills`.
+- **Révision** : 2027-01-01 — retrait de la dépendance TUI `herdr --skill` au profit de `hc --skill` et `herdr-app --skill` (#1046).
 
 ## Contexte
 
@@ -53,10 +54,11 @@ Séparer les sources par portée :
 - aucun manifeste Arnes ne redécrit ces liens. Les skills projet restent sous `.agents/skills/`.
 
 `make install` acquiert les paquets Bun avant Stow. La génération de
-`harness/generated/skills/herdr/SKILL.md` est retirée. Les quatre liens Stow Herdr pointent vers
-`harness/skills/herdr/`. À l’usage, cette skill demande à l’agent de lire la
-[skill embarquée](https://herdr.dev/docs/agent-skill) via `herdr --skill`, qui correspond à la
-version du binaire installé. L’installation de dotfiles peut s’exécuter sans Herdr.
+`harness/generated/skills/herdr/SKILL.md` est retirée. Les liens Stow Herdr pointent vers
+`harness/skills/herdr/`. À l’usage, cette skill demande à l’agent de lire les instructions
+embarquées via `hc --skill` et `herdr-app --skill` dans une session Herdr Core / Herdr App
+(`HC_TERMINAL_ID`), correspondant aux versions des binaires installés. L’installation de dotfiles
+peut s’exécuter sans Herdr.
 
 `design-taste-frontend` provient de `Leonxlnx/taste-skill`, également requis par
 `@sebastienelet/agent-skills`. Sa déclaration directe à commit exact et son exception
