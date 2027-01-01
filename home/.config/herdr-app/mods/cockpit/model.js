@@ -273,6 +273,9 @@ export function buildViewModel(state, liveTerminals, nowMs, localDeliveries = {}
 
   const failedSources = [];
   if (hcDown) failedSources.push({ id: "hc", kind: "hc", iconKey: "hc", label: "Herdr Core (hc)", ...hcSource });
+  if (inboxSource.ok === false && inboxSource.error) {
+    failedSources.push({ id: "inbox", kind: "inbox", iconKey: "inbox", label: "inbox.md", ...inboxSource });
+  }
   for (const [repo, entry] of Object.entries(state.sources?.repos ?? {})) {
     const repoForge = (state.reviews ?? []).find((r) => r.repo === repo)?.forge;
     const repoTracker = (state.tickets ?? []).find((tk) => tk.repo === repo)?.tracker;
