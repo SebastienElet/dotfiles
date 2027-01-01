@@ -321,7 +321,7 @@ function renderProductCard(t, item, ui, handlers) {
   const options = product?.options ?? [];
   const unlocks = product?.unlocks ?? [];
   const affects = product?.affects ?? [];
-  const confirm = ui.productConfirm?.fp === item.fingerprint ? ui.productConfirm : null;
+  const confirm = item.canDecideProduct && ui.productConfirm?.fp === item.fingerprint ? ui.productConfirm : null;
   const hovered = ui.hoveredRow === rowId;
   const expanded = Boolean(confirm);
   const busy = ui.busyAction === `product:${item.fingerprint}`;
@@ -417,11 +417,15 @@ function renderProductCard(t, item, ui, handlers) {
             const label = cleanText(opt.label).replace(/`/g, "");
             return h_flex()
               .id(`opt-${item.fingerprint}-${opt.key}`)
-              .px(10).py(8).gap(10).rounded(6).items_start().cursor_pointer()
+              .px(10).py(8).gap(10).rounded(6).items_start()
               .bg(selected ? t.selected : t.background)
               .border_1().border_color(selected ? t.foreground : t.border)
-              .hover((s) => s.bg(selected ? t.selected : t.hover).border_color(selected ? t.foreground : t.input))
-              .on_click((_e, cx) => handlers.openProductConfirm(item, "decide", opt.key, cx))
+              .when(item.canDecideProduct, (row) =>
+                row
+                  .cursor_pointer()
+                  .hover((s) => s.bg(selected ? t.selected : t.hover).border_color(selected ? t.foreground : t.input))
+                  .on_click((_e, cx) => handlers.openProductConfirm(item, "decide", opt.key, cx)),
+              )
               .child(
                 div()
                   .size(20).mt(1).rounded(4).flex().items_center().justify_center().flex_none()

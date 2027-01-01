@@ -334,6 +334,7 @@ export default class Cockpit extends View {
   }
 
   openProductConfirm(item, action, optionKey, cx) {
+    if (!item?.canDecideProduct) return;
     this.replyingFp = null;
     const initial =
       action === "decide" && item.proposal?.suggested_answer
@@ -356,7 +357,7 @@ export default class Cockpit extends View {
   submitProductDecision(item, cx) {
     const confirm = this.productConfirm;
     const note = this.replyInput.value().trim();
-    if (!confirm || confirm.fp !== item.fingerprint || !note || !item.product) return;
+    if (!item?.canDecideProduct || !confirm || confirm.fp !== item.fingerprint || !note || !item.product) return;
     const args = [confirm.action, "--id", item.product.id, "--if-revision", item.product.revision, "--note", note];
     if (confirm.action === "decide" && confirm.optionKey) {
       args.push("--option", confirm.optionKey);
