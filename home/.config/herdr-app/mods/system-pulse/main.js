@@ -116,12 +116,12 @@ function evaluateCpu(sysctl) {
   const ratio = sysctl.load1m / sysctl.cores;
   const level =
     ratio >= CPU_CRIT_RATIO ? "crit" : ratio >= CPU_WARN_RATIO ? "warn" : "ok";
-  const headroom = clamp(1 - ratio / CPU_FULL_RATIO, 0, 1);
-  const pct = quantizePct(headroom);
+  const usage = clamp(ratio / CPU_FULL_RATIO, 0, 1);
+  const pct = quantizePct(usage);
   return {
     level,
     pct,
-    detail: `CPU ${Math.round(headroom * 100)}% headroom (load ${sysctl.load1m.toFixed(1)} / ${sysctl.cores})`,
+    detail: `CPU ${Math.round(ratio * 100)}% load (${sysctl.load1m.toFixed(1)} / ${sysctl.cores})`,
   };
 }
 
@@ -147,26 +147,27 @@ function evaluateMemory(sysctl, freePct) {
     level = "warn";
   }
 
-  let headroom =
-    freePct !== null
-      ? freePct / 100
+  const usedPct = freePct !== null ? clamp(100 - freePct, 0, 100) : null;
+  let usage =
+    usedPct !== null
+      ? usedPct / 100
       : pressureLevel >= 4
-        ? 0.08
+        ? 0.92
         : pressureLevel >= 2
-          ? 0.26
-          : 0.75;
-  if (level === "crit") headroom = Math.min(headroom, 0.12);
-  else if (level === "warn") headroom = Math.min(headroom, 0.28);
+          ? 0.74
+          : 0.25;
+  if (level === "crit") usage = Math.max(usage, 0.88);
+  else if (level === "warn") usage = Math.max(usage, 0.72);
 
   const parts = [];
-  if (freePct !== null) parts.push(`MEM ${Math.round(freePct)}% free`);
+  if (usedPct !== null) parts.push(`MEM ${Math.round(usedPct)}% used`);
   else parts.push(`MEM pressure ${level}`);
   const swapLabel = formatSwap(swapUsedMiB);
   if (swapLabel && swapUsedMiB > 0) parts.push(`swap ${swapLabel}`);
 
   return {
     level,
-    pct: quantizePct(headroom),
+    pct: quantizePct(usage),
     detail: parts.join(", "),
   };
 }
@@ -186,16 +187,17 @@ function evaluateDisk(disk) {
     level = "warn";
   }
 
-  let headroom = freeFraction;
-  if (level === "crit") headroom = Math.min(headroom, 0.1);
-  else if (level === "warn") headroom = Math.min(headroom, 0.22);
+  const usedFraction = clamp(1 - freeFraction, 0, 1);
+  let usage = usedFraction;
+  if (level === "crit") usage = Math.max(usage, 0.9);
+  else if (level === "warn") usage = Math.max(usage, 0.78);
 
   const freeLabel =
     availGiB >= 10 ? `${Math.round(availGiB)}G` : `${availGiB.toFixed(1)}G`;
   return {
     level,
-    pct: quantizePct(headroom),
-    detail: `SSD ${freeLabel} free (${Math.round(freeFraction * 100)}%)`,
+    pct: quantizePct(usage),
+    detail: `SSD ${Math.round(usedFraction * 100)}% used (${freeLabel} free)`,
   };
 }
 
@@ -203,7 +205,7 @@ function healthColor(t, level, pct) {
   if (level === "crit") return t.blocked;
   if (level === "warn") return t.working;
   if (level === "ok") {
-    if (pct >= 100) return t.done;
+    if (pct <= 0) return t.done;
     return t.blue || "#3b82f6";
   }
   return t.border;
