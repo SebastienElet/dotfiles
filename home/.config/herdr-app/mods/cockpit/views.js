@@ -77,15 +77,15 @@ export function chipButton(t, id, label, active, onClick) {
 
 export function actionButton(t, id, label, disabled, onClick, primary = false, disabledReason = null) {
   let el = div()
-    .id(id).role("button").px(8).py(3).rounded(5).flex_none()
-    .text_size(11.5).font_medium();
+    .id(id).role("button").h(24).px(8).rounded(5).flex().items_center().justify_center().flex_none()
+    .border_1().text_size(11.5).font_medium();
   if (disabled) {
-    el = el.text_color(t.dim).opacity(0.5);
+    el = el.border_color(t.border).text_color(t.dim).opacity(0.45);
     if (disabledReason) el = el.tooltip(disabledReason);
   } else if (primary) {
-    el = el.bg(t.solid).text_color(t.solid_foreground).cursor_pointer().hover((s) => s.opacity(0.88));
+    el = el.bg(t.solid).border_color(t.solid).text_color(t.solid_foreground).cursor_pointer().hover((s) => s.opacity(0.88));
   } else {
-    el = el.text_color(t.muted).border_1().border_color(t.border).cursor_pointer().hover((s) => s.bg(t.raised).text_color(t.foreground));
+    el = el.bg(t.surface).border_color(t.border).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.raised).border_color(t.input).text_color(t.foreground));
   }
   if (!disabled && onClick) {
     el = el.on_click((_e, cx) => {
@@ -130,18 +130,21 @@ function sectionHeader(t, id, label, count = null, dotColor = null, right = null
   return el;
 }
 
-function listRow(t, id, { expanded, onHover, onClick, tooltip = null }) {
+function listRow(t, id, { hovered, expanded, onHover, onClick, tooltip = null }) {
+  const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
   let el = h_flex()
-    .id(id).px(12).py(9).gap(10).items_center()
+    .id(id).relative().px(12).py(9).gap(10).items_center().bg(rowBg)
     .when(Boolean(onClick), (r) => r.cursor_pointer())
-    .when(expanded, (r) => r.bg(t.selected))
-    .when(!expanded, (r) => r.hover((s) => s.bg(t.hover)))
     .on_hover((on, cx) => onHover(id, on, cx));
   if (tooltip) el = el.tooltip(tooltip);
   if (onClick) {
     el = el.on_click((_e, cx) => onClick(cx));
   }
   return el;
+}
+
+function hoverActionsOverlay(bg, right = 10) {
+  return h_flex().absolute().right(right).top(0).bottom(0).pl(12).gap(4).items_center().bg(bg);
 }
 
 function ciDotColor(t, ci) {
@@ -326,13 +329,15 @@ function renderProductCard(t, item, ui, handlers) {
   const titleText = formatInterventionTitle(item, keyText);
   const contextText = extractProductContext(item.body);
 
+  const showCardActions = hovered && item.canDecideProduct && !expanded;
+
   return v_flex()
     .id(rowId)
     .p(12).gap(9).rounded(8).bg(t.surface)
     .border_1().border_color(expanded ? t.input : t.border)
     .on_hover((on, cx) => handlers.setHoveredRow(rowId, on, cx))
     .child(
-      h_flex().gap(6).items_center()
+      h_flex().relative().h(24).gap(6).items_center()
         .child(pill(t, keyText, t.foreground, t.raised))
         .when(Boolean(product?.project), (row) =>
           row.child(div().text_size(11.5).text_color(t.muted).child(product.project)),
@@ -356,12 +361,15 @@ function renderProductCard(t, item, ui, handlers) {
           ),
         )
         .child(div().flex_1())
-        .when(!(hovered || expanded), (row) =>
-          row.child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs))),
+        .child(
+          div()
+            .text_size(11).text_color(t.dim).flex_none()
+            .when(showCardActions, (el) => el.opacity(0))
+            .child(formatAge(item.observed_at, ui.nowMs)),
         )
-        .when((hovered || expanded) && item.canDecideProduct && !expanded, (row) =>
+        .when(showCardActions, (row) =>
           row.child(
-            h_flex().gap(4).flex_none().items_center()
+            hoverActionsOverlay(t.surface, 0)
               .child(
                 actionButton(
                   t,
@@ -539,9 +547,12 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
         ? t.working
         : t.dim;
 
+  const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
+
   return v_flex()
     .child(
       listRow(t, rowId, {
+        hovered,
         expanded,
         onHover: handlers.setHoveredRow,
         tooltip: item.body ? cleanText(item.body) : null,
@@ -566,16 +577,15 @@ function renderAgentInterventionRow(t, vm, item, ui, handlers) {
               ),
             ),
         )
-        .when(!showActions, (row) =>
-          row.child(
-            h_flex().gap(8).flex_none().items_center()
-              .child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
-              .child(statusDot(dotColor)),
-          ),
+        .child(
+          h_flex().gap(8).flex_none().items_center()
+            .when(showActions, (el) => el.opacity(0))
+            .child(div().text_size(11).text_color(t.dim).child(formatAge(item.observed_at, ui.nowMs)))
+            .child(statusDot(dotColor)),
         )
         .when(showActions, (row) =>
           row.child(
-            h_flex().gap(4).flex_none().items_center()
+            hoverActionsOverlay(rowBg)
               .when(item.canInlineReply && !isReplying && item.delivery !== "sent" && item.delivery !== "uncertain", (acts) =>
                 acts.child(
                   actionButton(
@@ -660,7 +670,10 @@ function renderLostRunRow(t, vm, run, ui, handlers) {
     "Relançable",
   ].filter(Boolean);
 
+  const rowBg = closing ? t.selected : hovered ? t.hover : t.surface;
+
   return listRow(t, rowId, {
+    hovered,
     expanded: closing,
     onHover: handlers.setHoveredRow,
     onClick: null,
@@ -681,16 +694,15 @@ function renderLostRunRow(t, vm, run, ui, handlers) {
         )
         .child(div().text_size(11.5).text_color(t.dim).truncate().child(subParts.join(" · "))),
     )
-    .when(!showActions, (row) =>
-      row.child(
-        h_flex().gap(8).flex_none().items_center()
-          .child(div().text_size(11).text_color(t.dim).child(formatAge(run.updated_at ?? run.started_at, ui.nowMs)))
-          .child(statusDot(t.working, "Terminal disparu · Relançable")),
-      ),
+    .child(
+      h_flex().gap(8).flex_none().items_center()
+        .when(showActions, (el) => el.opacity(0))
+        .child(div().text_size(11).text_color(t.dim).child(formatAge(run.updated_at ?? run.started_at, ui.nowMs)))
+        .child(statusDot(t.working, "Terminal disparu · Relançable")),
     )
     .when(showActions, (row) =>
       row.child(
-        h_flex().gap(4).flex_none().items_center()
+        hoverActionsOverlay(rowBg)
           .child(
             actionButton(
               t,
@@ -898,8 +910,10 @@ export function renderFileTab(t, vm, ui, handlers) {
                 const hovered = ui.hoveredRow === rowId;
                 const expanded = ui.drawer?.workId === entry.work_id;
                 const showActions = hovered || expanded;
+                const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
 
                 return listRow(t, rowId, {
+                  hovered,
                   expanded,
                   onHover: handlers.setHoveredRow,
                   onClick: (cx) => {
@@ -915,12 +929,14 @@ export function renderFileTab(t, vm, ui, handlers) {
                           .child(`${shortRepo(entry.repo)} · ${statusText}`),
                       ),
                   )
-                  .when(!showActions, (row) =>
-                    row.child(statusDot(manualBlock ? t.blocked : autoReady ? t.done : t.dim, statusText)),
+                  .child(
+                    h_flex().flex_none().items_center()
+                      .when(showActions, (el) => el.opacity(0))
+                      .child(statusDot(manualBlock ? t.blocked : autoReady ? t.done : t.dim, statusText)),
                   )
                   .when(showActions, (row) =>
                     row.child(
-                      h_flex().gap(4).flex_none().items_center()
+                      hoverActionsOverlay(rowBg)
                         .child(
                           actionButton(
                             t,
@@ -1002,7 +1018,10 @@ export function renderTicketsTab(t, vm, ui, handlers) {
             ? statusDot(t.working, "Terminal disparu")
             : null;
 
+    const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
+
     return listRow(t, rowId, {
+      hovered,
       expanded,
       onHover: handlers.setHoveredRow,
       onClick: (cx) => {
@@ -1027,16 +1046,15 @@ export function renderTicketsTab(t, vm, ui, handlers) {
               .child(subError ?? subParts.join(" · ")),
           ),
       )
-      .when(!showActions, (row) =>
-        row.child(
-          h_flex().gap(8).flex_none().items_center()
-            .child(div().text_size(11).text_color(t.dim).child(formatAge(ticket.updated_at, ui.nowMs)))
-            .when(Boolean(dot), (r) => r.child(dot)),
-        ),
+      .child(
+        h_flex().gap(8).flex_none().items_center()
+          .when(showActions, (el) => el.opacity(0))
+          .child(div().text_size(11).text_color(t.dim).child(formatAge(ticket.updated_at, ui.nowMs)))
+          .when(Boolean(dot), (r) => r.child(dot)),
       )
       .when(showActions, (row) =>
         row.child(
-          h_flex().gap(4).flex_none().items_center()
+          hoverActionsOverlay(rowBg)
             .when(ticket.state === "ready" && !active, (acts) =>
               acts
                 .child(
@@ -1159,7 +1177,10 @@ export function renderPrsTab(t, vm, ui, handlers) {
           ? statusDot(t.working, "En cours")
           : statusDot(ci.color, ci.label);
 
+    const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
+
     return listRow(t, rowId, {
+      hovered,
       expanded,
       onHover: handlers.setHoveredRow,
       onClick: (cx) => {
@@ -1182,16 +1203,15 @@ export function renderPrsTab(t, vm, ui, handlers) {
               .child(subError ?? subParts.join(" · ")),
           ),
       )
-      .when(!showActions, (row) =>
-        row.child(
-          h_flex().gap(8).flex_none().items_center()
-            .child(div().text_size(11).text_color(t.dim).child(formatAge(review.updated_at, ui.nowMs)))
-            .child(dot),
-        ),
+      .child(
+        h_flex().gap(8).flex_none().items_center()
+          .when(showActions, (el) => el.opacity(0))
+          .child(div().text_size(11).text_color(t.dim).child(formatAge(review.updated_at, ui.nowMs)))
+          .child(dot),
       )
       .when(showActions, (row) =>
         row.child(
-          h_flex().gap(4).flex_none().items_center()
+          hoverActionsOverlay(rowBg)
             .when(actionable && !active, (acts) =>
               acts.child(
                 actionButton(
