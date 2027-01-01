@@ -17,9 +17,8 @@ Herdr ships its operating instructions with the installed CLIs (`hc` for Herdr C
 agents; `herdr-app` for Herdr App layout and focus). Load the bundled skill from the installed
 binary before issuing control commands.
 
-For scriptable pre-launch quota checks, `ai-quota <provider>` reads the local default snapshot
-persisted by Herdr App's `ai-usage-monitor` mod, prints the used percentage, and exits `0` only
-when the provider is enabled, error-free, fresher than 15 minutes, and under 90% used.
+For scriptable pre-launch quota checks, gate agent launches with `ai-quota <provider>` (see
+`ai-quota --help` for supported providers, output, and exit conditions).
 
 ## Usage
 
@@ -45,26 +44,18 @@ starting or restarting an agent.
 
 ### Scriptable quota check
 
-Run `ai-quota <provider>` before launching or relaunching an agent (no `HC_TERMINAL_ID`
-required). Supported providers:
-
-- `codex` — Codex (enabled by default).
-- `antigravity` — agy / Gemini quota pool (enabled by default; checks active Gemini buckets only,
-  never Claude/GPT).
-- `cursor` — Cursor (optional provider in `ai-usage-monitor`; exits non-zero unless enabled in
-  settings and signed in).
+Gate agent launches and relaunches with `ai-quota <provider>` (no `HC_TERMINAL_ID` required; run
+`ai-quota --help` for providers and exit conditions, using `antigravity` for `agy` / Gemini):
 
 ```sh
 ai-quota codex || exit 1
 ```
 
-1. Call `ai-quota <provider>` with `codex`, `antigravity`, or `cursor`.
-2. Abort the launch whenever `ai-quota` exits non-zero (disabled provider, active error, stale
-   snapshot older than 15 minutes, missing or invalid snapshot, or usage at or above 90%) or when
-   `ai-quota` is missing from `PATH`.
-3. If a snapshot is stale because Herdr App was hidden or minimized, trigger an asynchronous
-   refresh with `herdr-app do ai-usage-monitor.refresh` (only when Herdr App is running) and rerun
-   `ai-quota <provider>` once; still abort if it exits non-zero.
+1. Run `ai-quota <provider>` before starting or restarting an agent.
+2. Abort the launch whenever `ai-quota` exits non-zero or is missing from `PATH`.
+3. If `ai-quota` reports a stale snapshot because Herdr App was hidden or minimized, trigger an
+   asynchronous refresh with `herdr-app do ai-usage-monitor.refresh` (only when Herdr App is
+   running) and rerun `ai-quota <provider>` once; still abort if it exits non-zero.
 
 ## Gotchas
 
