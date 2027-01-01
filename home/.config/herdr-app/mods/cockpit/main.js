@@ -287,7 +287,6 @@ export default class Cockpit extends View {
   confirmLaunch(cx) {
     const drawer = this.drawer;
     if (!drawer || drawer.blockReason) return;
-    const ctx = focused();
     const args =
       drawer.kind === "fix"
         ? ["fix", "--id", drawer.workId, "--if-sha", drawer.ifSha, "--template", drawer.template]
@@ -301,8 +300,6 @@ export default class Cockpit extends View {
             drawer.template,
             ...(drawer.kind === "ticket" ? ["--if-updated-at", drawer.ifUpdatedAt] : ["--if-sha", drawer.ifSha]),
           ];
-    if (ctx?.space) args.push("--space", ctx.space);
-    if (ctx?.tab) args.push("--tab", ctx.tab);
     this.runMutation(drawer.actionKey, "cockpit-tick", args, cx, LAUNCH_TIMEOUT_MS, (stdout) => {
       this.drawer = null;
       let detail = "Session démarrée.";
@@ -384,7 +381,6 @@ export default class Cockpit extends View {
     const ctx = focused();
     const args = ["arbitrate", "--repo", repo, "--mode", "prepare"];
     if (ctx?.space) args.push("--space", ctx.space);
-    if (ctx?.tab) args.push("--tab", ctx.tab);
     this.runMutation("arbitrate", "cockpit-tick", args, cx, LAUNCH_TIMEOUT_MS, (stdout) => {
       this.arbitrateDrawerOpen = false;
       let detail = `Batch arbitre lancé sur ${repo} (Avec validation).`;
