@@ -203,6 +203,7 @@ export function applyOptimisticConfig(state, pendingConfig) {
     return { ...state, paused: Boolean(value) };
   }
   if (key === "max_active") {
+    if (!state.capacity) return state;
     return {
       ...state,
       capacity: {

@@ -1005,6 +1005,7 @@ export function renderFileTab(t, vm, ui, handlers) {
                     : entry.kind === "ticket" && !repoCap?.auto_tickets
                       ? "Auto-tickets OFF"
                       : null;
+                const pendingPin = ui.busyConfig === `cfg:pin:${entry.work_id}`;
                 const statusText = manualBlock
                   ? `Lancer désactivé : ${manualBlock}`
                   : vm.state.paused
@@ -1012,7 +1013,9 @@ export function renderFileTab(t, vm, ui, handlers) {
                     : autoOff
                       ? autoOff
                       : !entry.launchable
-                        ? entry.wait_reason ?? "En attente"
+                        ? entry.wait_reason === "Pause active" && ui.busyConfig === "cfg:paused"
+                          ? "Confirmation en cours…"
+                          : entry.wait_reason ?? "En attente"
                         : "Prêt (auto)";
                 const autoReady = !manualBlock && !vm.state.paused && !autoOff && entry.launchable;
                 const hovered = ui.hoveredRow === rowId;
@@ -1051,10 +1054,18 @@ export function renderFileTab(t, vm, ui, handlers) {
                           actionButton(
                             t,
                             `pin-q-${entry.rank}`,
-                            entry.pinned ? "↑ #1" : "↑",
+                            pendingPin ? (entry.pinned ? "↑ #1…" : "↑…") : entry.pinned ? "↑ #1" : "↑",
                             busyCfg,
                             (cx) => handlers.togglePin(entry.work_id, !entry.pinned, cx),
-                          ).tooltip(entry.pinned ? "Retirer de la priorité #1" : "Passer en #1"),
+                          ).tooltip(
+                            pendingPin
+                              ? "Confirmation en cours…"
+                              : busyCfg
+                                ? "Modification de configuration en cours…"
+                                : entry.pinned
+                                  ? "Retirer de la priorité #1"
+                                  : "Passer en #1",
+                          ),
                         )
                         .child(
                           actionButton(
@@ -1133,6 +1144,7 @@ export function renderTicketsTab(t, vm, ui, handlers) {
             : null;
 
     const rowBg = expanded ? t.selected : hovered ? t.hover : t.surface;
+    const pendingPin = ui.busyConfig === `cfg:pin:${ticket.work_id}`;
 
     return listRow(t, rowId, {
       hovered,
@@ -1178,8 +1190,21 @@ export function renderTicketsTab(t, vm, ui, handlers) {
             .when(ticket.state === "ready" && !active, (acts) =>
               acts
                 .child(
-                  actionButton(t, `pin-tkt-${ticket.work_id}`, pinned ? "↑ #1" : "↑", busyCfg, (cx) => handlers.togglePin(ticket.work_id, !pinned, cx))
-                    .tooltip(pinned ? "Retirer de la priorité #1" : "Passer en #1"),
+                  actionButton(
+                    t,
+                    `pin-tkt-${ticket.work_id}`,
+                    pendingPin ? (pinned ? "↑ #1…" : "↑…") : pinned ? "↑ #1" : "↑",
+                    busyCfg,
+                    (cx) => handlers.togglePin(ticket.work_id, !pinned, cx),
+                  ).tooltip(
+                    pendingPin
+                      ? "Confirmation en cours…"
+                      : busyCfg
+                        ? "Modification de configuration en cours…"
+                        : pinned
+                          ? "Retirer de la priorité #1"
+                          : "Passer en #1",
+                  ),
                 )
                 .child(
                   actionButton(

@@ -190,6 +190,7 @@ export default class Cockpit extends View {
   }
 
   async readStateOnce() {
+    if (this.closed) return;
     if (this.reading) {
       this.pendingReread = true;
       if (this.readPromise) await this.readPromise;
@@ -301,7 +302,7 @@ export default class Cockpit extends View {
         this.pendingConfig = null;
         this.setNotice("error", err?.message ?? String(err));
       } finally {
-        await this.readStateOnce();
+        if (!this.closed) await this.readStateOnce();
         this.pendingConfig = null;
         this.busyConfig = null;
         if (!this.closed) cx.notify();
@@ -462,7 +463,7 @@ export default class Cockpit extends View {
 
   runArbitrate(repo, cx) {
     if (!repo) return;
-    const vm = buildViewModel(this.parsed.state, terminals(), Date.now(), this.localDeliveries);
+    const vm = buildViewModel(this.effectiveState(), terminals(), Date.now(), this.localDeliveries);
     const blockReason = arbitrateBlockReason(vm, repo);
     if (blockReason) {
       this.setNotice("warn", blockReason);
