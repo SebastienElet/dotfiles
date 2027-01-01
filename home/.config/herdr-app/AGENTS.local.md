@@ -21,12 +21,13 @@ and deployed via GNU Stow (`make install`).
 - Prefer calm, glanceable indicators over raw numbers on screen; surface exact figures on hover
   (`.tooltip(...)`) and reserve visual emphasis for attention states.
 - Unify sidebar metric blocks visually while keeping mods decoupled: shared `px(10)` outer padding,
-  inset `px(6) py(4) rounded(6)` hover card (no full-bleed hover on the outer container), `5px`
-  dots and pill bars, and remaining-headroom polarity so all gauges read the same way (full = OK,
-  emptying = resource shortage).
-- Reuse the shared status color grammar through `theme()`: green (`t.done`) when full, blue
-  (`t.blue || "#3b82f6"`) when healthy, amber/orange (`t.working`) on warning, and red
-  (`t.blocked`) on critical.
+  inset `px(6) py(4) rounded(6)` hover card (no full-bleed hover on the outer container), and `5px`
+  dots and pill bars. Keep quota bars on remaining-headroom polarity (full = quota left) and system
+  gauges (`system-pulse`: CPU, MEM, SSD) on usage polarity (empty = idle/free, filling =
+  load/utilization).
+- Reuse the shared status color grammar through `theme()`: green (`t.done`) at best state (100%
+  quota remaining, 0% system usage), blue (`t.blue || "#3b82f6"`) when healthy, amber/orange
+  (`t.working`) on warning, and red (`t.blocked`) on critical.
 - Support both the expanded sidebar and the 44px folded rail, and derive all colors from `theme()`
   so Catppuccin Latte and Mocha stay consistent.
 
