@@ -111,7 +111,8 @@ function sectionHeader(t, id, label, count = null, tint = null, right = null, on
 
 function flatRow(t, id, { hovered, expanded, onHover, onClick }) {
   let el = h_flex()
-    .id(id).px(8).py(6).gap(8).rounded(8).items_center().cursor_pointer()
+    .id(id).px(8).py(6).gap(8).rounded(8).items_center()
+    .when(Boolean(onClick), (r) => r.cursor_pointer())
     .when(expanded, (r) => r.bg(t.selected))
     .when(!expanded, (r) => r.hover((s) => s.bg(t.hover)))
     .on_hover((on, cx) => onHover(id, on, cx));
@@ -541,6 +542,72 @@ function renderInterventionItem(t, vm, item, ui, handlers) {
     });
 }
 
+function renderLostRunRow(t, vm, run, ui, handlers) {
+  const rowId = `lost-${run.run_id}`;
+  const hovered = ui.hoveredRow === rowId;
+  const closing = ui.busyAction === `close:${run.run_id}`;
+  const busy = Boolean(ui.busyAction);
+  const showActions = hovered || closing;
+  const closeReason = vm.hcDown
+    ? "Herdr Core indisponible"
+    : busy
+      ? "Action en cours"
+      : !run.terminal_id
+        ? "Terminal inconnu"
+        : null;
+  const subParts = [
+    run.repo ? shortRepo(run.repo) : null,
+    run.terminal_id ?? null,
+    run.kind ?? null,
+    "Relançable",
+  ].filter(Boolean);
+
+  return flatRow(t, rowId, {
+    hovered,
+    expanded: closing,
+    onHover: handlers.setHoveredRow,
+    onClick: null,
+  })
+    .child(
+      v_flex().flex_1().min_w(0).gap(1)
+        .child(
+          h_flex().gap(6).items_center().min_w(0)
+            .when(Boolean(run.workTitle), (row) =>
+              row
+                .child(div().text_size(11.5).text_color(t.dim).flex_none().child(run.workKey))
+                .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(oneLine(run.workTitle, 110))),
+            )
+            .when(!run.workTitle, (row) =>
+              row.child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(run.workKey)),
+            ),
+        )
+        .child(div().text_size(11).text_color(t.dim).truncate().child(subParts.join(" · "))),
+    )
+    .when(!showActions, (row) =>
+      row.child(
+        h_flex().gap(7).flex_none().items_center()
+          .child(div().text_size(11).text_color(t.dim).child(formatAge(run.updated_at ?? run.started_at, ui.nowMs)))
+          .child(statusDot(t.working, "Terminal disparu · Relançable")),
+      ),
+    )
+    .when(showActions, (row) =>
+      row.child(
+        h_flex().gap(2).flex_none().items_center()
+          .child(
+            actionButton(
+              t,
+              `close-lost-${run.run_id}`,
+              closing ? "Clôture…" : "Clore",
+              Boolean(closeReason),
+              (cx) => handlers.closeRun(run.terminal_id, run.run_id, cx),
+              false,
+              closeReason,
+            ),
+          ),
+      ),
+    );
+}
+
 export function renderArbitrerTab(t, vm, ui, handlers) {
   const { originFilter, foldedSections } = ui;
   const items = vm.interventions.filter((item) => originFilter === "all" || item.origin === originFilter);
@@ -571,14 +638,7 @@ export function renderArbitrerTab(t, vm, ui, handlers) {
     .when(vm.lostRuns.length > 0, (el) =>
       el
         .child(sectionHeader(t, "sec-lost", "Terminaux disparus", vm.lostRuns.length, t.working))
-        .children(
-          vm.lostRuns.map((run) =>
-            h_flex()
-              .id(`lost-${run.run_id}`).px(8).py(5).gap(8).rounded(8).items_center()
-              .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(`${shortRepo(run.repo)} · ${run.work_id} (${run.kind})`))
-              .child(div().text_size(11).text_color(t.working).child("Relançable")),
-          ),
-        ),
+        .children(vm.lostRuns.map((run) => renderLostRunRow(t, vm, run, ui, handlers))),
     )
     .children(
       sections
