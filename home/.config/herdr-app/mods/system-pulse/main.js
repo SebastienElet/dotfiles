@@ -15,8 +15,8 @@ const MEM_WARN_FREE_PCT = 30;
 const MEM_CRIT_FREE_PCT = 15;
 const SWAP_WARN_MIB = 4096;
 
-const DISK_WARN_USED_FRAC = 0.8;
-const DISK_CRIT_USED_FRAC = 0.9;
+const DISK_WARN_FREE_FRAC = 0.2;
+const DISK_CRIT_FREE_FRAC = 0.1;
 const DISK_WARN_FREE_GIB = 40;
 const DISK_CRIT_FREE_GIB = 15;
 
@@ -25,7 +25,14 @@ function clamp(value, min, max) {
 }
 
 function quantizePct(fraction) {
-  return Math.round(clamp(fraction, 0.04, 1) * 50) * 2;
+  return Math.round(clamp(fraction, 0, 1) * 50) * 2;
+}
+
+function withAlpha(color, hexAlpha) {
+  if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)) {
+    return `${color}${hexAlpha}`;
+  }
+  return null;
 }
 
 function parseSwapUsedMiB(line) {
@@ -80,6 +87,29 @@ function parseMemoryFreePct(stdout) {
   return clamp(value, 0, 100);
 }
 
+function parseDiskDf(stdout) {
+  const lines = String(stdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return null;
+  const match = lines[lines.length - 1].match(/(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%/);
+  if (!match) return null;
+  const totalKiB = Number(match[1]);
+  const availKiB = Number(match[3]);
+  if (
+    !Number.isFinite(totalKiB) ||
+    totalKiB <= 0 ||
+    !Number.isFinite(availKiB) ||
+    availKiB < 0
+  ) {
+    return null;
+  }
+  const freeFraction = clamp(availKiB / totalKiB, 0, 1);
+  const availGiB = availKiB / (1024 * 1024);
+  return { freeFraction, availGiB };
+}
+
 function formatSwap(swapUsedMiB) {
   if (swapUsedMiB === null) return null;
   if (swapUsedMiB >= 1024) return `${(swapUsedMiB / 1024).toFixed(1)}G`;
@@ -93,11 +123,12 @@ function evaluateCpu(sysctl) {
   const ratio = sysctl.load1m / sysctl.cores;
   const level =
     ratio >= CPU_CRIT_RATIO ? "crit" : ratio >= CPU_WARN_RATIO ? "warn" : "ok";
-  const pct = quantizePct(ratio / CPU_FULL_RATIO);
+  const headroom = clamp(1 - ratio / CPU_FULL_RATIO, 0, 1);
+  const pct = quantizePct(headroom);
   return {
     level,
     pct,
-    detail: `CPU load ${sysctl.load1m.toFixed(1)} / ${sysctl.cores} cores`,
+    detail: `CPU ${Math.round(headroom * 100)}% headroom (load ${sysctl.load1m.toFixed(1)} / ${sysctl.cores})`,
   };
 }
 
@@ -123,89 +154,114 @@ function evaluateMemory(sysctl, freePct) {
     level = "warn";
   }
 
-  let fraction =
+  let headroom =
     freePct !== null
-      ? (100 - freePct) / 100
+      ? freePct / 100
       : pressureLevel >= 4
-        ? 0.92
+        ? 0.08
         : pressureLevel >= 2
-          ? 0.74
-          : 0.25;
-  if (level === "crit") fraction = Math.max(fraction, 0.9);
-  else if (level === "warn") fraction = Math.max(fraction, 0.72);
+          ? 0.26
+          : 0.75;
+  if (level === "crit") headroom = Math.min(headroom, 0.12);
+  else if (level === "warn") headroom = Math.min(headroom, 0.28);
 
   const parts = [];
-  if (freePct !== null) parts.push(`MEM ${Math.round(100 - freePct)}% pressure`);
+  if (freePct !== null) parts.push(`MEM ${Math.round(freePct)}% free`);
   else parts.push(`MEM pressure ${level}`);
   const swapLabel = formatSwap(swapUsedMiB);
   if (swapLabel && swapUsedMiB > 0) parts.push(`swap ${swapLabel}`);
 
   return {
     level,
-    pct: quantizePct(fraction),
+    pct: quantizePct(headroom),
     detail: parts.join(", "),
   };
-}
-
-function parseDiskDf(stdout) {
-  const lines = String(stdout ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return null;
-  const match = lines[lines.length - 1].match(/(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%/);
-  if (!match) return null;
-  const totalKiB = Number(match[1]);
-  const availKiB = Number(match[3]);
-  if (!Number.isFinite(totalKiB) || totalKiB <= 0 || !Number.isFinite(availKiB) || availKiB < 0) {
-    return null;
-  }
-  const usedFraction = clamp((totalKiB - availKiB) / totalKiB, 0, 1);
-  const availGiB = availKiB / (1024 * 1024);
-  return { usedFraction, availGiB };
 }
 
 function evaluateDisk(disk) {
   if (!disk) {
     return { level: "idle", pct: 0, detail: "SSD unavailable" };
   }
-  const { usedFraction, availGiB } = disk;
+  const { freeFraction, availGiB } = disk;
   let level = "ok";
-  if (usedFraction >= DISK_CRIT_USED_FRAC || availGiB <= DISK_CRIT_FREE_GIB) {
+  if (freeFraction <= DISK_CRIT_FREE_FRAC || availGiB <= DISK_CRIT_FREE_GIB) {
     level = "crit";
-  } else if (usedFraction >= DISK_WARN_USED_FRAC || availGiB <= DISK_WARN_FREE_GIB) {
+  } else if (
+    freeFraction <= DISK_WARN_FREE_FRAC ||
+    availGiB <= DISK_WARN_FREE_GIB
+  ) {
     level = "warn";
   }
-  let visualFraction = usedFraction;
-  if (level === "crit") visualFraction = Math.max(visualFraction, 0.9);
-  else if (level === "warn") visualFraction = Math.max(visualFraction, 0.8);
 
-  const freeLabel = availGiB >= 10 ? `${Math.round(availGiB)}G` : `${availGiB.toFixed(1)}G`;
+  let headroom = freeFraction;
+  if (level === "crit") headroom = Math.min(headroom, 0.1);
+  else if (level === "warn") headroom = Math.min(headroom, 0.22);
+
+  const freeLabel =
+    availGiB >= 10 ? `${Math.round(availGiB)}G` : `${availGiB.toFixed(1)}G`;
   return {
     level,
-    pct: quantizePct(visualFraction),
-    detail: `SSD ${freeLabel} free (${Math.round(usedFraction * 100)}% used)`,
+    pct: quantizePct(headroom),
+    detail: `SSD ${freeLabel} free (${Math.round(freeFraction * 100)}%)`,
   };
 }
 
-function levelColors(t, level) {
+function levelStyle(t, level) {
   if (level === "crit") {
-    return { bar: t.blocked, label: t.blocked, pulse: true };
+    return {
+      bar: t.blocked,
+      dot: t.blocked,
+      label: t.blocked,
+      tint: withAlpha(t.blocked, "22"),
+      pulse: true,
+      quiet: false,
+    };
   }
   if (level === "warn") {
-    return { bar: t.working, label: t.working, pulse: false };
+    return {
+      bar: t.working,
+      dot: t.working,
+      label: t.working,
+      tint: withAlpha(t.working, "1c"),
+      pulse: false,
+      quiet: false,
+    };
   }
   if (level === "ok") {
-    return { bar: t.muted, label: t.dim, pulse: false };
+    return {
+      bar: t.muted,
+      dot: t.dim,
+      label: t.dim,
+      tint: null,
+      pulse: false,
+      quiet: true,
+    };
   }
-  return { bar: t.border, label: t.dim, pulse: false };
+  return {
+    bar: t.border,
+    dot: t.border,
+    label: t.dim,
+    tint: null,
+    pulse: false,
+    quiet: true,
+  };
 }
 
-function renderGauge(id, label, metric, t) {
-  const colors = levelColors(t, metric.level);
+function renderColumn(id, label, metric, t) {
+  const s = levelStyle(t, metric.level);
+  const dot = div()
+    .id(`pulse-${id}-dot`)
+    .size(5)
+    .flex_none()
+    .rounded_full()
+    .bg(s.dot)
+    .when(s.quiet, (el) => el.opacity(0.6))
+    .when(s.pulse, (el) =>
+      el.loop("opacity", { from: 0.3, to: 1, period: 1400 }),
+    );
+
   const track = h_flex()
-    .flex_1()
-    .min_w(0)
+    .w_full()
     .h(4)
     .rounded_full()
     .bg(t.border)
@@ -217,41 +273,38 @@ function renderGauge(id, label, metric, t) {
           .h_full()
           .w(`${metric.pct}%`)
           .rounded_full()
-          .bg(colors.bar)
-          .when(metric.level === "ok", (bar) => bar.opacity(0.65))
+          .bg(s.bar)
+          .when(s.quiet, (bar) => bar.opacity(0.45))
           .transition("width", 280),
       ),
     );
 
-  return h_flex()
+  return v_flex()
     .flex_1()
     .min_w(0)
-    .items_center()
-    .gap(5)
-    .when(colors.pulse, (el) =>
-      el.child(
-        div()
-          .id(`pulse-${id}-dot`)
-          .size(5)
-          .flex_none()
-          .rounded_full()
-          .bg(t.blocked)
-          .loop("opacity", { from: 0.35, to: 1, period: 1400 }),
-      ),
-    )
+    .px(6)
+    .py(4)
+    .gap(4)
+    .rounded(6)
+    .when(Boolean(s.tint), (el) => el.bg(s.tint))
     .child(
-      div()
-        .flex_none()
-        .text_size(9.5)
-        .font_semibold()
-        .text_color(colors.label)
-        .child(label),
+      h_flex()
+        .items_center()
+        .gap(5)
+        .child(dot)
+        .child(
+          div()
+            .text_size(9.5)
+            .font_medium()
+            .text_color(s.label)
+            .child(label),
+        ),
     )
     .child(track);
 }
 
 function renderRailPill(id, metric, t) {
-  const colors = levelColors(t, metric.level);
+  const s = levelStyle(t, metric.level);
   return h_flex()
     .w(24)
     .h(3)
@@ -265,10 +318,10 @@ function renderRailPill(id, metric, t) {
           .h_full()
           .w(`${metric.pct}%`)
           .rounded_full()
-          .bg(colors.bar)
-          .when(metric.level === "ok", (bar) => bar.opacity(0.65))
-          .when(colors.pulse, (bar) =>
-            bar.loop("opacity", { from: 0.4, to: 1, period: 1400 }),
+          .bg(s.bar)
+          .when(s.quiet, (bar) => bar.opacity(0.5))
+          .when(s.pulse, (bar) =>
+            bar.loop("opacity", { from: 0.35, to: 1, period: 1400 }),
           )
           .transition("width", 280),
       ),
@@ -389,8 +442,6 @@ export default class SystemPulse extends View {
       .id("system-pulse-root")
       .size_full()
       .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .tooltip(tooltip)
@@ -420,11 +471,13 @@ export default class SystemPulse extends View {
       h_flex()
         .size_full()
         .px(10)
+        .pt(2)
+        .pb(8)
         .items_center()
-        .gap(8)
-        .child(renderGauge("cpu", "CPU", this.cpu, t))
-        .child(renderGauge("mem", "MEM", this.mem, t))
-        .child(renderGauge("ssd", "SSD", this.disk, t)),
+        .gap(6)
+        .child(renderColumn("cpu", "CPU", this.cpu, t))
+        .child(renderColumn("mem", "MEM", this.mem, t))
+        .child(renderColumn("ssd", "SSD", this.disk, t)),
     );
   }
 }

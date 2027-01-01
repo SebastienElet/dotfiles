@@ -263,7 +263,7 @@
           "id": "system-pulse-sidebar",
           "type": "block",
           "size": {
-            "px": 30
+            "px": 40
           },
           "content": {
             "mod": "system-pulse"
