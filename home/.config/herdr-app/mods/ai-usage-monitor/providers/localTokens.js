@@ -950,10 +950,12 @@ def h_claude(d, path, slug):
         clean_project(text(d.get("cwd")), slug),
     )
 
-for path, st in find_files(claude_dir, "projects/*/*.jsonl"):
-    if fresh(st):
-        slug = os.path.basename(os.path.dirname(path))
-        lines_of("claude", path, st, lambda d, ctx, p=path, s=slug: h_claude(d, p, s), {}, [b'"usage"'])
+claude_projects = os.path.join(os.path.abspath(claude_dir), "projects")
+for pattern in ("projects/*/*.jsonl", "projects/*/*/subagents/*.jsonl"):
+    for path, st in find_files(claude_dir, pattern):
+        if fresh(st):
+            slug = os.path.relpath(path, claude_projects).split(os.sep)[0]
+            lines_of("claude", path, st, lambda d, ctx, p=path, s=slug: h_claude(d, p, s), {}, [b'"usage"'])
 
 # 2. Codex local JSONL session logs
 def h_codex(d, ctx):

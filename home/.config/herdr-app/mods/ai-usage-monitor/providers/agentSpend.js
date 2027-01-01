@@ -161,17 +161,30 @@ def claude_usage(main_files, sub_files):
                     b["cacheTtlMs"] = ttl
     return b
 
+CODEX_START_BEFORE = 5
+CODEX_START_AFTER = 15
+
+def norm_cwd(path):
+    if not path:
+        return ""
+    try:
+        return os.path.realpath(path)
+    except OSError:
+        return os.path.normpath(path)
+
 def codex_meta(path):
     f = open_regular(path)
     if f is None:
-        return 0.0, ""
+        return 0.0, "", False
     try:
         with f:
             d = json.loads(f.readline(MAX_LINE_BYTES).decode("utf-8", "ignore"))
         p = obj(d.get("payload"))
-        return parse_ts(p.get("timestamp") or d.get("timestamp")), text(p.get("cwd"), 4096)
+        src = p.get("source")
+        is_sub = (isinstance(src, dict) and "subagent" in src) or bool(p.get("parent_thread_id"))
+        return parse_ts(p.get("timestamp") or d.get("timestamp")), norm_cwd(text(p.get("cwd"), 4096)), is_sub
     except Exception:
-        return 0.0, ""
+        return 0.0, "", False
 
 def codex_candidates(since):
     out = []
@@ -303,11 +316,8 @@ for a in agents:
 
 result = {}
 claimed = set()
-# Codex: newest process first, so an older one in the same folder doesn't take a newer session.
-codex_agents = sorted([a for a in agents if a.get("kind") == "codex"], key=lambda a: -a["started"])
-metas = {}
-earliest_codex = min((a["started"] for a in codex_agents if a["started"]), default=0.0)
-cached_codex_candidates = codex_candidates(earliest_codex) if earliest_codex else []
+codex_agents = [a for a in agents if a.get("kind") == "codex"]
+unmatched_codex = []
 for a in codex_agents:
     try:
         session_id = text(a.get("sessionId"))
@@ -318,24 +328,53 @@ for a in codex_agents:
                 if hits:
                     found = hits[0]
                     break
-        if not found and a["started"]:
-            best = None
+        if found:
+            claimed.add(found[0])
+            result[a["key"]] = codex_usage(*found)
+        elif a["started"]:
+            unmatched_codex.append(a)
+    except Exception:
+        continue
+
+if unmatched_codex:
+    metas = {}
+    earliest_codex = min(a["started"] for a in unmatched_codex)
+    cached_codex_candidates = codex_candidates(earliest_codex)
+    elig_by_key = {}
+    owners_by_path = {}
+    for a in unmatched_codex:
+        try:
+            a_cwd = norm_cwd(a.get("cwd"))
+            lo = a["started"] - CODEX_START_BEFORE
+            hi = a["started"] + CODEX_START_AFTER
+            matches = []
             for c, st in cached_codex_candidates:
                 if c in claimed:
                     continue
                 if c not in metas:
                     metas[c] = codex_meta(c)
-                ts, cwd = metas[c]
-                if ts < a["started"] - 5 or (a.get("cwd") and cwd and cwd != a["cwd"]):
+                ts, r_cwd, is_sub = metas[c]
+                if is_sub or ts <= 0 or ts < lo or ts > hi:
                     continue
-                if best is None or st.st_mtime > best[0]:
-                    best = (st.st_mtime, (c, st))
-            found = best[1] if best else None
-        if found:
-            claimed.add(found[0])
-            result[a["key"]] = codex_usage(*found)
-    except Exception:
-        continue
+                if a_cwd and r_cwd != a_cwd:
+                    continue
+                matches.append((c, st))
+                owners_by_path.setdefault(c, []).append(a["key"])
+            elig_by_key[a["key"]] = matches
+        except Exception:
+            continue
+    for a in unmatched_codex:
+        try:
+            matches = elig_by_key.get(a["key"]) or []
+            if len(matches) != 1:
+                continue
+            c, st = matches[0]
+            if len(owners_by_path.get(c) or []) != 1:
+                continue
+            claimed.add(c)
+            result[a["key"]] = codex_usage(c, st)
+        except Exception:
+            continue
 
 for a in agents:
     if a.get("kind") == "claude" and a.get("pid"):
