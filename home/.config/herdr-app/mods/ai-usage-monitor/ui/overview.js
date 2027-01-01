@@ -38,7 +38,7 @@ function renderIncidentAlertBanner(t, activeIncidents) {
   const severe = activeIncidents.some(
     (x) => x.incident.indicator === "major" || x.incident.indicator === "critical",
   );
-  const col = severe ? t.blocked : t.working;
+  const col = t.blocked;
   return v_flex()
     .id("incident-banner")
     .p(10)
@@ -73,10 +73,10 @@ function renderLocalTokensCard(view, t, localTokens, activeRepoMatch, prefs) {
   const budgetPct = budget > 0 ? Math.min(100, Math.round((mtdUsd / budget) * 100)) : 0;
   const heatmap = buildActivityHeatmap(localTokens.daily, 28);
   const heatColor = (lvl) => {
-    if (lvl >= 4) return t.done;
-    if (lvl === 3) return t.accent;
-    if (lvl === 2) return t.blue || t.accent;
-    if (lvl === 1) return t.muted;
+    if (lvl >= 4) return t.foreground;
+    if (lvl === 3) return t.muted;
+    if (lvl === 2) return t.dim;
+    if (lvl === 1) return t.input;
     return t.border;
   };
 
@@ -107,7 +107,7 @@ function renderLocalTokensCard(view, t, localTokens, activeRepoMatch, prefs) {
             .child(
               div()
                 .text_size(10)
-                .text_color(t.done)
+                .text_color(t.muted)
                 .child(
                   localTokens.week.cacheSavedUsd >= 0.5
                     ? `${localTokens.week.cacheHitPct}% cache · saved $${localTokens.week.cacheSavedUsd.toFixed(0)}`
@@ -168,7 +168,7 @@ function renderLocalTokensCard(view, t, localTokens, activeRepoMatch, prefs) {
         ),
     )
     .when(Boolean(view.exportStatusMsg), (el) =>
-      el.child(div().text_size(10).text_color(t.done).child(redactText(view.exportStatusMsg))),
+      el.child(div().text_size(10).text_color(t.muted).child(redactText(view.exportStatusMsg))),
     )
     .child(
       h_flex()
@@ -233,7 +233,7 @@ function renderLocalTokensCard(view, t, localTokens, activeRepoMatch, prefs) {
               .child(
                 div()
                   .font_semibold()
-                  .text_color(roiRatio >= 1 ? t.done : t.foreground)
+                  .text_color(t.foreground)
                   .child(`${roiRatio.toFixed(1)}× value (${budgetPct}%)`),
               ),
           )
@@ -250,7 +250,7 @@ function renderLocalTokensCard(view, t, localTokens, activeRepoMatch, prefs) {
                     .h_full()
                     .w(`${budgetPct}%`)
                     .rounded_full()
-                    .bg(roiRatio >= 1 ? t.done : t.accent),
+                    .bg(t.muted),
                 ),
               ),
           ),
@@ -332,7 +332,7 @@ function renderLocalTokensCard(view, t, localTokens, activeRepoMatch, prefs) {
           .child(
             div()
               .flex_none()
-              .text_color(t.accent)
+              .text_color(t.foreground)
               .child(
                 `$${activeRepoMatch.todayUsd.toFixed(2)} · ${formatTokensCompact(activeRepoMatch.todayTokens)} tok`,
               ),
@@ -553,7 +553,7 @@ export function renderOverviewView(view, t, machinesList, snapshots) {
               .bg(t.surface)
               .border(1)
               .border_color(t.border)
-              .hover((s) => s.border_color(t.accent))
+              .hover((s) => s.border_color(t.muted))
               .cursor_pointer()
               .on_mouse_down("left", stop)
               .on_click((_e, cx) => view.selectTab(provider.id, cx))

@@ -53,7 +53,7 @@ function renderAccountCard(
   const subLine = subParts.join(" · ");
 
   const frac = snap ? clampFraction(snap.lowestRemaining) : 0;
-  const barColor = snap ? healthColor(t, frac) : isLoad ? t.accent : t.dim;
+  const barColor = snap ? healthColor(t, frac) : isLoad ? t.muted : t.dim;
   const pace = snap
     ? estimateBurnEta(historyMap[entry.key], frac, snap.nextResetMs, view.now)
     : null;
@@ -75,7 +75,7 @@ function renderAccountCard(
     .rounded(10)
     .bg(t.surface)
     .border(1)
-    .border_color(err && !snap && !isBackedOff ? t.blocked : isBackedOff ? t.working : t.border)
+    .border_color((err && !snap) || isBackedOff ? t.blocked : t.border)
     .child(
       h_flex()
         .items_center()
@@ -143,7 +143,7 @@ function renderAccountCard(
                   isLoad
                     ? svg("mods/ai-usage-monitor/icons/refresh.svg")
                         .size(11)
-                        .text_color(t.accent)
+                        .text_color(t.foreground)
                         .spin(900)
                     : svg("mods/ai-usage-monitor/icons/refresh.svg")
                         .size(11)
@@ -246,11 +246,7 @@ export function renderProviderView(view, t, provider, machinesList, entries, sna
           .rounded(8)
           .bg(t.surface)
           .border(1)
-          .border_color(
-            incident.indicator === "major" || incident.indicator === "critical"
-              ? t.blocked
-              : t.working,
-          )
+          .border_color(t.blocked)
           .child(
             div()
               .text_size(11)
@@ -424,11 +420,11 @@ export function renderProviderView(view, t, provider, machinesList, entries, sna
           .rounded(8)
           .bg(t.surface)
           .border(1)
-          .border_color(t.working)
+          .border_color(t.blocked)
           .child(
             div()
               .text_size(11)
-              .text_color(t.working)
+              .text_color(t.blocked)
               .truncate()
               .child(
                 `Rate-limited (429) — showing cached reading; auto-retry in ${formatDuration(backoff.untilMs - view.now)}${manualRetryAllowed(backoff, view.now) ? " · Refresh to try now" : ""}`,
@@ -494,7 +490,7 @@ export function renderProviderView(view, t, provider, machinesList, entries, sna
           .child(
             svg("mods/ai-usage-monitor/icons/refresh.svg")
               .size(15)
-              .text_color(t.accent)
+              .text_color(t.foreground)
               .spin(900),
           )
           .child(

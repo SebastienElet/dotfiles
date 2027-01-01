@@ -12,6 +12,7 @@ import {
   computeWindowPace,
   formatWeeklyAllowance,
   healthColor,
+  healthLevel,
   windowLabel,
   machineName,
   identitiesShown,
@@ -139,7 +140,7 @@ export function renderLaunchButton(view, t, id, provider, entry, label = "Launch
     .text_size(10.5)
     .text_color(t.foreground)
     .cursor_pointer()
-    .hover((s) => s.bg(t.hover).border_color(t.accent))
+    .hover((s) => s.bg(t.hover).border_color(t.muted))
     .on_mouse_down("left", stop)
     .on_click(() => view.launchAccount(provider, entry))
     .child(label);
@@ -148,7 +149,7 @@ export function renderLaunchButton(view, t, id, provider, entry, label = "Launch
 export function renderIncidentBadge(t, incident) {
   if (!incident || !incident.indicator || incident.indicator === "none") return null;
   const severe = incident.indicator === "major" || incident.indicator === "critical";
-  const col = severe ? t.blocked : t.working;
+  const col = t.blocked;
   const text = severe ? "Outage" : "Degraded";
   return div()
     .flex_none()
@@ -174,7 +175,7 @@ export function renderRunningBadge(t, count) {
     .bg(t.selected)
     .text_size(9.5)
     .font_medium()
-    .text_color(count >= 3 ? t.working : t.accent)
+    .text_color(t.muted)
     .child(`${count} running`);
 }
 
@@ -187,9 +188,9 @@ export function renderBackoffBadge(t, backoff, now) {
     .rounded(4)
     .bg(t.raised)
     .border(1)
-    .border_color(t.working)
+    .border_color(t.blocked)
     .text_size(9.5)
-    .text_color(t.working)
+    .text_color(t.blocked)
     .child(`429 · retry ${formatDuration(backoff.untilMs - now)}`);
 }
 
@@ -223,7 +224,7 @@ export function renderSwitchBanner(view, t, suggestion, multiMachine) {
     .rounded(9)
     .bg(t.surface)
     .border(1)
-    .border_color(t.working)
+    .border_color(t.blocked)
     .child(
       h_flex()
         .items_center()
@@ -233,7 +234,7 @@ export function renderSwitchBanner(view, t, suggestion, multiMachine) {
           div()
             .text_size(11.5)
             .font_semibold()
-            .text_color(t.working)
+            .text_color(t.blocked)
             .truncate()
             .child(`${lowTitle} at ${low.snap.summary}${resetPart}`),
         )
@@ -349,7 +350,7 @@ export function renderBucket(t, scopeId, bucket, now) {
   const pace = computeWindowPace(bucket.window, frac, bucket.resetMs, now);
   const dailyAllowance = formatWeeklyAllowance(bucket.window, frac, bucket.resetMs, now);
   const paceColor =
-    pace?.status === "fast" ? t.working : pace?.status === "ahead" ? t.done : t.dim;
+    pace?.status === "fast" && healthLevel(frac) !== "good" ? t.blocked : t.dim;
   const rightMeta = [dailyAllowance, pace?.label].filter(Boolean).join(" · ");
   const resetText = bucket.resetMs
     ? `Resets in ${formatDuration(bucket.resetMs - now)} (${formatResetClock(bucket.resetMs, now)})`
@@ -538,7 +539,7 @@ export function renderLocalLlmSavingsCard(
             .rounded(4)
             .bg(t.raised)
             .border(1)
-            .border_color(baseline === "auto" ? t.border : t.accent)
+            .border_color(baseline === "auto" ? t.border : t.muted)
             .text_size(9.5)
             .text_color(baseline === "auto" ? t.muted : t.foreground)
             .cursor_pointer()
@@ -560,7 +561,7 @@ export function renderLocalLlmSavingsCard(
               div()
                 .text_size(13)
                 .font_semibold()
-                .text_color(t.done)
+                .text_color(t.foreground)
                 .child(`$${savings.today.savedUsd.toFixed(2)} saved today`),
             )
             .child(div().text_size(10).text_color(t.muted).child(todayInOut)),
@@ -573,7 +574,7 @@ export function renderLocalLlmSavingsCard(
               div()
                 .text_size(13)
                 .font_semibold()
-                .text_color(t.done)
+                .text_color(t.foreground)
                 .child(`$${savings.week.savedUsd.toFixed(2)} / 7d`),
             )
             .child(
@@ -667,7 +668,7 @@ export function renderLocalLlmSavingsCard(
                 .child(
                   div()
                     .flex_none()
-                    .text_color(t.done)
+                    .text_color(t.muted)
                     .child(
                       `${formatTokensCompact(m.week.tokens)} · saved $${m.week.savedUsd.toFixed(2)} vs ${m.benchmark.shortLabel}`,
                     ),
@@ -696,7 +697,7 @@ export function renderLocalLlmSavingsCard(
                 .rounded(4)
                 .bg(selected ? t.selected : t.background)
                 .border(1)
-                .border_color(selected ? t.accent : t.border)
+                .border_color(selected ? t.muted : t.border)
                 .text_size(9.5)
                 .text_color(selected ? t.foreground : t.muted)
                 .cursor_pointer()

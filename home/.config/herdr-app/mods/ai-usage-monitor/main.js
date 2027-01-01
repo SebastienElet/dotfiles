@@ -638,6 +638,7 @@ export default class AIUsageMonitor extends View {
     this.lastBarHidden = null;
     this.lastBarWidth = null;
     this.lastSidebarHeight = null;
+    this.sidebarWidth = 268;
     this.now = Date.now();
     this.checkFixtures = null;
     this.accountsState = {};
@@ -1045,12 +1046,12 @@ export default class AIUsageMonitor extends View {
         .items_center()
         .rounded(6)
         .border(1)
-        .border_color(primary ? t.accent : t.border)
+        .border_color(primary ? t.solid : t.border)
         .bg(primary ? t.solid : t.background)
         .text_size(10.5)
         .text_color(primary ? t.solid_foreground : t.muted)
         .cursor_pointer()
-        .hover((s) => s.bg(primary ? t.accent : t.hover))
+        .hover((s) => s.bg(primary ? t.muted : t.hover))
         .on_mouse_down("left", stop)
         .on_click((_e, cx) => onClick(cx))
         .child(label);
@@ -1307,12 +1308,12 @@ export default class AIUsageMonitor extends View {
         .items_center()
         .rounded(6)
         .border(1)
-        .border_color(primary ? t.accent : t.border)
+        .border_color(primary ? t.solid : t.border)
         .bg(primary ? t.solid : t.background)
         .text_size(10.5)
         .text_color(primary ? t.solid_foreground : t.muted)
         .cursor_pointer()
-        .hover((s) => s.bg(primary ? t.accent : t.hover))
+        .hover((s) => s.bg(primary ? t.muted : t.hover))
         .on_mouse_down("left", stop)
         .on_click((_e, cx) => onClick(cx))
         .child(label);
@@ -1399,7 +1400,7 @@ export default class AIUsageMonitor extends View {
         cx.notify();
       })
       .when(dragging && d.id === id, (el) => el.opacity(0.45).cursor_grabbing())
-      .when(dragging && d.over === id, (el) => el.border_color(t.accent).bg(t.selected));
+      .when(dragging && d.over === id, (el) => el.border_color(t.muted).bg(t.selected));
   }
 
   toggleProviderVisibility(id, cx) {
@@ -3795,7 +3796,7 @@ export default class AIUsageMonitor extends View {
             svg("mods/ai-usage-monitor/icons/gauge.svg")
               .size(16)
               .flex_none()
-              .text_color(t.accent),
+              .text_color(t.foreground),
           )
           .child(
             v_flex()
@@ -3828,7 +3829,7 @@ export default class AIUsageMonitor extends View {
             .items_center()
             .rounded(6)
             .border(1)
-            .border_color(this.machineMode() === "all" ? t.accent : t.border)
+            .border_color(this.machineMode() === "all" ? t.muted : t.border)
             .bg(this.machineMode() === "all" ? t.selected : t.surface)
             .text_size(10.5)
             .text_color(this.machineMode() === "all" ? t.foreground : t.muted)
@@ -3848,7 +3849,7 @@ export default class AIUsageMonitor extends View {
           .items_center()
           .rounded(6)
           .border(1)
-          .border_color(autoOn ? t.accent : t.border)
+          .border_color(autoOn ? t.muted : t.border)
           .bg(autoOn ? t.selected : t.surface)
           .text_size(10.5)
           .text_color(autoOn ? t.foreground : t.dim)
@@ -3872,7 +3873,7 @@ export default class AIUsageMonitor extends View {
               .justify_center()
               .rounded(6)
               .border(1)
-              .border_color(Date.now() < this.copiedUntil ? t.done : t.border)
+              .border_color(Date.now() < this.copiedUntil ? t.muted : t.border)
               .bg(t.surface)
               .cursor_pointer()
               .hover((s) => s.bg(t.hover))
@@ -3882,7 +3883,7 @@ export default class AIUsageMonitor extends View {
                 Date.now() < this.copiedUntil
                   ? svg("mods/ai-usage-monitor/icons/check.svg")
                       .size(12)
-                      .text_color(t.done)
+                      .text_color(t.foreground)
                   : svg("mods/ai-usage-monitor/icons/copy.svg")
                       .size(12)
                       .text_color(t.muted),
@@ -3903,7 +3904,7 @@ export default class AIUsageMonitor extends View {
                 div()
                   .text_size(11)
                   .font_semibold()
-                  .text_color(Date.now() < this.copiedUntil ? t.done : t.foreground)
+                  .text_color(t.foreground)
                   .child(
                     Date.now() < this.copiedUntil
                       ? "Copied to clipboard"
@@ -3929,7 +3930,7 @@ export default class AIUsageMonitor extends View {
           .items_center()
           .rounded(6)
           .border(1)
-          .border_color(this.showSettings ? t.accent : t.border)
+          .border_color(this.showSettings ? t.muted : t.border)
           .bg(this.showSettings ? t.selected : t.surface)
           .text_size(10.5)
           .text_color(this.showSettings ? t.foreground : t.muted)
@@ -3971,7 +3972,7 @@ export default class AIUsageMonitor extends View {
             isLoading
               ? svg("mods/ai-usage-monitor/icons/refresh.svg")
                   .size(12)
-                  .text_color(t.accent)
+                  .text_color(t.foreground)
                   .spin(900)
               : svg("mods/ai-usage-monitor/icons/refresh.svg")
                   .size(12)
@@ -4069,7 +4070,7 @@ export default class AIUsageMonitor extends View {
           .items_center()
           .rounded(7)
           .border(1)
-          .border_color(allActive ? t.accent : t.border)
+          .border_color(allActive ? t.muted : t.border)
           .bg(allActive ? t.selected : t.background)
           .cursor_pointer()
           .hover((s) => s.bg(allActive ? t.selected : t.hover))
@@ -4096,13 +4097,11 @@ export default class AIUsageMonitor extends View {
           const inc = incidents[p.id];
           const hasInc = Boolean(inc && inc.indicator && inc.indicator !== "none");
           const dotColor = hasInc
-            ? inc.indicator === "major" || inc.indicator === "critical"
-              ? t.blocked
-              : t.working
+            ? t.blocked
             : sum
               ? healthColor(t, sum.maxFrac)
               : isLoad
-                ? t.accent
+                ? t.muted
                 : t.dim;
           const badgeText = sum ? sum.text : isLoad ? "…" : null;
 
@@ -4114,7 +4113,7 @@ export default class AIUsageMonitor extends View {
             .items_center()
             .rounded(7)
             .border(1)
-            .border_color(active ? t.accent : t.border)
+            .border_color(active ? t.muted : t.border)
             .bg(active ? t.selected : t.background)
             .cursor_pointer()
             .hover((s) => s.bg(active ? t.selected : t.hover))
@@ -4143,7 +4142,7 @@ export default class AIUsageMonitor extends View {
           .justify_center()
           .rounded(7)
           .border(1)
-          .border_color(this.showProviderPicker ? t.accent : t.border)
+          .border_color(this.showProviderPicker ? t.muted : t.border)
           .bg(this.showProviderPicker ? t.selected : t.background)
           .text_size(13)
           .font_medium()
@@ -4174,12 +4173,12 @@ export default class AIUsageMonitor extends View {
         .items_center()
         .rounded(6)
         .border(1)
-        .border_color(primary ? t.accent : t.border)
+        .border_color(primary ? t.solid : t.border)
         .bg(primary ? t.solid : t.background)
         .text_size(10.5)
         .text_color(primary ? t.solid_foreground : t.muted)
         .cursor_pointer()
-        .hover((s) => s.bg(primary ? t.accent : t.hover))
+        .hover((s) => s.bg(primary ? t.muted : t.hover))
         .on_mouse_down("left", stop)
         .on_click((_e, cx) => onClick(cx))
         .child(label);
@@ -4251,7 +4250,7 @@ export default class AIUsageMonitor extends View {
           .font_medium()
           .text_color(t.foreground)
           .cursor_pointer()
-          .hover((s) => s.bg(t.hover).border_color(t.accent))
+          .hover((s) => s.bg(t.hover).border_color(t.muted))
           .on_mouse_down("left", stop)
           .on_click((_e, cx) => {
             this.showSettings = false;
