@@ -2,14 +2,13 @@ import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, home, run, settings, theme, window } from "herdr";
 
-const POLL_INTERVAL_MS = 5000;
-const DISK_POLL_EVERY = 6;
+const POLL_INTERVAL_MS = 2000;
+const DISK_POLL_EVERY = 15;
 const EXEC_TIMEOUT_MS = 3000;
 const RAIL_WIDTH_PX = 64;
 
-const CPU_WARN_RATIO = 0.7;
-const CPU_CRIT_RATIO = 1.0;
-const CPU_FULL_RATIO = 1.25;
+const CPU_WARN_PCT = 70;
+const CPU_CRIT_PCT = 90;
 
 const MEM_WARN_FREE_PCT = 30;
 const MEM_CRIT_FREE_PCT = 15;
@@ -51,11 +50,6 @@ function parseSysctl(stdout) {
   }
   if (fields.size === 0) return null;
 
-  const cores = Number.parseInt(fields.get("hw.ncpu") ?? "", 10);
-  const loadMatch = (fields.get("vm.loadavg") ?? "").match(
-    /([0-9]+(?:[.,][0-9]+)?)/,
-  );
-  const load1m = loadMatch ? Number(loadMatch[1].replace(",", ".")) : Number.NaN;
   const swapUsedMiB = parseSwapUsedMiB(fields.get("vm.swapusage"));
   const pressureLevel = Number.parseInt(
     fields.get("kern.memorystatus_vm_pressure_level") ?? "",
@@ -63,10 +57,39 @@ function parseSysctl(stdout) {
   );
 
   return {
-    cores: Number.isFinite(cores) && cores > 0 ? cores : null,
-    load1m: Number.isFinite(load1m) && load1m >= 0 ? load1m : null,
     swapUsedMiB,
     pressureLevel: Number.isFinite(pressureLevel) ? pressureLevel : null,
+  };
+}
+
+function parseCpuIostat(stdout) {
+  const samples = [];
+  for (const rawLine of String(stdout ?? "").split(/\r?\n/)) {
+    const match = rawLine.trim().match(/^(\d+)\s+(\d+)\s+(\d+)$/);
+    if (!match) continue;
+    const user = Number.parseInt(match[1], 10);
+    const sys = Number.parseInt(match[2], 10);
+    const idle = Number.parseInt(match[3], 10);
+    if (
+      user < 0 ||
+      user > 100 ||
+      sys < 0 ||
+      sys > 100 ||
+      idle < 0 ||
+      idle > 100 ||
+      user + sys + idle <= 0 ||
+      user + sys + idle > 102
+    ) {
+      continue;
+    }
+    samples.push({ user, sys, idle });
+  }
+  if (samples.length < 2) return null;
+  const latest = samples[samples.length - 1];
+  return {
+    user: latest.user,
+    sys: latest.sys,
+    usedPct: clamp(100 - latest.idle, 0, 100),
   };
 }
 
@@ -109,19 +132,17 @@ function formatSwap(swapUsedMiB) {
   return `${Math.round(swapUsedMiB)}M`;
 }
 
-function evaluateCpu(sysctl) {
-  if (!sysctl || sysctl.cores === null || sysctl.load1m === null) {
+function evaluateCpu(cpu) {
+  if (!cpu) {
     return { level: "idle", pct: 0, detail: "CPU unavailable" };
   }
-  const ratio = sysctl.load1m / sysctl.cores;
+  const pct = Math.round(clamp(cpu.usedPct, 0, 100));
   const level =
-    ratio >= CPU_CRIT_RATIO ? "crit" : ratio >= CPU_WARN_RATIO ? "warn" : "ok";
-  const usage = clamp(ratio / CPU_FULL_RATIO, 0, 1);
-  const pct = quantizePct(usage);
+    pct >= CPU_CRIT_PCT ? "crit" : pct >= CPU_WARN_PCT ? "warn" : "ok";
   return {
     level,
     pct,
-    detail: `CPU ${Math.round(ratio * 100)}% load (${sysctl.load1m.toFixed(1)} / ${sysctl.cores})`,
+    detail: `CPU ${pct}% (${cpu.user}% user, ${cpu.sys}% sys)`,
   };
 }
 
@@ -342,27 +363,30 @@ export default class SystemPulse extends View {
     this.tick += 1;
     cx.spawn(async (cx) => {
       try {
-        const [sysctlResult, pressureResult, diskResult] = await Promise.all([
-          exec(
-            "sysctl",
-            [
-              "hw.ncpu",
-              "vm.loadavg",
-              "vm.swapusage",
-              "kern.memorystatus_vm_pressure_level",
-            ],
-            { timeout: EXEC_TIMEOUT_MS },
-          ).catch(() => null),
-          exec("memory_pressure", ["-Q"], { timeout: EXEC_TIMEOUT_MS }).catch(
-            () => null,
-          ),
-          pollDisk
-            ? exec("df", ["-P", "-k", home()], {
-                timeout: EXEC_TIMEOUT_MS,
-              }).catch(() => null)
-            : Promise.resolve(null),
-        ]);
+        const [cpuResult, sysctlResult, pressureResult, diskResult] =
+          await Promise.all([
+            exec("iostat", ["-d", "-C", "-n", "0", "-c", "2", "-w", "1"], {
+              timeout: EXEC_TIMEOUT_MS,
+            }).catch(() => null),
+            exec(
+              "sysctl",
+              ["vm.swapusage", "kern.memorystatus_vm_pressure_level"],
+              { timeout: EXEC_TIMEOUT_MS },
+            ).catch(() => null),
+            exec("memory_pressure", ["-Q"], { timeout: EXEC_TIMEOUT_MS }).catch(
+              () => null,
+            ),
+            pollDisk
+              ? exec("df", ["-P", "-k", home()], {
+                  timeout: EXEC_TIMEOUT_MS,
+                }).catch(() => null)
+              : Promise.resolve(null),
+          ]);
 
+        const cpu =
+          cpuResult && cpuResult.code === 0
+            ? parseCpuIostat(cpuResult.stdout)
+            : null;
         const sysctl =
           sysctlResult && sysctlResult.code === 0
             ? parseSysctl(sysctlResult.stdout)
@@ -372,7 +396,7 @@ export default class SystemPulse extends View {
             ? parseMemoryFreePct(pressureResult.stdout)
             : null;
 
-        const nextCpu = evaluateCpu(sysctl);
+        const nextCpu = evaluateCpu(cpu);
         const nextMem = evaluateMemory(sysctl, freePct);
         const nextDisk = pollDisk
           ? evaluateDisk(
