@@ -90,17 +90,6 @@ function verdictTone(t, verdict, headSha) {
   return { label: `${prefix}Commentée`, color: t.working };
 }
 
-export function sourceChip(t, iconKey, label, status, nowMs) {
-  const ok = status?.ok !== false;
-  const color = ok ? t.done : t.blocked;
-  return h_flex()
-    .px(6).py(2).gap(4).rounded(5).flex_none().items_center()
-    .bg(t.surface).border_1().border_color(ok ? t.border : `${t.blocked}66`)
-    .child(iconFor(t, iconKey, color, 11))
-    .child(div().text_size(10.5).text_color(ok ? t.muted : t.blocked).child(label))
-    .child(div().text_size(10).text_color(t.dim).child(formatAge(status?.observed_at, nowMs)));
-}
-
 function noticeBanner(t, id, tone, tag, message, onDismiss = null) {
   let el = h_flex()
     .id(id).px(9).py(6).gap(6).rounded(7).items_center()
@@ -126,9 +115,6 @@ export function renderBanners(t, vm, nowMs, compact, actionNotice, onDismissNoti
     const tone = actionNotice.level === "error" ? t.blocked : actionNotice.level === "warn" ? t.working : t.done;
     const tag = actionNotice.level === "error" ? "ERREUR" : actionNotice.level === "warn" ? "ATTENTION" : "ACTION";
     banners.push(noticeBanner(t, "banner-notice", tone, tag, actionNotice.text, onDismissNotice));
-  }
-  if (vm.state.paused) {
-    banners.push(noticeBanner(t, "banner-paused", t.working, "PAUSE", "Auto en pause — lancements manuels disponibles."));
   }
   if (vm.stale) {
     banners.push(noticeBanner(t, "banner-stale", t.working, "OBSOLÈTE", `État daté de ${vm.ageLabel} (> 15 min). Actualisez avant d'agir.`));
@@ -292,81 +278,69 @@ function renderProductDetails(t, item, ui, handlers) {
     );
 }
 
-function renderArbitratorPanel(t, vm, ui, handlers) {
+function renderArbitratorDrawer(t, vm, ui, handlers) {
+  if (!ui.arbitrateDrawerOpen) return null;
   const repo = ui.arbitrateRepo;
   const blockReason = arbitrateBlockReason(vm, repo);
   const busy = ui.busyAction === "arbitrate";
-  const open = ui.arbitrateDrawerOpen;
-  return card(t, "arbitrator-bar", open ? t.accent : t.border)
+  return card(t, "arbitrator-bar", t.accent)
     .child(
-      h_flex().gap(6).flex_wrap().items_center().justify_between()
+      h_flex().gap(6).items_center().justify_between()
         .child(
           h_flex().gap(6).items_center()
-            .child(div().font_semibold().text_size(11.5).text_color(t.accent).child("⚡ Arbitre · par dépôt"))
+            .child(div().font_semibold().text_size(11.5).text_color(t.foreground).child("Arbitre · par dépôt"))
             .when(vm.arbitrator.active_repos.length > 0, (row) =>
               row.child(badge(t, `Actif (${vm.arbitrator.active_repos.length})`, t.working)),
             ),
         )
-        .child(
-          actionButton(
-            t,
-            "arb-toggle",
-            open ? "Fermer" : "Préparer un batch",
-            false,
-            (cx) => handlers.toggleArbitrateDrawer(cx),
-            !open,
+        .child(actionButton(t, "arb-toggle", "Fermer", false, (cx) => handlers.toggleArbitrateDrawer(cx))),
+    )
+    .child(
+      h_flex().gap(5).flex_wrap().items_center()
+        .child(div().text_size(11).text_color(t.dim).child("Dépôt :"))
+        .children(
+          vm.arbitratableRepos.map((candidate) =>
+            chipButton(t, `arb-repo-${candidate}`, shortRepo(candidate), repo === candidate, (cx) =>
+              handlers.setArbitrateRepo(candidate, cx),
+            ),
           ),
         ),
     )
-    .when(open, (el) =>
-      el
+    .child(
+      h_flex().gap(6).flex_wrap().items_center()
         .child(
-          h_flex().gap(5).flex_wrap().items_center()
-            .child(div().text_size(11).text_color(t.dim).child("Dépôt (cloisonné) :"))
-            .children(
-              vm.arbitratableRepos.map((candidate) =>
-                chipButton(t, `arb-repo-${candidate}`, shortRepo(candidate), repo === candidate, (cx) =>
-                  handlers.setArbitrateRepo(candidate, cx),
-                ),
-              ),
-            ),
+          actionButton(
+            t,
+            "arb-run-prepare",
+            busy ? "Préparation…" : "Avec validation",
+            Boolean(blockReason) || busy,
+            (cx) => handlers.runArbitrate(repo, cx),
+            !blockReason,
+            blockReason,
+          ),
         )
         .child(
-          h_flex().gap(6).flex_wrap().items_center()
-            .child(
-              actionButton(
-                t,
-                "arb-run-prepare",
-                busy ? "Préparation…" : "Avec validation",
-                Boolean(blockReason) || busy,
-                (cx) => handlers.runArbitrate(repo, cx),
-                !blockReason,
-                blockReason,
-              ),
-            )
-            .child(
-              actionButton(
-                t,
-                "arb-full-auto",
-                "Full auto (verrouillé)",
-                true,
-                null,
-                false,
-                vm.arbitrator.full_auto_blockers.join(" · "),
-              ),
-            ),
-        )
-        .when(Boolean(blockReason), (panel) =>
-          panel.child(div().text_size(10.5).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
-        )
-        .child(
-          v_flex().gap(2).p(6).rounded(6).bg(t.chrome).border_1().border_color(t.border)
-            .child(div().text_size(10.5).font_semibold().text_color(t.dim).child("Full auto verrouillé — prérequis P0 :"))
-            .children(
-              vm.arbitrator.full_auto_blockers.map((blocker) =>
-                div().text_size(10.5).text_color(t.muted).child(`• ${blocker}`),
-              ),
-            ),
+          actionButton(
+            t,
+            "arb-full-auto",
+            "Full auto (verrouillé)",
+            true,
+            null,
+            false,
+            vm.arbitrator.full_auto_blockers.join(" · "),
+          ),
+        ),
+    )
+    .when(Boolean(blockReason), (panel) =>
+      panel.child(div().text_size(10.5).text_color(t.blocked).child(`Avec validation désactivé : ${blockReason}`)),
+    )
+    .child(
+      v_flex().gap(2).p(6).rounded(6).bg(t.chrome).border_1().border_color(t.border)
+        .child(div().text_size(10.5).font_semibold().text_color(t.dim).child("Full auto verrouillé — prérequis P0 :"))
+        .children(
+          vm.arbitrator.full_auto_blockers.map((blocker) =>
+            div().text_size(10.5).text_color(t.muted).child(`• ${blocker}`),
+          ),
         ),
     );
 }
@@ -475,15 +449,23 @@ export function renderArbitrerTab(t, vm, ui, handlers) {
 
   return v_flex()
     .gap(8)
-    .child(renderArbitratorPanel(t, vm, ui, handlers))
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .child(chipButton(t, "flt-all", "Tous", originFilter === "all", (cx) => handlers.setOrigin("all", cx)))
         .child(chipButton(t, "flt-agent", "Agents", originFilter === "agent", (cx) => handlers.setOrigin("agent", cx)))
         .child(chipButton(t, "flt-product", "Produit", originFilter === "product", (cx) => handlers.setOrigin("product", cx)))
         .child(div().flex_1())
-        .child(sourceChip(t, "inbox", "inbox.md", vm.inboxSource, ui.nowMs)),
+        .child(
+          chipButton(
+            t,
+            "arb-toggle",
+            vm.arbitrator.active_repos.length > 0 ? `Arbitre (${vm.arbitrator.active_repos.length})` : "Arbitre",
+            ui.arbitrateDrawerOpen,
+            (cx) => handlers.toggleArbitrateDrawer(cx),
+          ),
+        ),
     )
+    .when(ui.arbitrateDrawerOpen, (el) => el.child(renderArbitratorDrawer(t, vm, ui, handlers)))
     .when(vm.lostRuns.length > 0, (el) =>
       el.child(
         card(t, "lost-terminals", `${t.working}66`)
@@ -555,7 +537,7 @@ export function renderFileTab(t, vm, ui, handlers) {
         )
         .children(
           repoEntries.map(([repo, cap]) =>
-            h_flex().gap(6).items_center().justify_between()
+            h_flex().gap(6).flex_wrap().items_center().justify_between()
               .child(
                 h_flex().gap(5).items_center().min_w(0)
                   .child(div().text_size(11.5).text_color(t.foreground).text_ellipsis().child(shortRepo(repo)))
@@ -563,6 +545,27 @@ export function renderFileTab(t, vm, ui, handlers) {
               )
               .child(
                 h_flex().gap(4).flex_none().items_center()
+                  .child(
+                    actionButton(
+                      t,
+                      `auto-tkt-${repo}`,
+                      `Tickets ${cap.auto_tickets ? "ON" : "OFF"}`,
+                      busyCfg,
+                      (cx) => handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx),
+                      cap.auto_tickets,
+                    ),
+                  )
+                  .child(
+                    actionButton(
+                      t,
+                      `auto-rev-${repo}`,
+                      cap.public ? "PR verrouillé" : `PR ${cap.auto_review ? "ON" : "OFF"}`,
+                      busyCfg || cap.public,
+                      (cx) => handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx),
+                      cap.auto_review && !cap.public,
+                      cap.public ? "Auto-review verrouillé sur les dépôts publics" : null,
+                    ),
+                  )
                   .child(div().text_size(11).text_color(t.muted).child(`${cap.active}/${cap.max_active}`))
                   .child(stepButton(t, `cap-${repo}-dec`, "−", busyCfg || cap.max_active <= 0, (cx) => handlers.setConfig(`repo.${repo}.max_active`, Math.max(0, cap.max_active - 1), cx)))
                   .child(stepButton(t, `cap-${repo}-inc`, "+", busyCfg, (cx) => handlers.setConfig(`repo.${repo}.max_active`, cap.max_active + 1, cx))),
@@ -600,16 +603,16 @@ export function renderFileTab(t, vm, ui, handlers) {
                 actionButton(
                   t,
                   `pin-q-${entry.rank}`,
-                  entry.pinned ? "Retirer #1" : "↑ Passer en #1",
+                  entry.pinned ? "↑ #1" : "↑",
                   busyCfg,
                   (cx) => handlers.togglePin(entry.work_id, !entry.pinned, cx),
-                ),
+                ).tooltip(entry.pinned ? "Retirer de la priorité #1" : "Passer en #1"),
               )
               .child(
                 actionButton(
                   t,
                   `launch-q-${entry.rank}`,
-                  "Lancer maintenant",
+                  "Lancer",
                   Boolean(manualBlock),
                   (cx) => handlers.openQueueLaunch(entry, manualBlock, cx),
                   !manualBlock,
@@ -637,24 +640,10 @@ export function renderTicketsTab(t, vm, ui, handlers) {
 
   return v_flex()
     .gap(8)
-    .child(renderArbitratorPanel(t, vm, ui, handlers))
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .child(chipButton(t, "tkt-ready", `Prêts (${vm.counts.tickets})`, ui.actionableOnly, (cx) => handlers.setActionableOnly(true, cx)))
-        .child(chipButton(t, "tkt-all", `Tous (${tickets.length})`, !ui.actionableOnly, (cx) => handlers.setActionableOnly(false, cx)))
-        .child(div().flex_1())
-        .children(
-          Object.entries(capacity?.repos ?? {}).map(([repo, cap]) =>
-            actionButton(
-              t,
-              `auto-tkt-${repo}`,
-              `${shortRepo(repo)} Auto-tickets : ${cap.auto_tickets ? "ON" : "OFF"}`,
-              busyCfg,
-              (cx) => handlers.setConfig(`repo.${repo}.auto_tickets`, !cap.auto_tickets, cx),
-              cap.auto_tickets,
-            ),
-          ),
-        ),
+        .child(chipButton(t, "tkt-all", `Tous (${tickets.length})`, !ui.actionableOnly, (cx) => handlers.setActionableOnly(false, cx))),
     )
     .when(visible.length === 0, (el) => el.child(emptyBox(t, ui.actionableOnly ? "Aucun ticket prêt à lancer." : "Aucun ticket collecté.")))
     .children(
@@ -667,21 +656,29 @@ export function renderTicketsTab(t, vm, ui, handlers) {
         const blockReason = launchBlockReason(vm, { repo: ticket.repo, sourceKind: "tracker", blockedBy: ticket.blocked_by, activeRun: lost ? null : run });
         const canFix = Boolean(ticket.pr && (ticket.pr.ci === "fail" || ticket.pr.review === "changes-needed"));
         const fixReason = launchBlockReason(vm, { repo: ticket.repo, sourceKind: "forge", activeRun: lost ? null : run });
-        const stateColor = active ? t.working : ticket.state === "ready" ? t.done : ticket.state === "started" ? t.working : ticket.state === "blocked" ? t.blocked : t.muted;
+        const statusBadge = down
+          ? { label: "Source en erreur", color: t.blocked }
+          : active
+            ? { label: "En cours", color: t.working }
+            : ticket.state === "blocked"
+              ? { label: `Bloqué (${ticket.blocked_by.length})`, color: t.blocked }
+              : ticket.state === "started"
+                ? { label: "Démarré", color: t.working }
+                : null;
         const prCi = ticket.pr ? ciTone(t, ticket.pr.ci) : null;
 
         return card(t, `tkt-${ticket.work_id}`, down ? `${t.blocked}55` : t.border)
           .child(
             h_flex().gap(6).items_center()
-              .child(iconFor(t, ticket.tracker, down ? t.blocked : t.muted, 13))
-              .child(div().text_size(11).font_semibold().text_color(t.accent).child(ticket.key))
+              .child(iconFor(t, ticket.tracker, down ? t.blocked : t.muted, 12))
+              .child(div().text_size(11).font_semibold().text_color(t.muted).child(ticket.key))
+              .child(div().text_size(11).text_color(t.dim).child(`${shortRepo(ticket.repo)} · ${formatAge(ticket.updated_at, ui.nowMs)}`))
               .when(Boolean(ticket.priority), (row) => row.child(badge(t, ticket.priority, ticket.priority === "P0" ? t.blocked : t.working)))
-              .child(div().text_size(11).text_color(t.muted).child(shortRepo(ticket.repo)))
               .when(pinned && !active, (row) => row.child(badge(t, "↑ #1", t.accent)))
               .child(div().flex_1())
-              .child(badge(t, down ? "Source en erreur" : active ? "En cours" : ticket.state, down ? t.blocked : stateColor)),
+              .when(Boolean(statusBadge), (row) => row.child(badge(t, statusBadge.label, statusBadge.color))),
           )
-          .child(div().text_size(12).font_semibold().text_color(t.foreground).child(oneLine(ticket.title, ui.compact ? 72 : 128)))
+          .child(div().text_size(12.5).font_semibold().text_color(t.foreground).child(oneLine(ticket.title, ui.compact ? 72 : 128)))
           .when(Boolean(blockReason) && ticket.state === "ready" && !active, (el) =>
             el.child(div().text_size(10.5).text_color(t.blocked).child(`Lancer désactivé : ${blockReason}`)),
           )
@@ -690,17 +687,18 @@ export function renderTicketsTab(t, vm, ui, handlers) {
           )
           .child(
             h_flex().gap(6).flex_wrap().items_center()
-              .when(ticket.blocked_by.length > 0, (row) => row.child(badge(t, `Bloqué (${ticket.blocked_by.length})`, t.blocked)))
               .when(Boolean(ticket.pr), (row) =>
                 row.child(badge(t, `PR #${ticket.pr.number}`, t.accent)).child(badge(t, prCi.label, prCi.color))
                   .when(ticket.pr.review === "changes-needed", (inner) => inner.child(badge(t, "Corrections demandées", t.blocked))),
               )
-              .when(lost, (row) => row.child(badge(t, "Terminal disparu après redémarrage", t.working)))
-              .child(div().text_size(10.5).text_color(t.dim).child(formatAge(ticket.updated_at, ui.nowMs)))
+              .when(lost, (row) => row.child(badge(t, "Terminal disparu", t.working)))
               .child(div().flex_1())
               .when(ticket.state === "ready" && !active, (row) =>
                 row
-                  .child(actionButton(t, `pin-tkt-${ticket.work_id}`, pinned ? "Retirer #1" : "↑ Passer en #1", busyCfg, (cx) => handlers.togglePin(ticket.work_id, !pinned, cx)))
+                  .child(
+                    actionButton(t, `pin-tkt-${ticket.work_id}`, pinned ? "↑ #1" : "↑", busyCfg, (cx) => handlers.togglePin(ticket.work_id, !pinned, cx))
+                      .tooltip(pinned ? "Retirer de la priorité #1" : "Passer en #1"),
+                  )
                   .child(actionButton(t, `launch-tkt-${ticket.work_id}`, "Lancer", Boolean(blockReason), (cx) => handlers.openTicketLaunch(ticket, blockReason, cx), !blockReason, blockReason)),
               )
               .when(canFix, (row) =>
@@ -733,25 +731,10 @@ export function renderPrsTab(t, vm, ui, handlers) {
 
   return v_flex()
     .gap(8)
-    .child(renderArbitratorPanel(t, vm, ui, handlers))
     .child(
       h_flex().gap(6).flex_wrap().items_center()
         .child(chipButton(t, "pr-todo", `À relire (${vm.counts.prs})`, ui.actionableOnly, (cx) => handlers.setActionableOnly(true, cx)))
-        .child(chipButton(t, "pr-all", `Toutes (${reviews.length})`, !ui.actionableOnly, (cx) => handlers.setActionableOnly(false, cx)))
-        .child(div().flex_1())
-        .children(
-          Object.entries(capacity?.repos ?? {}).map(([repo, cap]) =>
-            actionButton(
-              t,
-              `auto-rev-${repo}`,
-              cap.public ? `${shortRepo(repo)} Auto-review : verrouillé` : `${shortRepo(repo)} Auto-review : ${cap.auto_review ? "ON" : "OFF"}`,
-              busyCfg || cap.public,
-              (cx) => handlers.setConfig(`repo.${repo}.auto_review`, !cap.auto_review, cx),
-              cap.auto_review && !cap.public,
-              cap.public ? "Auto-review verrouillé sur les dépôts publics" : null,
-            ),
-          ),
-        ),
+        .child(chipButton(t, "pr-all", `Toutes (${reviews.length})`, !ui.actionableOnly, (cx) => handlers.setActionableOnly(false, cx))),
     )
     .when(visible.length === 0, (el) => el.child(emptyBox(t, ui.actionableOnly ? "Aucune PR à relire." : "Aucune PR collectée.")))
     .children(

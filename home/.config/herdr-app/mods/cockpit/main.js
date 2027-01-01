@@ -36,7 +36,6 @@ import {
   renderLaunchDrawer,
   renderPrsTab,
   renderTicketsTab,
-  sourceChip,
 } from "./views.js";
 
 const FALLBACK_POLL_MS = 10_000;
@@ -514,24 +513,46 @@ export default class Cockpit extends View {
     const canHide = !overlay && this.hasLayoutNode(layout(), "cockpit");
     const active = vm?.state?.capacity?.active ?? 0;
     const maxActive = vm?.state?.capacity?.max_active ?? 0;
+    const paused = Boolean(vm?.state?.paused);
+    const busyCfg = this.busyAction?.startsWith("cfg:");
+    const refreshTip = vm ? `Actualiser · maj ${vm.ageLabel}` : "Actualiser";
     return h_flex()
-      .h(38).px(10).gap(6).flex_none().items_center().border_b(1).border_color(t.border)
-      .child(div().font_semibold().text_size(12.5).text_color(t.foreground).text_ellipsis().child(compact ? "Cockpit" : "Cockpit · ce Mac"))
-      .when(Boolean(vm), (row) => row.child(badge(t, `${active}/${maxActive}`, active >= maxActive ? t.working : t.done)))
+      .h(38).px(12).gap(6).flex_none().items_center().border_b(1).border_color(t.border)
+      .child(div().font_semibold().text_size(12.5).text_color(t.foreground).child("Cockpit"))
+      .when(Boolean(vm), (row) =>
+        row
+          .child(
+            div()
+              .px(6).py(2).rounded(5).flex_none().text_size(10.5).font_semibold()
+              .text_color(active >= maxActive ? t.working : t.muted).bg(t.surface)
+              .tooltip(`Agents actifs sur ce Mac (${active}/${maxActive})`)
+              .child(`${active}/${maxActive}`),
+          )
+          .child(
+            div()
+              .id("header-toggle-pause").role("button").px(6).py(2).rounded(5).flex_none()
+              .text_size(10.5).font_semibold().cursor_pointer()
+              .text_color(paused ? t.muted : t.done).bg(paused ? t.surface : `${t.done}1f`)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .tooltip(paused ? "Auto en pause — cliquer pour activer" : "Auto actif — cliquer pour mettre en pause")
+              .on_click((_e, cx) => {
+                if (!busyCfg) this.setConfig("paused", !paused, cx);
+              })
+              .child(paused ? "Pause" : "Auto"),
+          ),
+      )
       .child(div().flex_1())
       .child(
-        h_flex()
-          .id("cockpit-refresh").role("button").px(7).py(3).gap(4).rounded(5).items_center()
-          .text_size(11).text_color(this.refreshing ? t.accent : t.muted).cursor_pointer()
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        div()
+          .id("cockpit-refresh").role("button").size(24).flex().items_center().justify_center().rounded(5)
+          .cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(refreshTip)
           .on_click((_e, cx) => this.triggerReadOnlyRefresh(cx))
-          .child(this.refreshing ? iconFor(t, "refresh", t.accent, 12).spin(900) : iconFor(t, "refresh", t.muted, 12))
-          .when(!compact, (btn) => btn.child(this.refreshing ? "Lecture…" : "Rafraîchir")),
+          .child(this.refreshing ? iconFor(t, "refresh", t.accent, 13).spin(900) : iconFor(t, "refresh", t.muted, 13)),
       )
       .when(Boolean(overlay) || canHide, (row) =>
         row.child(
           div()
-            .id("cockpit-close").role("button").size(22).flex().items_center().justify_center().rounded(5)
+            .id("cockpit-close").role("button").size(24).flex().items_center().justify_center().rounded(5)
             .text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
             .on_click(() => {
               if (overlay) closeOverlay(overlay);
@@ -544,26 +565,26 @@ export default class Cockpit extends View {
 
   renderTabBar(t, vm, compact) {
     return h_flex()
-      .id("cockpit-tablist").role("tab_list").px(8).py(6).gap(4).flex_none().items_center().border_b(1).border_color(t.border)
+      .id("cockpit-tablist").role("tab_list").px(10).py(6).gap(4).flex_none().items_center().border_b(1).border_color(t.border)
       .children(
         TABS.map((tab) => {
           const selected = this.activeTab === tab.id;
           const count = vm ? vm.counts[tab.id] : 0;
-          const countColor = count > 0 && (tab.id === "arbitrer" || tab.id === "prs") ? t.blocked : count > 0 ? t.accent : t.dim;
+          const countColor = tab.id === "arbitrer" || tab.id === "prs" ? t.blocked : t.muted;
           return h_flex()
             .id(`tab-${tab.id}`).role("tab").aria_selected(selected).flex_1().min_w(0)
-            .px(compact ? 4 : 7).py(5).gap(4).rounded(6).items_center().justify_center().cursor_pointer()
-            .bg(selected ? t.selected : t.chrome).border_1().border_color(selected ? t.accent : t.chrome)
-            .hover((s) => s.bg(selected ? t.selected : t.hover))
+            .px(compact ? 4 : 8).py(5).gap(5).rounded(6).items_center().justify_center().cursor_pointer()
+            .bg(selected ? t.surface : t.chrome)
+            .hover((s) => s.bg(selected ? t.surface : t.hover))
             .on_click((_e, cx) => {
               this.activeTab = tab.id;
               cx.notify();
             })
             .child(div().text_size(compact ? 11 : 11.5).font_semibold().text_color(selected ? t.foreground : t.muted).text_ellipsis().child(tab.label))
-            .when(Boolean(vm), (el) =>
+            .when(Boolean(vm) && count > 0, (el) =>
               el.child(
                 div().px(4).py(1).rounded(4).flex_none().text_size(10).font_semibold()
-                  .text_color(countColor).bg(count > 0 ? `${countColor}22` : t.surface).child(String(count)),
+                  .text_color(countColor).bg(`${countColor}1c`).child(String(count)),
               ),
             );
         }),
@@ -587,14 +608,6 @@ export default class Cockpit extends View {
         ),
       )
       .child(h_flex().child(actionButton(t, "empty-refresh", this.refreshing ? "Lecture en cours…" : "Rafraîchir (lecture seule)", this.refreshing, (cx) => this.triggerReadOnlyRefresh(cx), true)));
-  }
-
-  renderFooter(t, vm, nowMs) {
-    const repoCount = Object.keys(vm.state.sources?.repos ?? {}).length;
-    return h_flex()
-      .px(10).py(6).gap(6).flex_none().flex_wrap().items_center().border_t(1).border_color(t.border)
-      .child(sourceChip(t, "hc", "hc", vm.hcSource, nowMs))
-      .child(div().text_size(10.5).text_color(t.dim).child(`${repoCount} dépôt${repoCount > 1 ? "s" : ""} · maj ${vm.ageLabel}`));
   }
 
   render(cx) {
@@ -752,7 +765,6 @@ export default class Cockpit extends View {
               .when(Boolean(this.drawer), (panel) => panel.child(renderLaunchDrawer(t, this.drawer, ui, handlers)))
               .child(body);
           }),
-      )
-      .when(Boolean(vm), (el) => el.child(this.renderFooter(t, vm, nowMs)));
+      );
   }
 }
