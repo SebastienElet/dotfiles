@@ -202,7 +202,7 @@
 
     "@sebastienelet/agent-handoff-linux-x64-gnu": ["@sebastienelet/agent-handoff-linux-x64-gnu@0.0.3", "", { "os": "linux", "cpu": "x64" }, "sha512-UTNyQR0DfEBRYLR5r0CF+H4yjkEG2ZksRgrRE7O4/V/jAoBgfiMVLJfTj6ClQyDAvP30ejy4kUBsdjUVcBFU/Q=="],
 
-    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#0024bba", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-0024bba", "sha512-RjFcsIPBLadoaNWZvnFH7UvpHpLGK7f2fTa4UjwMk22rLnYBW0LFD5z7wuZxKp+beyjlx3+H1dUNu3Fc2Tkslw=="],
+    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#2613387", { "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-2613387", "sha512-GkZPO1g2Kn/YbvnzIB9KPNp5QWFzR6B9GL7BYjScv6V3VPfmph5EitTmQXM4eJWx4nnPM8n9IA/ACPfqVGBtdg=="],
 
     "@sebastienelet/proof-integrity-review": ["@sebastienelet/proof-integrity-review@0.0.3", "", { "optionalDependencies": { "@sebastienelet/proof-integrity-review-darwin-arm64": "0.0.3", "@sebastienelet/proof-integrity-review-linux-x64-gnu": "0.0.3" }, "bin": { "proof-integrity": "bin/proof-integrity.ts" } }, "sha512-4jenFEL6xujI8aufvNYgEb16fTgx10wYtHBEvw+A6ll405kK1YSouiJsQiFzBtI0vJivshq5Css5ed/m40Lcaw=="],
 
@@ -218,7 +218,7 @@
 
     "ansi-regex": ["ansi-regex@6.6.0", "", {}, "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="],
 
-    "archify-upstream": ["archify-repository@github:tt-a1i/archify#faace4a", {}, "tt-a1i-archify-faace4a", "sha512-t3dIjLXxvsEZkyTRCU03E+yZiBIAOIZu8b8yKzy3dvmD4zfZW11CORgc+2Hda7jk138z4r6zEtOvvE4HTVDCeQ=="],
+    "archify-upstream": ["archify-repository@github:tt-a1i/archify#ae5a080", {}, "tt-a1i-archify-ae5a080", "sha512-VYkcMstA0SNzS+1wz2O43YGQ9nYknihvRlvgUURufNL/mpOkvj4XyJ5uu20aoGGz6atSpY2/Nz9xSlrktvfe1g=="],
 
     "array-timsort": ["array-timsort@1.0.3", "", {}, "sha512-/+3GRL7dDAGEfM6TseQk/U+mi18TU2Ms9I3UlLdUMhz2hbvGNTKdj9xniwXfUqgYhHxRx0+8UnKkvlNwVU+cWQ=="],
 
@@ -295,8 +295,6 @@
     "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
-
-    "@sebastienelet/agent-skills/design-taste-frontend": ["taste-skill@github:Leonxlnx/taste-skill#12af471", {}, "Leonxlnx-taste-skill-12af471", "sha512-QLmheI1MJP8Oz/6mimq4rj2olj4OxOTldaX0x1X8ftWrpnKOHMr9OgefT3DuV/MOy0Nzugg21igs6d3OTrqgSQ=="],
 
     "chalk-template/chalk": ["chalk@5.6.2", "", {}, "sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA=="],
   }
