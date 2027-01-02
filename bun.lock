@@ -218,7 +218,7 @@
 
     "ansi-regex": ["ansi-regex@6.6.0", "", {}, "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="],
 
-    "archify-upstream": ["archify-repository@github:tt-a1i/archify#ae5a080", {}, "tt-a1i-archify-ae5a080", "sha512-VYkcMstA0SNzS+1wz2O43YGQ9nYknihvRlvgUURufNL/mpOkvj4XyJ5uu20aoGGz6atSpY2/Nz9xSlrktvfe1g=="],
+    "archify-upstream": ["archify-repository@github:tt-a1i/archify#18a8c77", {}, "tt-a1i-archify-18a8c77", "sha512-9WR7+Wtwm8rLTpFdOyu+igcJAKIeFu7fxS+LRcq01wmzYn89Vw6BeXdrvTEukc2HLqVK6aPhsAqC5b+0GjFEgQ=="],
 
     "array-timsort": ["array-timsort@1.0.3", "", {}, "sha512-/+3GRL7dDAGEfM6TseQk/U+mi18TU2Ms9I3UlLdUMhz2hbvGNTKdj9xniwXfUqgYhHxRx0+8UnKkvlNwVU+cWQ=="],
 
