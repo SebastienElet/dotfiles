@@ -7,7 +7,7 @@ install:
 	node_modules/.bin/agent-browser install
 	stow --dir=. --target="$(HOME)" --no-folding --ignore='^\.config/herdr-app/mods(/|$$)' home
 	mkdir -p "$(HOME)/.config/herdr-app/mods"
-	stow --dir=home/.config/herdr-app --target="$(HOME)/.config/herdr-app/mods" --restow mods
+	stow --dir=home/.config/herdr-app --target="$(HOME)/.config/herdr-app/mods" --restow --ignore='(^|/)(gpui-kit\.d\.ts|jsconfig\.json)$$' mods
 	mkdir -p \
 		"$(HOME)/.claude/skills" \
 		"$(HOME)/.cursor/skills" \
