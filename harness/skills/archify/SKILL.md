@@ -13,9 +13,9 @@ metadata:
 ## Overview
 
 Use the official Archify distribution through a local companion, alongside `visual-explanation`.
-Bun acquires [Archify 3.2.0](https://github.com/tt-a1i/archify/releases/tag/v3.2.0) from upstream
-commit `208acba8d412335185b2056fedf54b3405df43fb`; `package.json` selects the archive and
-`bun.lock` records its integrity. The upstream files are consumed without modification.
+Bun acquires [Archify](https://github.com/tt-a1i/archify) from its upstream `main` branch via
+`archify-upstream` in `package.json`, locked by commit and integrity hash in `bun.lock` and
+refreshed by `make update`. The upstream files are consumed without modification.
 
 ## Usage
 
@@ -56,7 +56,7 @@ This companion changes upstream's storage and runtime defaults to match the loca
 
 ## Constraints
 
-- Use Bun only, the pinned distribution and Stow-deployed companion links; add no global installer.
+- Use Bun only, the locked distribution and Stow-deployed companion links; add no global installer.
 - Preserve the upstream `LICENSE` and `THIRD_PARTY_NOTICES.md` in that root,
   and bundled font and vendor licenses. Brand marks retain their own terms.
 - Never modify global instructions, enable proactive modes, publish artifacts or overwrite

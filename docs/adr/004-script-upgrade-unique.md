@@ -2,7 +2,7 @@
 
 - **Statut** : accepté
 - **Date** : 2017-09
-- **Révision** : 2026-12-31
+- **Révision** : 2027-01-02
 - **Issue** : [#198](https://github.com/SebastienElet/dotfiles/issues/198)
 - **Commits** : `2e9c796`, `6c70ca1`
 
@@ -17,14 +17,14 @@ d'orchestration du dépôt.
 `make update` exécute `git pull --ff-only`, `brew update`, puis
 `brew upgrade --formula --yes`, `brew upgrade --cask --greedy --yes` et
 `HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup`. Si `package.json` et `bun`
-sont présents, `bun update @sebastienelet/agent-skills` rafraîchit ensuite
-la source Git des skills, avant `make install` selon
+sont présents, `bun update @sebastienelet/agent-skills archify-upstream design-taste-frontend impeccable --ignore-scripts`
+rafraîchit ensuite les sources Git des skills, avant `make install` selon
 l'[ADR-001](001-makefile-installateur.md).
 
 `make install` régénère la skill herdr si son binaire est présent, puis Stow déploie les
 skills user pour `claude`, `cursor` et `codex` selon l’[ADR-040](040-skills-user-dans-harness.md).
 Si la branche courante est `main` et que `bun.lock` a changé, la cible
-committe ce seul fichier (`chore(deps): update agent-skills lock`) puis le
+committe ce seul fichier (`chore(deps): update skills lock`) puis le
 pousse vers `origin`.
 
 La mise à jour d'un binaire local `agent-supervisor` compilé depuis son dépôt

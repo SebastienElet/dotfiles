@@ -42,7 +42,7 @@ update:
 	brew upgrade --formula --yes
 	brew upgrade --cask --greedy --yes
 	HOMEBREW_CLEANUP_MAX_AGE_DAYS=7 brew cleanup
-	if [ -f package.json ] && command -v bun >/dev/null 2>&1; then bun update @sebastienelet/agent-skills; fi
+	if [ -f package.json ] && command -v bun >/dev/null 2>&1; then bun update @sebastienelet/agent-skills archify-upstream design-taste-frontend impeccable --ignore-scripts; fi
 	$(MAKE) install
 	set -e; \
 	branch=$$(git branch --show-current); \
@@ -54,7 +54,7 @@ update:
 			git status --porcelain >&2; \
 			exit 1; \
 		fi; \
-		git commit -m 'chore(deps): update agent-skills lock' -- bun.lock && git push; \
+		git commit -m 'chore(deps): update skills lock' -- bun.lock && git push; \
 	fi
 	if command -v mas >/dev/null 2>&1; then \
 		set -e; \

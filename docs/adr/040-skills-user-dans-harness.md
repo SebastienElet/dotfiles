@@ -15,6 +15,7 @@
 - **Révision** : 2026-12-23 — projection Gemini CLI vers `~/.gemini/skills`.
 - **Révision** : 2027-01-01 — retrait de la dépendance TUI `herdr --skill` au profit de `hc --skill` et `herdr-app --skill` (#1046).
 - **Révision** : 2027-01-01 — projection de la skill amont `impeccable` (`skill-v4.13.22`) et mise à jour de `design-taste-frontend` en v2.6.0 (#1122).
+- **Révision** : 2027-01-02 — suivi `#main` verrouillé dans `bun.lock` et rafraîchi par `make update` pour les skills Git tierces (#1123).
 
 ## Contexte
 
@@ -62,11 +63,10 @@ embarquées via `hc --skill` et `herdr-app --skill` dans une session Herdr Core 
 (`HC_TERMINAL_ID`), correspondant aux versions des binaires installés. L’installation de dotfiles
 peut s’exécuter sans Herdr.
 
-`design-taste-frontend` provient de `Leonxlnx/taste-skill` (tag `v2.6.0`, commit exact
-`7de35f0ae302b709f3d3e402d637288bd0298632`), également dépendance de
-`@sebastienelet/agent-skills`. Sa déclaration directe à commit exact et son exception
+`design-taste-frontend` provient de `Leonxlnx/taste-skill` (`#main`), également dépendance de
+`@sebastienelet/agent-skills`. Sa déclaration directe et son exception
 pour le travail front sont définies par l'[ADR-029](029-pas-de-skills-tierces.md).
-Bun l'acquiert et la verrouille dans `bun.lock` ; les cinq liens versionnés pointent vers
+Bun l'acquiert, la verrouille dans `bun.lock` et `make update` la rafraîchit ; les cinq liens versionnés pointent vers
 `node_modules/design-taste-frontend/skills/taste-skill`, hors du répertoire `skills/` de la collection.
 
 `agent-browser` suit ce déploiement par cinq liens vers
@@ -74,8 +74,8 @@ Bun l'acquiert et la verrouille dans `bun.lock` ; les cinq liens versionnés poi
 instructions servies par `agent-browser skills get core` proviennent du même paquet
 que la CLI épinglée ; son exception tierce est définie par l'[ADR-029](029-pas-de-skills-tierces.md).
 
-`impeccable` provient de l'archive exacte du tag `skill-v4.13.22` de `pbakaus/impeccable`,
-acquise par Bun et verrouillée dans `bun.lock`. Cinq liens versionnés sous `home/`
+`impeccable` provient de `pbakaus/impeccable` (`#main`), acquise par Bun, verrouillée dans
+`bun.lock` et rafraîchie par `make update`. Cinq liens versionnés sous `home/`
 pointent chacun vers le répertoire préconstruit correspondant dans `node_modules/impeccable/`
 (`.claude/skills/impeccable`, `.cursor/skills/impeccable`, `.agents/skills/impeccable`,
 `.gemini/skills/impeccable` et `.agent/skills/impeccable` pour Antigravity), sans

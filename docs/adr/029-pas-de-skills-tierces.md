@@ -5,6 +5,7 @@
 - **Révision** : 2026-12-14 — exception Taste pour le travail front de Sébastien (#923).
 - **Révision** : 2026-12-15 — exception agent-browser pour l'automatisation de navigateur (#943).
 - **Révision** : 2027-01-01 — exception Impeccable (`skill-v4.13.22`) et mise à jour Taste en v2.6.0 (#1122).
+- **Révision** : 2027-01-02 — suivi `#main` verrouillé dans `bun.lock` et rafraîchi par `make update` pour les skills Git tierces (#1123).
 - **Commits** : `e43f299`, `265f17e`, `39530c3`, `1ecef61`
 
 ## Contexte
@@ -24,17 +25,17 @@ en 2026-08. Une skill tierce doit justifier sa place, comme toute dépendance.
 
 `design-taste-frontend` constitue une autre exception explicite : Sébastien utilise
 cette skill pour le travail front. Elle provient de `Leonxlnx/taste-skill` et est déclarée
-directement dans `package.json` au commit exact du tag `v2.6.0`
-(`7de35f0ae302b709f3d3e402d637288bd0298632`), également dépendance de
-`@sebastienelet/agent-skills`, et verrouillée dans `bun.lock`. Ses cinq projections user
+directement dans `package.json` sur `github:Leonxlnx/taste-skill#main`, également dépendance de
+`@sebastienelet/agent-skills`, verrouillée par commit et empreinte dans `bun.lock` et
+rafraîchie par `make update`. Ses cinq projections user
 sont conservées selon l'[ADR-040](040-skills-user-dans-harness.md).
 
 `impeccable` constitue une exception explicite pour la conception, la critique, l'audit
 et la finition d'interfaces front-end demandée dans
 [#1122](https://github.com/SebastienElet/dotfiles/issues/1122). Elle provient de
-`pbakaus/impeccable` et est déclarée dans `package.json` via l'archive exacte du tag
-stable `skill-v4.13.22` (commit `0e1a11e3f501388468b5d9949534f95a45dbb554`), verrouillée
-par empreinte dans `bun.lock`, sans invoquer `npx impeccable install`, `impeccable update`
+`pbakaus/impeccable` et est déclarée dans `package.json` sur
+`github:pbakaus/impeccable#main`, verrouillée par commit et empreinte dans `bun.lock` et
+rafraîchie par `make update`, sans invoquer `npx impeccable install`, `impeccable update`
 ni activer de hooks. Stow projette uniquement la skill unifiée `impeccable` depuis les
 cinq répertoires préconstruits par agent vers les cinq répertoires user selon
 l'[ADR-040](040-skills-user-dans-harness.md), sans sous-commandes épinglées séparées.
