@@ -19,16 +19,16 @@ installation. The Makefile owns installation and upgrade through three targets: 
 
 ## Skill deployment
 
-| Kind                             | Source / edit here                                                                                                                                                    | Deployed by                                                                                                                |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Generic user skills              | [agent-skills](https://github.com/SebastienElet/agent-skills), acquired by Bun from Git and locked in `bun.lock`                                                      | `make install` Stow `--restow` via `harness/stow/npm-skills` into Claude/Cursor/Agents/Gemini skills dirs                  |
-| handoff / proof-integrity-review | `@sebastienelet/agent-handoff` / `@sebastienelet/proof-integrity-review` (exact versions in `package.json`)                                                           | same Stow packages dir; `make update` does **not** bump them                                                               |
-| archify                          | companion in `harness/skills/archify/`; upstream resources from `archify-upstream` in `package.json`                                                                  | Stow via versioned links under `home/`                                                                                     |
-| herdr                            | bridge in `harness/skills/herdr/`; loads `hc --skill` and `herdr-app --skill` inside a Herdr Core / Herdr App session                                                 | Stow via versioned links under `home/`                                                                                     |
-| agent-browser                    | discovery skill from `agent-browser` at an exact version in `package.json`; instructions from `agent-browser skills get core`                                         | Stow via versioned links under `home/` to `node_modules/agent-browser/skills/agent-browser`                                |
-| design-taste-frontend            | [taste-skill](https://github.com/Leonxlnx/taste-skill) (`v2.6.0`, exact commit in `package.json`), also listed in `@sebastienelet/agent-skills`, locked in `bun.lock` | Stow via versioned links under `home/` to `node_modules/design-taste-frontend/skills/taste-skill`                          |
-| impeccable                       | [impeccable](https://github.com/pbakaus/impeccable) (`skill-v4.13.22` tag archive in `package.json`, locked in `bun.lock`)                                            | Stow via versioned links under `home/` to `node_modules/impeccable/.{claude,cursor,agents,gemini,agent}/skills/impeccable` |
-| Repository project skills        | `.agents/skills/`                                                                                                                                                     | checkout discovery only (not Stow to `$HOME`)                                                                              |
+| Kind                             | Source / edit here                                                                                                                                | Deployed by                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Generic user skills              | [agent-skills](https://github.com/SebastienElet/agent-skills), acquired by Bun from Git and locked in `bun.lock`                                  | `make install` Stow `--restow` via `harness/stow/npm-skills` into Claude/Cursor/Agents/Gemini skills dirs                  |
+| handoff / proof-integrity-review | `@sebastienelet/agent-handoff` / `@sebastienelet/proof-integrity-review` (exact versions in `package.json`)                                       | same Stow packages dir; `make update` does **not** bump them                                                               |
+| archify                          | companion in `harness/skills/archify/`; upstream `archify-upstream` (`#main` in `package.json`, locked in `bun.lock`, refreshed by `make update`) | Stow via versioned links under `home/`                                                                                     |
+| herdr                            | bridge in `harness/skills/herdr/`; loads `hc --skill` and `herdr-app --skill` inside a Herdr Core / Herdr App session                             | Stow via versioned links under `home/`                                                                                     |
+| agent-browser                    | discovery skill from `agent-browser` at an exact version in `package.json`; instructions from `agent-browser skills get core`                     | Stow via versioned links under `home/` to `node_modules/agent-browser/skills/agent-browser`                                |
+| design-taste-frontend            | [taste-skill](https://github.com/Leonxlnx/taste-skill) (`#main` in `package.json`, locked in `bun.lock`, refreshed by `make update`)              | Stow via versioned links under `home/` to `node_modules/design-taste-frontend/skills/taste-skill`                          |
+| impeccable                       | [impeccable](https://github.com/pbakaus/impeccable) (`#main` in `package.json`, locked in `bun.lock`, refreshed by `make update`)                 | Stow via versioned links under `home/` to `node_modules/impeccable/.{claude,cursor,agents,gemini,agent}/skills/impeccable` |
+| Repository project skills        | `.agents/skills/`                                                                                                                                 | checkout discovery only (not Stow to `$HOME`)                                                                              |
 
 ## Usage
 
@@ -40,8 +40,8 @@ Examples: add a managed CLI, deploy a home configuration, or gate a platform-spe
 1. Inspect the relevant ADRs, the Makefile targets, and both the source and destination of every
    affected deployment.
 2. Put package installs in `Brewfile` or `Brewfile.optional`. Put Bun dependencies in `package.json`
-   with exact versions (except `@sebastienelet/agent-skills`, refreshed by `make update`). Never
-   introduce a second install graph beside the Makefile.
+   with exact versions (except Git-backed skills on `#main`, locked in `bun.lock` and refreshed by
+   `make update`). Never introduce a second install graph beside the Makefile.
 3. Keep deployed configurations under `home/` and shared agent instructions and skills under
    `harness/` (ADR-038). Stow deploys `home/` with `--no-folding` and refuses conflicting destinations.
 4. Preserve correct destinations silently and reject divergent links or files. Do not extend Fisher,

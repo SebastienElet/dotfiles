@@ -10,9 +10,9 @@
         "@sebastienelet/agent-skills": "git+https://github.com/SebastienElet/agent-skills.git#main",
         "@sebastienelet/proof-integrity-review": "0.0.3",
         "agent-browser": "0.45.1",
-        "archify-upstream": "https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz",
-        "design-taste-frontend": "github:Leonxlnx/taste-skill#7de35f0ae302b709f3d3e402d637288bd0298632",
-        "impeccable": "https://github.com/pbakaus/impeccable/archive/refs/tags/skill-v4.13.22.tar.gz",
+        "archify-upstream": "github:tt-a1i/archify#main",
+        "design-taste-frontend": "github:Leonxlnx/taste-skill#main",
+        "impeccable": "github:pbakaus/impeccable#main",
       },
       "devDependencies": {
         "@cspell/dict-fr-fr": "2.3.3",
@@ -180,15 +180,15 @@
 
     "@cspell/url": ["@cspell/url@10.7.0", "", {}, "sha512-TkeLcaSUnmphauoeGNi1LfsMq+cq4OEfDWiQ2fRfq7PBMYKLks01qiTsl/cgi9M3nAuGc018Lu8b8OXrOEwsAA=="],
 
-    "@impeccable/cli-darwin-arm64": ["@impeccable/cli-darwin-arm64@0.1.57", "", { "os": "darwin", "cpu": "arm64", "bin": { "impeccable-darwin-arm64": "bin/impeccable" } }, "sha512-eFTZ9zjcP6PhEIflXPh3JD8PQKcoyrgjsG6d2ravHxt7Edo/3rXxnuI1Ng2WJAplNrJWzZ0YoS/0W7p9l7Bwgw=="],
+    "@impeccable/cli-darwin-arm64": ["@impeccable/cli-darwin-arm64@0.1.59", "", { "os": "darwin", "cpu": "arm64", "bin": { "impeccable-darwin-arm64": "bin/impeccable" } }, "sha512-NGfkMc7/BCEPlNNCn59BYYElXIjKSxyxh4aaXxICXvhKboz/Sdvr9imkpfampPEb5u5USglnLe8xIwJ4GAdOHQ=="],
 
-    "@impeccable/cli-darwin-x64": ["@impeccable/cli-darwin-x64@0.1.57", "", { "os": "darwin", "cpu": "x64", "bin": { "impeccable-darwin-x64": "bin/impeccable" } }, "sha512-707QVopkhb4+6EyjRpoYRYmVojaI0PoQGCMxKND3CUcomhU0Ajt2EoNHBZbz3zEITY6Rwm2D0TbLeq0M1RUVyw=="],
+    "@impeccable/cli-darwin-x64": ["@impeccable/cli-darwin-x64@0.1.59", "", { "os": "darwin", "cpu": "x64", "bin": { "impeccable-darwin-x64": "bin/impeccable" } }, "sha512-GVByar7uvP6lPSbuUc7jgNyULDRdzVjkYaIy3KsOmsxMkE6GlM1+mchO/RO94Min4uwP7kBc6z16sSpXXeW1EA=="],
 
-    "@impeccable/cli-linux-arm64": ["@impeccable/cli-linux-arm64@0.1.57", "", { "os": "linux", "cpu": "arm64", "bin": { "impeccable-linux-arm64": "bin/impeccable" } }, "sha512-8qqjZC0CSJpt5KWOjIk1YVmLW+GIf4XI5+U8SWQFvImAMf2gPSb6S+7uDQEXOcYx1iNkPvu2IUIKiBb7kj631g=="],
+    "@impeccable/cli-linux-arm64": ["@impeccable/cli-linux-arm64@0.1.59", "", { "os": "linux", "cpu": "arm64", "bin": { "impeccable-linux-arm64": "bin/impeccable" } }, "sha512-0sLeZqKPeTtn8mSUeDFnOHwkMTGXCtJghtIEKiluuVFciq0QL7A5g2DIamD4LRrNVqt9J5UfJMLh04KTykjsOA=="],
 
-    "@impeccable/cli-linux-x64": ["@impeccable/cli-linux-x64@0.1.57", "", { "os": "linux", "cpu": "x64", "bin": { "impeccable-linux-x64": "bin/impeccable" } }, "sha512-4/h2PKqdFbVR/617trOTVfnKxrp4lUDfwMkOzAKh3CuTAkU07LnQLlR0JbYBwDBMERKr66M3Io8Ia43Esn1SNQ=="],
+    "@impeccable/cli-linux-x64": ["@impeccable/cli-linux-x64@0.1.59", "", { "os": "linux", "cpu": "x64", "bin": { "impeccable-linux-x64": "bin/impeccable" } }, "sha512-MhJ0J9iYr55pinapW8KKykCiq5+nMJx4+0EI83tvwklEG+Qw88TcOR8uBHbftEjexUDOfyM+wgR/Ovj5IiDZxQ=="],
 
-    "@impeccable/cli-windows-x64": ["@impeccable/cli-windows-x64@0.1.57", "", { "os": "win32", "cpu": "x64", "bin": { "impeccable-windows-x64": "bin/impeccable.exe" } }, "sha512-kdheKYI1FHZNvQOamG/Pjb2Bbs5jg1L9Nuyc8dsxIF9ttJpP4EkZg88gtRegUZ6k/giNQzkKGT9IG+0H3VvWFw=="],
+    "@impeccable/cli-windows-x64": ["@impeccable/cli-windows-x64@0.1.59", "", { "os": "win32", "cpu": "x64", "bin": { "impeccable-windows-x64": "bin/impeccable.exe" } }, "sha512-ulnGpdJ1nQ/x9OW5b1ZAtvdpVVtkzWkxM2s04AJZ0c+EaeC9I+r/g8zEU9YRCAUbguvjoBcs34SY4JdVVnNbwA=="],
 
     "@sebastienelet/agent-experiments": ["@sebastienelet/agent-experiments@0.0.1", "", { "optionalDependencies": { "@sebastienelet/agent-experiments-darwin-arm64": "0.0.1", "@sebastienelet/agent-experiments-linux-x64-gnu": "0.0.1" }, "bin": { "agent-experiments": "bin/agent-experiments.mjs" } }, "sha512-EX3DJDQKYNRpThjGMmzYKtfPtzkeFrreJND75aJyfxc9PDkvHrJsdmlnNhEueygbylDewtXo5/t/PryhRiQc6Q=="],
 
@@ -202,7 +202,7 @@
 
     "@sebastienelet/agent-handoff-linux-x64-gnu": ["@sebastienelet/agent-handoff-linux-x64-gnu@0.0.3", "", { "os": "linux", "cpu": "x64" }, "sha512-UTNyQR0DfEBRYLR5r0CF+H4yjkEG2ZksRgrRE7O4/V/jAoBgfiMVLJfTj6ClQyDAvP30ejy4kUBsdjUVcBFU/Q=="],
 
-    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#966e4fa", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-966e4fa", "sha512-DwN0kbQaS0vkheavzf6XlHz8JihFWY/NAithrcbwdH1NWdn9I1rOJBLcUhyiKMYkOOag980phYp+2JWl3jW/tw=="],
+    "@sebastienelet/agent-skills": ["@sebastienelet/agent-skills@github:SebastienElet/agent-skills#0024bba", { "dependencies": { "design-taste-frontend": "github:Leonxlnx/taste-skill#12af471f627f866411b4bd785b19646d3672784c" }, "bin": { "output-discipline-hook": "skills/output-discipline/scripts/output-discipline-hook.ts" } }, "SebastienElet-agent-skills-0024bba", "sha512-RjFcsIPBLadoaNWZvnFH7UvpHpLGK7f2fTa4UjwMk22rLnYBW0LFD5z7wuZxKp+beyjlx3+H1dUNu3Fc2Tkslw=="],
 
     "@sebastienelet/proof-integrity-review": ["@sebastienelet/proof-integrity-review@0.0.3", "", { "optionalDependencies": { "@sebastienelet/proof-integrity-review-darwin-arm64": "0.0.3", "@sebastienelet/proof-integrity-review-linux-x64-gnu": "0.0.3" }, "bin": { "proof-integrity": "bin/proof-integrity.ts" } }, "sha512-4jenFEL6xujI8aufvNYgEb16fTgx10wYtHBEvw+A6ll405kK1YSouiJsQiFzBtI0vJivshq5Css5ed/m40Lcaw=="],
 
@@ -218,7 +218,7 @@
 
     "ansi-regex": ["ansi-regex@6.6.0", "", {}, "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="],
 
-    "archify-upstream": ["archify-repository@https://github.com/tt-a1i/archify/archive/208acba8d412335185b2056fedf54b3405df43fb.tar.gz", {}, "sha512-jyXfT9/6A8thb1rZDX3NvnBUDrd520RgZF2nuTzAX/30DsQm71zNilGPQN+ph0zdK7cT0qy5kLkES0d+82KsvA=="],
+    "archify-upstream": ["archify-repository@github:tt-a1i/archify#faace4a", {}, "tt-a1i-archify-faace4a", "sha512-t3dIjLXxvsEZkyTRCU03E+yZiBIAOIZu8b8yKzy3dvmD4zfZW11CORgc+2Hda7jk138z4r6zEtOvvE4HTVDCeQ=="],
 
     "array-timsort": ["array-timsort@1.0.3", "", {}, "sha512-/+3GRL7dDAGEfM6TseQk/U+mi18TU2Ms9I3UlLdUMhz2hbvGNTKdj9xniwXfUqgYhHxRx0+8UnKkvlNwVU+cWQ=="],
 
@@ -248,7 +248,7 @@
 
     "cspell-trie-lib": ["cspell-trie-lib@10.7.0", "", { "peerDependencies": { "@cspell/cspell-types": "10.7.0" } }, "sha512-I974rjJSZSPAjudNysEQFnD+/xrNwYOMXaQKKYi2PFuQVoFLO51luNZV+WX5x8i/FyoWEoL30BsH0SVVCKBjRA=="],
 
-    "design-taste-frontend": ["taste-skill@github:Leonxlnx/taste-skill#7de35f0", {}, "Leonxlnx-taste-skill-7de35f0", "sha512-Xma18EtrnPHXBPGmEpjuOJyHcmvUb+72/j1GSqR0/a51NsIf00CYrG1wZnOwNmn/kFs94ZY9hZq1ASRNpGXovQ=="],
+    "design-taste-frontend": ["taste-skill@github:Leonxlnx/taste-skill#033b4aa", {}, "Leonxlnx-taste-skill-033b4aa", "sha512-4owkOxpCenT3sED5j8JZcuAHiNIGUH+uHBCO4Hg5BwC2V7c8pyzgXUO88GHYQJitI6b9n3O70T0O9rmsDAGPhg=="],
 
     "env-paths": ["env-paths@4.0.0", "", { "dependencies": { "is-safe-filename": "^0.1.0" } }, "sha512-pxP8eL2SwwaTRi/KHYwLYXinDs7gL3jxFcBYmEdYfZmZXbaVDvdppd0XBU8qVz03rDfKZMXg1omHCbsJjZrMsw=="],
 
@@ -264,7 +264,7 @@
 
     "global-directory": ["global-directory@5.0.0", "", { "dependencies": { "ini": "6.0.0" } }, "sha512-1pgFdhK3J2LeM+dVf2Pd424yHx2ou338lC0ErNP2hPx4j8eW1Sp0XqSjNxtk6Tc4Kr5wlWtSvz8cn2yb7/SG/w=="],
 
-    "impeccable": ["impeccable@https://github.com/pbakaus/impeccable/archive/refs/tags/skill-v4.13.22.tar.gz", { "optionalDependencies": { "@impeccable/cli-darwin-arm64": "0.1.57", "@impeccable/cli-darwin-x64": "0.1.57", "@impeccable/cli-linux-arm64": "0.1.57", "@impeccable/cli-linux-x64": "0.1.57", "@impeccable/cli-windows-x64": "0.1.57" }, "bin": { "impeccable": "cli/bin/cli.js" } }, "sha512-h9QxUZUyQB4zxSEtnm/l7SKCnvHzcsHPLJGRGMkYAX63QE5CziegxvlEDSRHi6lT0JuotSk6GJG9kkSSGrlk0A=="],
+    "impeccable": ["impeccable@github:pbakaus/impeccable#a4c4862", { "optionalDependencies": { "@impeccable/cli-darwin-arm64": "0.1.59", "@impeccable/cli-darwin-x64": "0.1.59", "@impeccable/cli-linux-arm64": "0.1.59", "@impeccable/cli-linux-x64": "0.1.59", "@impeccable/cli-windows-x64": "0.1.59" }, "bin": { "impeccable": "cli/bin/cli.js" } }, "pbakaus-impeccable-a4c4862", "sha512-Ydvf5F5ig4+LUfLFQkWbz/1vZgeksjsnaEHdu+IuGVa1o/aSZaS6iXVMu/c7wdTc/zKdUmlwFy9ybJ7hbq8eiQ=="],
 
     "import-fresh": ["import-fresh@4.0.1", "", {}, "sha512-/XFeXYgkuWgbtqPC7qPKvciXTvhtz7WMNQKQsAM1Kz+j0I5OWJDrybfiya6QtHF9oEvPkLwTHmC9+4OR/MmfIA=="],
 
